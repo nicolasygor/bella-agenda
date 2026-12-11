@@ -30,7 +30,7 @@ function salonHtml(s,appts){
  const link=location.origin+'/salao.html?r='+s.slug;
  const today=new Date().toISOString().slice(0,10);
  const week=appts.filter(a=>a.status!=='cancelado');
- return `<div class="panel"><h2>${esc(s.name)}</h2>
+ return `<div class="panel rise"><h2>${esc(s.name)}</h2>
  <p class="muted">Link para suas clientes agendarem:<br><a href="${link}">${link}</a></p>
  <button class="btn small ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('${link}');this.textContent='Link copiado ✓'">Copiar link</button>
  <h3>Agendamentos (${week.length})</h3>
@@ -45,7 +45,7 @@ function salonHtml(s,appts){
  ${s.services.map(v=>`<p><b>${esc(v.name)}</b> <span class="muted">${esc(v.category)} · ${v.duration} min</span> <span class="price">${money(v.price_cents)}</span>
  <button class="btn small ghost" onclick="delService(${s.id},${v.id})">Excluir</button></p>`).join('')}
  <label>Nome do serviço</label><input id="vn${s.id}" placeholder="Ex.: Manicure">
- <label>Categoria</label><select id="vc${s.id}"><option>Facial</option><option>Cabelo</option><option>Unhas</option><option>Massagem</option><option>Outros</option></select>
+ <label>Categoria</label><select id="vc${s.id}"><option>Facial</option><option>Cabelo</option><option>Unhas</option><option>Massagem</option><option>Maquiagem</option><option>Sobrancelhas</option><option>Outros</option></select>
  <label>Preço (R$)</label><input id="vp${s.id}" type="number" step="0.01" placeholder="50,00">
  <label>Duração (minutos)</label><input id="vd${s.id}" type="number" value="60">
  <label>Descrição</label><input id="vdesc${s.id}">

@@ -7,6 +7,18 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
  try{
   for(let i=0;i<50;i++){try{const r=await fetch(base+'/api/health');if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   let r=await req('/api/public/s/studio-bella');ok(r.status===200&&r.body.services.length>=5,'demo salon with services');
+  r=await req('/api/public/s/sa-natural-beauty');
+  const saraNames=(r.body.services||[]).map(s=>s.name);
+  ok(r.status===200&&/demonstra/i.test(r.body.name)&&/exemplo/i.test(r.body.description),'sara demo clearly marked, example prices');
+  ok(['Maquiagem para noiva','Maquiagem para evento','Brow','Nano Fios','Design de sobrancelhas'].every(n=>saraNames.includes(n)),'sara demo has her 5 services');
+  ok(r.body.professionals.length===1&&r.body.professionals[0].name==='Sara Oliveira','sara demo professional');
+  ok(r.body.services.every(s=>/exemplo/i.test(s.description)&&s.photo_url.startsWith('https://images.unsplash.com/')),'sara prices example, theme photos not instagram');
+  const css=await (await fetch(base+'/style.css')).text();
+  ok(css.includes('prefers-reduced-motion')&&css.includes('@keyframes screenIn')&&css.includes('@keyframes checkDraw'),'smooth transitions + reduced motion in css');
+  const salao=await (await fetch(base+'/salao.html?r=sa-natural-beauty')).text();
+  ok(salao.includes('renderLists')&&salao.includes('loadSlots')&&!salao.includes("selTime='${t}';renderBook()"),'booking updates in place, no full re-render');
+  ok(salao.includes('salon-head')&&salao.includes('logo light')&&salao.includes('h1 class="light"'),'salon header photo with light logo/greeting');
+  ok(css.includes('.salon-head-shade')&&css.includes('linear-gradient(180deg,rgba(43,10,16'),'wine/brown gradient over header photo');
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona@teste.com',password:'senha12345'})});
   ok(r.status===200&&r.body.role==='admin','first user is admin');const tok=r.body.token;const H={Authorization:'Bearer '+tok};
   r=await req('/api/salons',{method:'POST',headers:H,body:JSON.stringify({name:'Studio Teste',slug:'studio-teste'})});ok(r.status===200,'create salon');const sid=r.body.id;

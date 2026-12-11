@@ -10,7 +10,7 @@
 </div><p class="center"><a href="/">← Voltar</a></p></div>
 <script>
 let mode='login';const $=id=>document.getElementById(id);
-$('toggle').onclick=()=>{mode=mode==='login'?'signup':'login';$('title').textContent=mode==='login'?'Bem-vinda de volta':'Crie a conta do seu salão';$('go').textContent=mode==='login'?'Entrar':'Criar conta';$('toggle').textContent=mode==='login'?'Criar conta do meu salão':'Já tenho conta';};
+$('toggle').onclick=()=>{document.querySelector('.panel').animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'});mode=mode==='login'?'signup':'login';$('title').textContent=mode==='login'?'Bem-vinda de volta':'Crie a conta do seu salão';$('go').textContent=mode==='login'?'Entrar':'Criar conta';$('toggle').textContent=mode==='login'?'Criar conta do meu salão':'Já tenho conta';};
 $('go').onclick=async()=>{const r=await fetch('/api/auth/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('pass').value})});
 const d=await r.json();if(!r.ok){$('err').textContent=d.error;return;}localStorage.setItem('ba_token',d.token);location.href='dashboard.html';};
 </script></body></html>

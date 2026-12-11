@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS services(id INTEGER PRIMARY KEY,salon_id INTEGER NOT 
 CREATE TABLE IF NOT EXISTS professionals(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,name TEXT NOT NULL,specialty TEXT DEFAULT '',photo_url TEXT DEFAULT '',active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS appointments(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,service_id INTEGER NOT NULL,professional_id INTEGER,date TEXT NOT NULL,time TEXT NOT NULL,duration INTEGER NOT NULL,client_name TEXT NOT NULL,client_phone TEXT NOT NULL,status TEXT DEFAULT 'pendente',cancel_token TEXT DEFAULT '',created TEXT DEFAULT (datetime('now')));`);
 try{db.exec("ALTER TABLE appointments ADD COLUMN cancel_token TEXT DEFAULT ''")}catch(e){}
+db.exec(`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT)`);
 // demo seed
 if(!db.prepare('SELECT id FROM salons LIMIT 1').get()){
  const u=db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run('demo@bellaagenda.local',bcrypt.hashSync(crypto.randomBytes(24).toString('hex'),10),'owner');
@@ -26,6 +27,30 @@ if(!db.prepare('SELECT id FROM salons LIMIT 1').get()){
  svcs.forEach(x=>ins.run(sid,...x));
  const ip=db.prepare('INSERT INTO professionals(salon_id,name,specialty) VALUES(?,?,?)');
  ip.run(sid,'Ana Paula','Especialista em pele');ip.run(sid,'Juliana Costa','Cabelo e coloração');ip.run(sid,'Camila Rocha','Unhas e massagem');
+}
+// demonstração da Sara (primeira cliente/piloto): cria uma vez só, mesmo em
+// banco que já existe; se for apagada depois, não recria (marcador em meta).
+// Preços são de exemplo, fotos são de tema — nada copiado do Instagram dela.
+if(!db.prepare("SELECT value FROM meta WHERE key='sara_demo_seeded'").get()){
+ if(!db.prepare("SELECT id FROM salons WHERE slug='sa-natural-beauty'").get()){
+  let u=db.prepare("SELECT id FROM users WHERE email='sara-demo@bellaagenda.local'").get();
+  if(!u)u={id:Number(db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run('sara-demo@bellaagenda.local',bcrypt.hashSync(crypto.randomBytes(24).toString('hex'),10),'owner').lastInsertRowid)};
+  const s=db.prepare(`INSERT INTO salons(owner_id,name,slug,description,phone,address,logo_url) VALUES(?,?,?,?,?,?,?)`).run(u.id,
+   'Sara Oliveira — demonstração','sa-natural-beauty',
+   'Página de demonstração da Sara Oliveira (@sa.naturalbeauty). Maquiagem para noivas & eventos — naturalidade, leveza e autoestima. Sobrancelhas: Brow • Nano Fios • Design. Preços de exemplo, a confirmar com a Sara.',
+   '','','https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=1000&q=80');
+  const sid=s.lastInsertRowid;
+  const svcs=[
+   ['Maquiagem para noiva','Maquiagem completa para o grande dia, com leveza e naturalidade. Preço de exemplo.',25000,90,'Maquiagem','https://images.unsplash.com/photo-1457972729786-0411a3b2b626?w=800&q=80'],
+   ['Maquiagem para evento','Produção para festas e eventos, realçando sua beleza. Preço de exemplo.',15000,60,'Maquiagem','https://images.unsplash.com/photo-1512496015851-a90fb38ba796?w=800&q=80'],
+   ['Brow','Sobrancelhas alinhadas e com efeito natural. Preço de exemplo.',8000,45,'Sobrancelhas','https://images.unsplash.com/photo-1512290923902-8a9f81dc236c?w=800&q=80'],
+   ['Nano Fios','Fios desenhados um a um para um resultado natural. Preço de exemplo.',35000,90,'Sobrancelhas','https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=800&q=80'],
+   ['Design de sobrancelhas','Desenho personalizado para o formato do seu rosto. Preço de exemplo.',5000,30,'Sobrancelhas','https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=800&q=80']];
+  const ins=db.prepare('INSERT INTO services(salon_id,name,description,price_cents,duration,category,photo_url) VALUES(?,?,?,?,?,?,?)');
+  svcs.forEach(x=>ins.run(sid,...x));
+  db.prepare('INSERT INTO professionals(salon_id,name,specialty) VALUES(?,?,?)').run(sid,'Sara Oliveira','Maquiagem e sobrancelhas');
+ }
+ db.prepare("INSERT INTO meta(key,value) VALUES('sara_demo_seeded','1')").run();
 }
 function sign(p){const b=Buffer.from(JSON.stringify({...p,exp:Date.now()+7*864e5})).toString('base64url');const s=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');return b+'.'+s;}
 function verify(t){try{const[b,s]=String(t||'').split('.');if(crypto.createHmac('sha256',SECRET).update(b).digest('base64url')!==s)return null;const p=JSON.parse(Buffer.from(b,'base64url'));return p.exp>Date.now()?p:null;}catch{return null;}}
