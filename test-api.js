@@ -18,6 +18,11 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   const salao=await (await fetch(base+'/salao.html?r=sa-natural-beauty')).text();
   ok(salao.includes('renderLists')&&salao.includes('loadSlots')&&!salao.includes("selTime='${t}';renderBook()"),'booking updates in place, no full re-render');
   ok(salao.includes('salon-head')&&salao.includes('logo light')&&salao.includes('h1 class="light"'),'salon header photo with light logo/greeting');
+  ok(salao.includes('bottomNav')&&salao.includes('Agendamentos')&&salao.includes('Perfil')&&salao.includes('ba_client_profile')&&salao.includes('ba_my_appointments'),'bottom nav inicio/servicos/agendamentos/perfil + profile saved on device');
+  ok(salao.includes('Receber aviso no WhatsApp')&&salao.includes('recordNotice'),'confirmation whatsapp notice button');
+  const dash=await (await fetch(base+'/dashboard.html')).text();
+  ok(dash.includes('Lembretes de hoje/amanhã')&&dash.includes('Enviar confirmação')&&dash.includes('Enviar lembrete')&&dash.includes('notice-sent'),'panel reminders today/tomorrow with whatsapp buttons');
+  ok(css.includes('.nav button.on')&&css.includes('safe-area-inset-bottom'),'bottom nav active tab wine + safe area');
   ok(css.includes('.salon-head-shade')&&css.includes('linear-gradient(180deg,rgba(43,10,16'),'wine/brown gradient over header photo');
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona@teste.com',password:'senha12345'})});
   ok(r.status===200&&r.body.role==='admin','first user is admin');const tok=r.body.token;const H={Authorization:'Bearer '+tok};
@@ -41,6 +46,25 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   r=await req(`/api/public/appointment/${appt.id}/reschedule`,{method:'POST',body:JSON.stringify({token:appt.token,date,time:'11:00'})});ok(r.status===200,'client reschedules');
   r=await req(`/api/public/appointment/${appt.id}/cancel`,{method:'POST',body:JSON.stringify({token:appt.token})});ok(r.status===200,'client cancels');
   r=await req(`/api/public/s/studio-teste/availability?service_id=${svc}&date=${date}`);ok(r.body.slots.includes('11:00'),'cancelled slot free again');
+  // avisos WhatsApp: registro de envio, sem fingir automático
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({service_id:svc,professional_id:prof,date,time:'13:00',client_name:'Aviso',client_phone:'41999996666'})});
+  const appt2=r.body;ok(r.status===200&&'salon_phone' in r.body,'book returns salon phone for whatsapp');
+  r=await req(`/api/public/appointment/${appt2.id}/notice`,{method:'POST',body:JSON.stringify({token:appt2.token,kind:'confirmation'})});
+  ok(r.status===200,'client records confirmation notice');
+  r=await req(`/api/public/appointment/${appt2.id}/notice`,{method:'POST',body:JSON.stringify({token:'errado',kind:'confirmation'})});
+  ok(r.status===403,'notice with wrong token refused');
+  r=await req(`/api/salons/${sid}/appointments/${appt2.id}/notice-sent`,{method:'POST',headers:H,body:JSON.stringify({kind:'reminder'})});
+  ok(r.status===200,'owner records reminder sent');
+  r=await req(`/api/salons/${sid}/appointments/${appt2.id}/notice-sent`,{method:'POST',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({kind:'reminder'})});
+  ok(r.status===403,'other owner cannot record reminder');
+  r=await req(`/api/salons/${sid}/appointments`,{headers:H});
+  const rec=r.body.find(a=>a.id===appt2.id);
+  ok(rec&&rec.confirmation_sent_at&&rec.reminder_sent_at,'confirmation+reminder timestamps stored');
+  r=await req(`/api/public/appointment/${appt2.id}/reschedule`,{method:'POST',body:JSON.stringify({token:appt2.token,date,time:'14:00'})});
+  ok(r.status===200,'reschedule for notice reset');
+  r=await req(`/api/salons/${sid}/appointments`,{headers:H});
+  const rec2=r.body.find(a=>a.id===appt2.id);
+  ok(rec2&&!rec2.confirmation_sent_at&&!rec2.reminder_sent_at,'reschedule clears notice timestamps');
   r=await req('/api/admin/salons',{headers:H});ok(r.body.length>=2,'admin sees all salons');
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}

@@ -10,6 +10,7 @@ $('app').innerHTML=`<div class="screen"><div class="logo">✿ BELLA AGENDA<small
 ${a.professional_name?`<p>♡ ${esc(a.professional_name)}</p>`:''}<p>⌖ ${esc(a.salon_name)} ${esc(a.address||'')}</p>
 <p><span class="badge">${esc(a.status)}</span></p></div>
 ${msg?`<p class="ok">${esc(msg)}</p>`:''}<p class="err" id="err"></p>
+${a.status!=='cancelado'?`<p><a class="btn" style="background:#25d366" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent('Meu horário no '+a.salon_name+': '+a.service_name+' em '+a.date.split('-').reverse().join('/')+' às '+a.time+'. Link: '+location.href)}" onclick="recordNotice()">💬 Receber aviso no WhatsApp</a></p>`:''}
 ${a.status!=='cancelado'?`<h2>Remarcar</h2><label>Nova data</label><input type="date" id="nd" value="${a.date}">
 <label>Novo horário</label><input type="time" id="nt" value="${a.time}">
 <button class="btn" onclick="resched()">Remarcar</button><p></p>
@@ -20,5 +21,6 @@ const d=await r.json();if(!r.ok){$('err').textContent=d.error;return;}a.date=d.d
 async function cancelAppt(){if(!confirm('Cancelar seu horário?'))return;
 const r=await fetch(`/api/public/appointment/${id}/cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});
 if(r.ok){a.status='cancelado';render('Horário cancelado.');}}
+function recordNotice(){fetch(`/api/public/appointment/${id}/notice`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,kind:'confirmation'})}).catch(()=>{});}
 load();
 </script></body></html>

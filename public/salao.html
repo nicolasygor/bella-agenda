@@ -1,21 +1,91 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
 <div class="wrap" id="app"><div class="loading"><span class="flor">✿</span>Carregando…</div></div>
-<nav class="nav"><a href="#" onclick="showHome(true);return false">⌂<br>Início</a><a href="#servicos" onclick="goServices(event)">▦<br>Serviços</a><a href="auth.html">♡<br>É do salão?</a></nav>
+<nav class="nav" id="bottomNav" aria-label="Navegação">
+<button data-tab="inicio" class="on" onclick="goTab('inicio')"><span class="nic">⌂</span>Início</button>
+<button data-tab="servicos" onclick="goTab('servicos')"><span class="nic">▦</span>Serviços</button>
+<button data-tab="agendamentos" onclick="goTab('agendamentos')"><span class="nic">◷</span>Agendamentos</button>
+<button data-tab="perfil" onclick="goTab('perfil')"><span class="nic">♡</span>Perfil</button>
+</nav>
 <script>
 const slug=new URLSearchParams(location.search).get('r')||'studio-bella';
-let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null,view='home';
+let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null,view='home',tab='inicio';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
 async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showHome();}
+
+/* perfil da cliente + agendamentos guardados só neste aparelho */
+function getProfile(){try{return JSON.parse(localStorage.getItem('ba_client_profile')||'{}');}catch{return{};}}
+function saveProfile(name,phone){try{localStorage.setItem('ba_client_profile',JSON.stringify({name,phone}));}catch{}}
+function myAppts(){try{return JSON.parse(localStorage.getItem('ba_my_appointments')||'[]');}catch{return[];}}
+function rememberAppt(d){const list=myAppts().filter(a=>a.id!==d.id);
+ list.unshift({id:d.id,token:d.token,slug,salon:d.salon,service:d.service,date:d.date,time:d.time});
+ try{localStorage.setItem('ba_my_appointments',JSON.stringify(list.slice(0,20)));}catch{}}
+function setTab(t){tab=t;document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));}
+function goTab(t){
+ if(t==='inicio'){setTab('inicio');if(view!=='home')showHome(true);else window.scrollTo({top:0,behavior:'smooth'});return;}
+ if(t==='servicos'){setTab('servicos');
+  if(view!=='home'){showHome(true);setTimeout(()=>{const el=$('servicos');if(el)el.scrollIntoView({behavior:'smooth'});},90);}
+  else{const el=$('servicos');if(el)el.scrollIntoView({behavior:'smooth'});}return;}
+ if(t==='agendamentos'){showMyAppts();return;}
+ if(t==='perfil'){showProfile();return;}
+}
+function showMyAppts(){
+ view='agendamentos';setTab('agendamentos');
+ const list=myAppts().filter(a=>a.slug===slug);
+ const others=myAppts().filter(a=>a.slug!==slug);
+ const card=a=>`<a class="row" href="meu-agendamento.html?id=${a.id}&t=${encodeURIComponent(a.token)}"><span class="av">◷</span><span><h3>${esc(a.service)}</h3><span class="muted">${esc(a.salon)} · ${a.date.split('-').reverse().join('/')} às ${esc(a.time)}</span></span><span class="plus">›</span></a>`;
+ $('app').innerHTML=`<div class="screen">
+ <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEUS AGENDAMENTOS</small></div>
+ <h1 style="font-size:28px">Meus agendamentos</h1>
+ ${list.length?list.map(card).join(''):'<p class="muted">Você ainda não agendou neste aparelho. Escolha um serviço em Início para agendar.</p>'}
+ ${others.length?`<h2>Em outros salões</h2>${others.map(card).join('')}`:''}
+ <div class="panel"><h3>Agendou em outro aparelho?</h3>
+ <p class="muted">Cole aqui o link do seu agendamento (aquele que você guardou na confirmação) para abrir, remarcar ou cancelar. Por segurança, só o telefone não abre o agendamento.</p>
+ <label>Link do agendamento</label><input id="pasteLink" placeholder="Cole o link aqui">
+ <button class="btn ghost" onclick="openPasted()">Abrir meu agendamento</button>
+ <p class="err" id="pasteErr"></p></div>
+ <button class="btn" onclick="goTab('inicio')">Agendar um serviço</button></div>`;
+ window.scrollTo(0,0);
+}
+function openPasted(){
+ const v=$('pasteLink').value.trim();
+ const m=v.match(/id=(\d+)[^#]*[?&]t=([a-f0-9]+)/i);
+ if(!m){$('pasteErr').textContent='Não reconheci esse link. Cole o link completo do agendamento.';return;}
+ location.href=`meu-agendamento.html?id=${m[1]}&t=${m[2]}`;
+}
+async function showProfile(){
+ view='perfil';setTab('perfil');
+ const prof=getProfile();
+ $('app').innerHTML=`<div class="screen">
+ <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
+ <h1 style="font-size:28px">Meu perfil</h1>
+ <p class="muted">Seu nome e WhatsApp ficam salvos só neste aparelho, para preencher o agendamento mais rápido.</p>
+ <div class="panel">
+ <label>Nome</label><input id="pname" value="${esc(prof.name||'')}" placeholder="Seu nome" autocomplete="name">
+ <label>WhatsApp</label><input id="pphone" value="${esc(prof.phone||'')}" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel">
+ <button class="btn" onclick="saveProfileUI()">Salvar perfil</button>
+ <p class="ok" id="profOk"></p></div>
+ <div id="ownerBox"></div>
+ <button class="btn ghost" onclick="goTab('agendamentos')">Ver meus agendamentos</button></div>`;
+ window.scrollTo(0,0);
+ const tok=localStorage.getItem('ba_token');
+ if(tok){try{const r=await fetch('/api/salons/mine',{headers:{Authorization:'Bearer '+tok}});
+  if(r.ok){const mine=await r.json();const isOwner=mine.some(x=>x.slug===slug);
+   $('ownerBox').innerHTML=`<div class="panel"><h3>${isOwner?'Você é a dona deste salão ♡':'Área do salão'}</h3>
+   <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;}}catch{}}
+ if(!tok){const b=$('ownerBox');if(b)b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';}
+}
+function saveProfileUI(){saveProfile($('pname').value.trim(),$('pphone').value.trim());
+ $('profOk').textContent='Perfil salvo neste aparelho ✓';}
+
 function cats(){return['Todos',...new Set(salon.services.map(s=>s.category))];}
 function filtered(){return salon.services.filter(s=>(cat==='Todos'||s.category===cat)&&(s.name+' '+s.description).toLowerCase().includes(query.toLowerCase()));}
-function goServices(e){if(view!=='home'){e.preventDefault();showHome(true);setTimeout(()=>{const el=$('servicos');if(el)el.scrollIntoView({behavior:'smooth'});},80);}}
 /* Tela inicial: monta uma vez; buscar/trocar categoria só troca as listas,
    sem redesenhar a tela nem perder o foco da busca. */
 function showHome(back){
- view='home';
+ view='home';if(tab!=='servicos')setTab('inicio');
  const cover=salon.logo_url||'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1000&q=80';
  $('app').innerHTML=`<div class="screen${back?' back':''}">
  <header class="salon-head">
@@ -60,7 +130,7 @@ async function book(id){sel=salon.services.find(s=>s.id===id);selProf=null;selTi
    seleção e troca os horários livres — sem voltar pro topo nem apagar
    nome/WhatsApp já digitados. */
 function renderBook(){
- view='book';
+ view='book';setTab('servicos');const prof=getProfile();
  $('app').innerHTML=`<div class="screen">
  <p><a href="#" onclick="showHome(true);return false">← Voltar</a></p>
  <h1 style="font-size:28px">Reservar horário</h1>
@@ -75,8 +145,8 @@ function renderBook(){
  ${salon.professionals.map(p=>`<button class="prof ${selProf===p.id?'on':''}" data-prof="${p.id}" onclick="pickProf(this)"><span class="av">${esc(p.name[0]||'✿')}</span><span><b>${esc(p.name)}</b><br><span class="muted">${esc(p.specialty)}</span></span></button>`).join('')}
  </div>
  <h2>Seus dados</h2>
- <label>Nome</label><input id="cname" placeholder="Seu nome" autocomplete="name">
- <label>WhatsApp</label><input id="cphone" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel">
+ <label>Nome</label><input id="cname" placeholder="Seu nome" autocomplete="name" value="${esc(prof.name||'')}">
+ <label>WhatsApp</label><input id="cphone" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel" value="${esc(prof.phone||'')}">
  <p class="err" id="err"></p>
  <button class="btn" id="confirmBtn" onclick="confirmBook()">Continuar ›</button></div>`;
  window.scrollTo(0,0);
@@ -119,9 +189,15 @@ async function confirmBook(){
  if(!r.ok){btn.disabled=false;btn.style.opacity='';btn.textContent='Continuar ›';
   $('err').textContent=d.error||'Não foi possível agendar.';
   if(r.status===409){selTime='';loadSlots();}return;}
- view='done';
+ view='done';setTab('agendamentos');
+ saveProfile($('cname')?$('cname').value.trim():'',$('cphone')?$('cphone').value.trim():'');
+ rememberAppt(d);
  const dateBR=new Date(d.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const link=`meu-agendamento.html?id=${d.id}&t=${d.token}`;
+ const fullLink=location.origin+'/'+link;
+ const waMsg=encodeURIComponent(`Olá! Aqui é ${getProfile().name||'cliente'}. Acabei de agendar ${d.service} no ${d.salon} para ${d.date.split('-').reverse().join('/')} às ${d.time}. Meu link de agendamento: ${fullLink}`);
+ const salonPhone=String(d.salon_phone||salon.phone||'').replace(/\D/g,'');
+ const waUrl=salonPhone?`https://wa.me/${salonPhone.startsWith('55')?salonPhone:'55'+salonPhone}?text=${waMsg}`:`https://api.whatsapp.com/send?text=${waMsg}`;
  $('app').innerHTML=`<div class="screen">
  <div class="center"><div class="check"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg></div>
  <h1 class="rise" style="font-size:28px;--d:.25s">Seu horário está confirmado!</h1>
@@ -129,10 +205,15 @@ async function confirmBook(){
  <div class="panel rise" style="--d:.45s">
  <p>📅 ${esc(dateBR)}</p><p>◷ ${esc(d.time)}</p><p>✿ ${esc(d.service)}</p>
  ${d.professional?`<p>♡ ${esc(d.professional)}</p>`:''}${d.address?`<p>⌖ ${esc(d.address)}</p>`:''}</div>
- <a class="btn rise" style="--d:.55s" href="${link}">Ver / remarcar / cancelar meu horário</a><p></p>
- <button class="btn ghost rise" style="--d:.65s" onclick="showHome(true)">Ver outros serviços</button>
+ <a class="btn rise" style="--d:.55s;background:#25d366;box-shadow:0 8px 22px rgba(37,211,102,.3)" target="_blank" rel="noopener" href="${waUrl}" onclick="recordNotice(${d.id},'${d.token}','confirmation')">💬 Receber aviso no WhatsApp</a>
+ <p class="muted center rise" style="--d:.6s">Um toque abre o WhatsApp com a confirmação pronta para enviar${salonPhone?' ao salão':' e guardar'}.</p>
+ <a class="btn ghost rise" style="--d:.65s" href="${link}">Ver / remarcar / cancelar meu horário</a><p></p>
+ <button class="btn ghost rise" style="--d:.65s" onclick="goTab('inicio')">Ver outros serviços</button>
  <p class="muted center rise" style="--d:.75s">Guarde o link acima para remarcar ou cancelar.</p></div>`;
  window.scrollTo(0,0);
+}
+function recordNotice(id,token,kind){
+ fetch(`/api/public/appointment/${id}/notice`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,kind})}).catch(()=>{});
 }
 load();
 </script></body></html>

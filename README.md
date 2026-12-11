@@ -31,6 +31,14 @@ npm test           # teste da API
 - No painel: agendamentos, confirmar/concluir/cancelar, botão
   "Lembrar no WhatsApp" com mensagem pronta, serviços (foto da galeria ou URL),
   profissionais e horários de funcionamento.
+- Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
+  Perfil (nome/WhatsApp) e agendamentos da cliente ficam salvos só no aparelho
+  dela; dona logada vê atalho para o painel no Perfil.
+- Avisos de WhatsApp: na confirmação, botão "Receber aviso no WhatsApp" para a
+  cliente; no painel, lista "Lembretes de hoje/amanhã" com enviar confirmação e
+  enviar lembrete (mensagem pronta, um toque da equipe — não é automático).
+  O envio fica registrado (`confirmation_sent_at`/`reminder_sent_at`), pronto
+  para automação futura via API oficial do WhatsApp.
 
 ## Colocar no ar (quando o Nicolas aprovar)
 

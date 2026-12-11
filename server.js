@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS services(id INTEGER PRIMARY KEY,salon_id INTEGER NOT 
 CREATE TABLE IF NOT EXISTS professionals(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,name TEXT NOT NULL,specialty TEXT DEFAULT '',photo_url TEXT DEFAULT '',active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS appointments(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,service_id INTEGER NOT NULL,professional_id INTEGER,date TEXT NOT NULL,time TEXT NOT NULL,duration INTEGER NOT NULL,client_name TEXT NOT NULL,client_phone TEXT NOT NULL,status TEXT DEFAULT 'pendente',cancel_token TEXT DEFAULT '',created TEXT DEFAULT (datetime('now')));`);
 try{db.exec("ALTER TABLE appointments ADD COLUMN cancel_token TEXT DEFAULT ''")}catch(e){}
+// avisos WhatsApp: registra quando confirmação/lembrete foram enviados
+// (hoje um toque da equipe/cliente abre o WhatsApp; estrutura pronta para
+// envio automático futuro via API oficial, sem fingir automação).
+for(const col of ['confirmation_sent_at','reminder_sent_at']){
+ try{db.exec(`ALTER TABLE appointments ADD COLUMN ${col} TEXT DEFAULT ''`)}catch(e){}}
 db.exec(`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT)`);
 // demo seed
 if(!db.prepare('SELECT id FROM salons LIMIT 1').get()){
@@ -125,6 +130,12 @@ app.post('/api/salons/:id/appointments/:aid/status',auth,(req,res)=>{const s=own
  if(!['pendente','confirmado','cancelado','concluido'].includes(req.body.status))return res.status(400).json({error:'Status inválido.'});
  const r=db.prepare('UPDATE appointments SET status=? WHERE id=? AND salon_id=?').run(req.body.status,req.params.aid,s.id);
  if(!r.changes)return res.status(404).json({error:'Agendamento não encontrado.'});res.json({ok:true});});
+app.post('/api/salons/:id/appointments/:aid/notice-sent',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const col=req.body.kind==='reminder'?'reminder_sent_at':req.body.kind==='confirmation'?'confirmation_sent_at':null;
+ if(!col)return res.status(400).json({error:'Tipo de aviso inválido.'});
+ const r=db.prepare(`UPDATE appointments SET ${col}=datetime('now') WHERE id=? AND salon_id=?`).run(req.params.aid,s.id);
+ if(!r.changes)return res.status(404).json({error:'Agendamento não encontrado.'});
+ res.json({ok:true,kind:req.body.kind});});
 app.get('/api/admin/salons',admin,(req,res)=>res.json(db.prepare(`SELECT s.*,u.email owner_email,(SELECT COUNT(*) FROM appointments a WHERE a.salon_id=s.id) appointments FROM salons s JOIN users u ON u.id=s.owner_id ORDER BY s.id`).all()));
 app.post('/api/admin/salons/:id/block',admin,(req,res)=>{db.prepare('UPDATE salons SET blocked=? WHERE id=?').run(req.body.blocked?1:0,req.params.id);res.json({ok:true});});
 // public
@@ -164,13 +175,18 @@ app.post('/api/public/s/:slug/book',(req,res)=>{if(!rate('book:'+req.ip,20,10*60
  const token=crypto.randomBytes(16).toString('hex');
  const r=db.prepare('INSERT INTO appointments(salon_id,service_id,professional_id,date,time,duration,client_name,client_phone,cancel_token) VALUES(?,?,?,?,?,?,?,?,?)').run(s.id,svc.id,profId,date,time,svc.duration,name,phone,token);
  const prof=profId?db.prepare('SELECT name FROM professionals WHERE id=?').get(profId):null;
- res.json({ok:true,token,id:Number(r.lastInsertRowid),service:svc.name,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address});});
+ res.json({ok:true,token,id:Number(r.lastInsertRowid),service:svc.name,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
 function clientAppt(req,res){const a=db.prepare(`SELECT a.*,sv.name service_name,sv.price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
  if(!a||!a.cancel_token||a.cancel_token!==(req.query.t||req.body.token))return res.status(403).json({error:'Link inválido.'}),null;return a;}
 app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,cancel_token,...pub}=a;res.json(pub);});
 app.post('/api/public/appointment/:id/cancel',(req,res)=>{const a=clientAppt(req,res);if(!a)return;
  if(a.status==='cancelado')return res.json({ok:true});
  db.prepare("UPDATE appointments SET status='cancelado' WHERE id=?").run(a.id);res.json({ok:true});});
+app.post('/api/public/appointment/:id/notice',(req,res)=>{const a=clientAppt(req,res);if(!a)return;
+ const col=req.body.kind==='reminder'?'reminder_sent_at':req.body.kind==='confirmation'?'confirmation_sent_at':null;
+ if(!col)return res.status(400).json({error:'Tipo de aviso inválido.'});
+ db.prepare(`UPDATE appointments SET ${col}=datetime('now') WHERE id=?`).run(a.id);
+ res.json({ok:true,kind:req.body.kind});});
 app.post('/api/public/appointment/:id/reschedule',(req,res)=>{const a=clientAppt(req,res);if(!a)return;
  if(a.status==='cancelado')return res.status(400).json({error:'Este agendamento foi cancelado.'});
  const s=db.prepare('SELECT * FROM salons WHERE id=?').get(a.salon_id);
@@ -181,7 +197,7 @@ app.post('/api/public/appointment/:id/reschedule',(req,res)=>{const a=clientAppt
  const slots=freeSlots(s,svc,date,a.professional_id);
  const ownFree=date===a.date&&time===a.time;
  if(!ownFree&&!slots.includes(time))return res.status(409).json({error:'Esse horário está ocupado. Escolha outro.'});
- db.prepare("UPDATE appointments SET date=?,time=?,status='pendente' WHERE id=?").run(date,time,a.id);
+ db.prepare("UPDATE appointments SET date=?,time=?,status='pendente',confirmation_sent_at='',reminder_sent_at='' WHERE id=?").run(date,time,a.id);
  res.json({ok:true,date,time});});
 app.use(express.static(path.join(__dirname,'public')));
 app.listen(PORT,()=>console.log('Bella Agenda na porta',PORT));

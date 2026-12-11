@@ -14,7 +14,7 @@ a:hover{opacity:.75}
 button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
  outline:2px solid var(--vinho);outline-offset:2px}
-.wrap{max-width:480px;margin:0 auto;padding:20px 18px 90px}
+.wrap{max-width:480px;margin:0 auto;padding:20px 18px calc(104px + env(safe-area-inset-bottom))}
 @media(min-width:900px){.wrap{max-width:860px}}
 
 /* ---------- entrada suave dos blocos (subida leve + desvanecer) ---------- */
@@ -162,14 +162,21 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
 .loading .flor{font-size:34px;color:var(--vinho);animation:pulse 1.4s var(--ease) infinite}
 @keyframes pulse{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.18);opacity:1}}
 
-.nav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,250,246,.92);
- backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
- border-top:1px solid var(--borda);display:flex;justify-content:space-around;padding:10px;
- font-family:system-ui,sans-serif;font-size:12px;animation:rise .6s var(--ease) .25s both;z-index:10}
-.nav a{text-decoration:none;color:var(--texto-suave);text-align:center;padding:2px 10px;border-radius:999px;
+.nav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,250,246,.94);
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+ border-top:1px solid var(--borda);display:flex;justify-content:space-around;
+ padding:8px 6px calc(8px + env(safe-area-inset-bottom));
+ font-family:system-ui,sans-serif;font-size:11px;animation:rise .6s var(--ease) .25s both;z-index:20;
+ box-shadow:0 -10px 30px rgba(92,26,38,.08)}
+.nav button{flex:1;max-width:120px;background:none;border:0;color:var(--texto-suave);
+ text-align:center;padding:6px 4px 4px;border-radius:16px;font-family:inherit;font-size:11px;
+ display:flex;flex-direction:column;align-items:center;gap:2px;
  transition:color .3s var(--ease),background .3s var(--ease),transform .2s var(--ease)}
-.nav a:hover{color:var(--vinho);background:var(--rosa)}
-.nav a:active{transform:scale(.92)}
+.nav .nic{font-size:20px;line-height:1;transition:transform .35s var(--ease-pop)}
+.nav button:hover{color:var(--vinho)}
+.nav button:active{transform:scale(.92)}
+.nav button.on{color:var(--vinho);font-weight:700;background:var(--rosa)}
+.nav button.on .nic{transform:translateY(-2px) scale(1.12)}
 
 /* ---------- topo do salão: foto de fundo + degradê vinho/marrom ---------- */
 .salon-head{position:relative;border-radius:28px;overflow:hidden;margin:2px 0 8px;

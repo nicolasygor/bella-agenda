@@ -28,11 +28,25 @@ async function render(){
 }
 function salonHtml(s,appts){
  const link=location.origin+'/salao.html?r='+s.slug;
- const today=new Date().toISOString().slice(0,10);
+ const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const today=isoLocal(new Date());const tomorrow=isoLocal(new Date(Date.now()+864e5));
  const week=appts.filter(a=>a.status!=='cancelado');
+ const reminders=week.filter(a=>(a.date===today||a.date===tomorrow)&&a.status!=='concluido');
+ const waBtn=(a,kind,label)=>{const phone=a.client_phone.replace(/\D/g,'');
+  const when=a.date===today?'hoje':'amanhã';
+  const msg=kind==='confirmation'
+   ?`Olá ${a.client_name}! Aqui é do ${s.name}. Seu horário de ${a.service_name} está confirmado para ${a.date.split('-').reverse().join('/')} às ${a.time}. Te esperamos! 💅`
+   :`Olá ${a.client_name}! Aqui é do ${s.name}. Lembrete do seu horário de ${a.service_name} ${when} (${a.date.split('-').reverse().join('/')}) às ${a.time}. Te esperamos! 💅`;
+  const sent=kind==='confirmation'?a.confirmation_sent_at:a.reminder_sent_at;
+  return `<a class="btn small" style="background:#25d366" target="_blank" rel="noopener" href="https://wa.me/55${phone}?text=${encodeURIComponent(msg)}" onclick="markNotice(${s.id},${a.id},'${kind}',this)">${label}</a>${sent?` <span class="muted">enviado ✓</span>`:''}`;};
  return `<div class="panel rise"><h2>${esc(s.name)}</h2>
  <p class="muted">Link para suas clientes agendarem:<br><a href="${link}">${link}</a></p>
  <button class="btn small ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('${link}');this.textContent='Link copiado ✓'">Copiar link</button>
+ <h3>🔔 Lembretes de hoje/amanhã (${reminders.length})</h3>
+ <p class="muted">Um toque abre o WhatsApp da cliente com a mensagem pronta — o envio é seu, não automático. Ao tocar, fica registrado que o aviso foi enviado.</p>
+ ${reminders.map(a=>`<div class="row" style="cursor:default"><span><h3>${a.date===today?'Hoje':'Amanhã'} · ${a.time} — ${esc(a.service_name)}</h3>
+ <span class="muted">${esc(a.client_name)} · ${esc(a.client_phone)}</span></span></div>
+ <p>${waBtn(a,'confirmation','💬 Enviar confirmação')} ${waBtn(a,'reminder','💬 Enviar lembrete')}</p>`).join('')||'<p class="muted">Nenhum agendamento hoje ou amanhã.</p>'}
  <h3>Agendamentos (${week.length})</h3>
  ${week.map(a=>{const phone=a.client_phone.replace(/\D/g,'');const msg=encodeURIComponent(`Olá ${a.client_name}! Aqui é do ${s.name}. Lembrando do seu horário de ${a.service_name} no dia ${a.date.split('-').reverse().join('/')} às ${a.time}. Te esperamos! 💅`);
   return `<div class="row" style="cursor:default"><span><h3>${a.date===today?'Hoje':a.date.split('-').reverse().join('/')} · ${a.time} — ${esc(a.service_name)}</h3>
@@ -83,6 +97,9 @@ async function delProf(id,pid){await api(`/api/salons/${id}/professionals/${pid}
 async function saveSalon(id){const s=salons.find(x=>x.id===id);
  try{await api(`/api/salons/${id}`,{method:'PUT',body:JSON.stringify({name:s.name,open_time:$('open'+id).value,close_time:$('close'+id).value,work_days:$('days'+id).value.split(',').map(Number),address:$('addr'+id).value,description:$('desc'+id).value,phone:s.phone,logo_url:s.logo_url,slot_minutes:s.slot_minutes})});alert('Salvo ✓');load();}
  catch(e){alert(e.message);}}
+function markNotice(salonId,aid,kind,el){
+ api(`/api/salons/${salonId}/appointments/${aid}/notice-sent`,{method:'POST',body:JSON.stringify({kind})})
+ .then(()=>{if(el&&!el.nextElementSibling)el.insertAdjacentHTML('afterend',' <span class="muted">enviado ✓</span>');}).catch(()=>{});}
 async function setStatus(id,aid,status){await api(`/api/salons/${id}/appointments/${aid}/status`,{method:'POST',body:JSON.stringify({status})});load();}
 async function blockSalon(id,blocked){await api(`/api/admin/salons/${id}/block`,{method:'POST',body:JSON.stringify({blocked})});load();}
 load();
