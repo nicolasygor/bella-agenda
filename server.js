@@ -263,6 +263,22 @@ app.post('/api/salons/:id/appointments/:aid/payment',auth,(req,res)=>{const s=ow
  res.json({ok:true,payment_status:status,payment_method:status==='pago'?method:'',paid_cents:paid});});
 app.get('/api/admin/salons',admin,(req,res)=>res.json(db.prepare(`SELECT s.*,u.email owner_email,(SELECT COUNT(*) FROM appointments a WHERE a.salon_id=s.id) appointments FROM salons s JOIN users u ON u.id=s.owner_id ORDER BY s.id`).all()));
 app.post('/api/admin/salons/:id/block',admin,(req,res)=>{db.prepare('UPDATE salons SET blocked=? WHERE id=?').run(req.body.blocked?1:0,req.params.id);res.json({ok:true});});
+// transferência de salão para outra conta (igual ao MenuFlixx): só o
+// administrador transfere, a conta de destino precisa já existir e só o
+// dono muda — serviços, profissionais, agendamentos, clientes, relatórios
+// e fotos (uploads/<salon_id>) acompanham o salão. O dono antigo perde o
+// acesso de dono; o administrador continua vendo todos.
+app.post('/api/admin/salons/:id/transfer',admin,(req,res)=>{
+ if(!rate('transfer:'+req.ip,20,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
+ const s=db.prepare('SELECT s.*,u.email owner_email FROM salons s JOIN users u ON u.id=s.owner_id WHERE s.id=?').get(req.params.id);
+ if(!s)return res.status(404).json({error:'Salão não encontrado.'});
+ const email=clean(req.body.email,120).toLowerCase();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return res.status(400).json({error:'Informe um e-mail válido da conta de destino.'});
+ const dest=db.prepare('SELECT id,email FROM users WHERE email=?').get(email);
+ if(!dest)return res.status(404).json({error:`Nenhuma conta com o e-mail ${email}. A conta precisa já existir — peça para ela criar a conta primeiro.`});
+ if(dest.id===s.owner_id)return res.status(400).json({error:'Esse salão já é dessa conta.'});
+ db.prepare('UPDATE salons SET owner_id=? WHERE id=?').run(dest.id,s.id);
+ res.json({ok:true,salon:s.name,slug:s.slug,from_email:s.owner_email,to_email:dest.email});});
 // public
 function pubSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE slug=?').get(req.params.slug);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;return s;}
 app.get('/api/public/s/:slug',(req,res)=>{const s=pubSalon(req,res);if(!s)return;

@@ -53,6 +53,14 @@ npm test           # teste da API
     WhatsApp), link público para copiar/compartilhar, relatórios simples
     (7 dias/mês/próximos 7 dias, por serviço e por profissional, recebido
     x a receber), administração (só Nicolas) e criar outro salão.
+  - **Transferir salão (só administrador, igual ao MenuFlixx):** na
+    administração do Perfil, botão "Transferir" em cada salão abre modal
+    próprio (sem diálogo nativo) com resumo de quem para quem. A conta de
+    destino precisa já existir — ex.: criar a conta fictícia da Sara agora
+    e, quando for definitivo, transferir de novo para o e-mail dela.
+    Só o dono muda: serviços, profissionais, agendamentos, clientes,
+    relatórios e fotos acompanham o salão; o dono antigo perde o acesso
+    de dono e o administrador continua vendo todos.
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
   Perfil (nome/WhatsApp) e agendamentos da cliente ficam salvos só no aparelho
   dela; dona logada vê atalho para o painel no Perfil.

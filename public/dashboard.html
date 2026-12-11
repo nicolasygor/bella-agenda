@@ -7,10 +7,12 @@
 <button data-tab="servicos" onclick="setTab('servicos')"><span class="nic">▦</span>Serviços</button>
 <button data-tab="perfil" onclick="setTab('perfil')"><span class="nic">✿</span>Perfil</button>
 </nav>
+<div id="modalRoot"></div>
 <script>
 const token=localStorage.getItem('ba_token');
 let me=null,salons=[],salon=null,panel=null,adminSalons=null;
 let tab='inicio',agendaFilter='hoje',agendaMode='lista',tableStatus='todos',tableQuery='',clientQuery='',reportPeriod='month',editingService=null,editingProf=null;
+let transferSalon=null,flashMsg='';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -269,8 +271,10 @@ function perfilHtml(){
  if(me.role==='admin'&&adminSalons){
   adminHtml=`<div class="panel"><h2>👑 Administração</h2>
   <p class="muted">${adminSalons.length} salão(ões) na plataforma</p>
-  ${adminSalons.map(s=>`<p><b>${esc(s.name)}</b> <span class="muted">/${esc(s.slug)} · ${esc(s.owner_email)} · ${s.appointments} agendamento(s)</span>
+  ${flashMsg?`<p class="ok">${esc(flashMsg)}</p>`:''}
+  ${adminSalons.map(s=>`<p><b>${esc(s.name)}</b> <span class="muted">/${esc(s.slug)} · dono: ${esc(s.owner_email)} · ${s.appointments} agendamento(s)</span><br>
   <a class="btn small ghost" href="/salao.html?r=${esc(s.slug)}" target="_blank" rel="noopener">Ver página</a>
+  <button class="btn small" onclick="openTransfer(${s.id})">Transferir</button>
   <button class="btn small ghost" onclick="blockSalon(${s.id},${s.blocked?0:1})">${s.blocked?'Desbloquear':'Bloquear'}</button></p>`).join('')}</div>`;}
  const visual=salon?`<div class="panel"><h2>Visual do salão</h2>
  ${salon.logo_url?`<img class="cover-prev" src="${esc(salon.logo_url)}" alt="">`:''}
@@ -347,5 +351,42 @@ async function setStatus(aid,status){await api(`/api/salons/${salon.id}/appointm
  {method:'POST',body:JSON.stringify({status})});load(true);}
 async function blockSalon(id,blocked){await api(`/api/admin/salons/${id}/block`,
  {method:'POST',body:JSON.stringify({blocked})});load(true);}
+// transferir salão para outra conta (só administrador): modal próprio,
+// sem diálogo nativo; a conta de destino precisa já existir.
+function openTransfer(id){transferSalon=(adminSalons||[]).find(s=>s.id===id)||null;
+ if(!transferSalon)return;
+ $('modalRoot').innerHTML=`<div class="modal-back" id="transferBack" onclick="if(event.target===this)closeTransfer()">
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="transferTitle">
+ <button class="x" aria-label="Fechar" onclick="closeTransfer()">✕</button>
+ <h2 id="transferTitle">Transferir salão</h2>
+ <p class="muted">O salão <b>${esc(transferSalon.name)}</b> inteiro — serviços, profissionais,
+ agendamentos, clientes, relatórios e fotos — passa para a conta nova.
+ O dono atual perde o acesso de dono, e você, administrador, continua vendo tudo.</p>
+ <div class="transfer-summary">De: <b>${esc(transferSalon.owner_email)}</b><br>
+ Para: <b id="transferTo">—</b></div>
+ <label>E-mail da conta de destino (a conta precisa já existir)</label>
+ <input id="transferEmail" type="email" autocomplete="off" placeholder="ex.: sara@email.com"
+  oninput="transferInput()" onkeydown="if(event.key==='Enter'&&!$('transferBtn').disabled)doTransfer()">
+ <p class="err" id="transferErr"></p>
+ <div class="modal-actions">
+ <button class="btn ghost" onclick="closeTransfer()">Cancelar</button>
+ <button class="btn" id="transferBtn" disabled onclick="doTransfer()">Transferir salão</button>
+ </div></div></div>`;
+ setTimeout(()=>$('transferEmail').focus(),60);}
+function transferInput(){const email=$('transferEmail').value.trim().toLowerCase();
+ $('transferTo').textContent=email||'—';
+ $('transferBtn').disabled=!(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
+  &&email!==String(transferSalon.owner_email).toLowerCase());}
+function closeTransfer(){transferSalon=null;$('modalRoot').innerHTML='';}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&transferSalon)closeTransfer();});
+async function doTransfer(){if(!transferSalon)return;
+ const btn=$('transferBtn'),email=$('transferEmail').value.trim().toLowerCase();
+ btn.disabled=true;btn.textContent='Transferindo…';$('transferErr').textContent='';
+ try{const d=await api(`/api/admin/salons/${transferSalon.id}/transfer`,
+  {method:'POST',body:JSON.stringify({email})});
+  flashMsg=`Salão "${d.salon}" transferido de ${d.from_email} para ${d.to_email} ✓`;
+  closeTransfer();tab='perfil';await load(true);
+ }catch(e){ // erro fica dentro do modal, que continua aberto; nada muda
+  $('transferErr').textContent=e.message;btn.disabled=false;btn.textContent='Transferir salão';}}
 load();
 </script></body></html>
