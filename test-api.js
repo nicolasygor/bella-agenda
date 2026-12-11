@@ -22,6 +22,8 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(salao.includes('Receber aviso no WhatsApp')&&salao.includes('recordNotice'),'confirmation whatsapp notice button');
   const dash=await (await fetch(base+'/dashboard.html')).text();
   ok(dash.includes('Lembretes de hoje/amanhã')&&dash.includes('Enviar confirmação')&&dash.includes('Enviar lembrete')&&dash.includes('notice-sent'),'panel reminders today/tomorrow with whatsapp buttons');
+  ok(['Início','Agenda','Clientes','Serviços','Perfil','Fluxo de caixa','Tabela completa','Marcar como pago','Relatórios','Folgas','Visual do salão','Agendar manualmente'].every(t=>dash.includes(t)),'panel tabs: inicio/agenda/clientes/servicos/perfil + fluxo/tabela/pagamento');
+  ok(css.includes('.stats')&&css.includes('table.appts')&&css.includes('.flow'),'panel css stats/table/cashflow');
   ok(css.includes('.nav button.on')&&css.includes('safe-area-inset-bottom'),'bottom nav active tab wine + safe area');
   ok(css.includes('.salon-head-shade')&&css.includes('linear-gradient(180deg,rgba(43,10,16'),'wine/brown gradient over header photo');
   ok(css.includes('--r-xl:38px')&&css.includes('border-radius:var(--r-lg)')&&css.includes('border-radius:32px')&&!css.includes('border-radius:14px')&&!css.includes('border-radius:18px'),'rounded corners everywhere, floating bottom nav');
@@ -66,6 +68,44 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   r=await req(`/api/salons/${sid}/appointments`,{headers:H});
   const rec2=r.body.find(a=>a.id===appt2.id);
   ok(rec2&&!rec2.confirmation_sent_at&&!rec2.reminder_sent_at,'reschedule clears notice timestamps');
+  // painel completo: resumo, clientes, relatórios, fluxo de caixa
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:H});
+  ok(r.status===200&&r.body.summary&&r.body.clients&&r.body.reports&&r.body.cashflow,'panel endpoint summary/clients/reports/cashflow');
+  ok(r.body.clients.some(c=>c.phone==='41999996666'),'clients aggregated by whatsapp');
+  ok(r.body.cashflow.days.length===14,'cashflow last 14 days');
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:{Authorization:'Bearer '+tok2}});
+  ok(r.status===403,'other owner cannot see panel');
+  // pagamento registrado pela dona
+  r=await req(`/api/salons/${sid}/appointments/${appt2.id}/payment`,{method:'POST',headers:H,body:JSON.stringify({status:'pago',method:'pix'})});
+  ok(r.status===200&&r.body.paid_cents===4500,'mark paid pix with service price');
+  r=await req(`/api/salons/${sid}/appointments/${appt2.id}/payment`,{method:'POST',headers:H,body:JSON.stringify({status:'pago'})});
+  ok(r.status===400,'paid without method refused');
+  r=await req(`/api/salons/${sid}/appointments/${appt2.id}/payment`,{method:'POST',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({status:'pago',method:'pix'})});
+  ok(r.status===403,'other owner cannot record payment');
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:H});
+  ok(r.body.cashflow.by_method.pix>=4500&&r.body.reports.month.paid_cents>=4500,'payment falls into cashflow and report');
+  // agendamento manual + remarcar pela dona
+  r=await req(`/api/salons/${sid}/appointments`,{method:'POST',headers:H,body:JSON.stringify({service_id:svc,professional_id:prof,date,time:'16:00',client_name:'Manual',client_phone:'41999995555'})});
+  ok(r.status===200,'owner manual booking');const manualId=r.body.id;
+  r=await req(`/api/salons/${sid}/appointments`,{method:'POST',headers:H,body:JSON.stringify({service_id:svc,professional_id:prof,date,time:'16:30',client_name:'Choque',client_phone:'41999994444'})});
+  ok(r.status===409,'manual booking conflict refused');
+  r=await req(`/api/salons/${sid}/appointments/${manualId}/reschedule`,{method:'POST',headers:H,body:JSON.stringify({date,time:'17:00'})});
+  ok(r.status===200,'owner reschedules');
+  // folga bloqueia disponibilidade
+  const d2=new Date(date+'T12:00:00');d2.setDate(d2.getDate()+7);const date2=d2.toISOString().slice(0,10);
+  r=await req(`/api/salons/${sid}/time-off`,{method:'POST',headers:H,body:JSON.stringify({date:date2,reason:'feriado'})});
+  ok(r.status===200,'create salon day off');const tid=r.body.id;
+  r=await req(`/api/public/s/studio-teste/availability?service_id=${svc}&date=${date2}`);
+  ok(r.body.slots.length===0,'day off blocks all slots');
+  r=await req(`/api/salons/${sid}/time-off/${tid}`,{method:'DELETE',headers:H});ok(r.status===200,'delete day off');
+  r=await req(`/api/public/s/studio-teste/availability?service_id=${svc}&date=${date2}`);
+  ok(r.body.slots.length>0,'slots back after day off removed');
+  // editar serviço/profissional e pausar
+  r=await req(`/api/salons/${sid}/services/${svc}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Manicure',price:50,duration:60,category:'Unhas',active:false})});
+  ok(r.status===200,'edit service and pause');
+  r=await req('/api/public/s/studio-teste');ok(!r.body.services.some(v=>v.id===svc),'paused service hidden from clients');
+  r=await req(`/api/salons/${sid}/professionals/${prof}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Ana',specialty:'Unhas e spa',active:true})});
+  ok(r.status===200,'edit professional');
   r=await req('/api/admin/salons',{headers:H});ok(r.body.length>=2,'admin sees all salons');
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}

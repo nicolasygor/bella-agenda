@@ -28,9 +28,31 @@ npm test           # teste da API
 - Cliente agenda pelo link do salão, escolhe serviço → data → horário livre →
   profissional → nome/WhatsApp. Horário ocupado (respeitando a duração) é recusado.
 - A cliente recebe link para ver/remarcar/cancelar o próprio horário.
-- No painel: agendamentos, confirmar/concluir/cancelar, botão
-  "Lembrar no WhatsApp" com mensagem pronta, serviços (foto da galeria ou URL),
-  profissionais e horários de funcionamento.
+- Painel completo da dona, com barra de baixo igual à da cliente
+  (Início, Agenda, Clientes, Serviços, Perfil), creme/vinho, pontas
+  arredondadas e transições suaves:
+  - **Início:** resumo do dia (agendamentos, próximos, recebido hoje,
+    serviço mais procurado), link do salão, lembretes e próximos horários.
+  - **Fluxo de caixa:** recebido hoje/semana/mês, a receber, gráfico simples
+    de entradas dos últimos 14 dias e total por Pix/cartão/dinheiro.
+  - **Agenda:** hoje/amanhã/semana/próximos/todos, confirmar/concluir/
+    cancelar/remarcar, WhatsApp da cliente, agendamento manual
+    (telefone/presencial) e **tabela completa filtrável** (busca + status).
+  - **Pagamento:** por agendamento, Pix/cartão/dinheiro, pago ou pendente,
+    "marcar como pago" — já cai no fluxo de caixa e nos relatórios.
+    É só registro da dona: **não cobra de verdade**; pagamento online da
+    cliente fica para depois, com a conta dela (estrutura pronta:
+    `payment_method`/`payment_status`/`paid_cents`/`paid_at`).
+  - **Clientes:** quem já agendou, WhatsApp, visitas, último serviço e
+    próximo horário; tocar abre o WhatsApp.
+  - **Serviços:** cadastrar/editar/excluir/pausar, foto da galeria ou URL,
+    preço, duração, categoria; profissionais (editar/pausar), horários de
+    funcionamento com dias da semana e **folgas** (salão inteiro ou por
+    profissional — bloqueia a disponibilidade).
+  - **Perfil:** visual do salão (nome, descrição, foto de capa, endereço,
+    WhatsApp), link público para copiar/compartilhar, relatórios simples
+    (7 dias/mês/próximos 7 dias, por serviço e por profissional, recebido
+    x a receber), administração (só Nicolas) e criar outro salão.
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
   Perfil (nome/WhatsApp) e agendamentos da cliente ficam salvos só no aparelho
   dela; dona logada vê atalho para o painel no Perfil.
@@ -51,6 +73,6 @@ npm test           # teste da API
 
 ## Ainda não tem (depois)
 
-Comissão/caixa/financeiro, pagamento online, lembrete automático sem toque
+Comissão, pagamento online da cliente (hoje o pagamento é só registrado pela dona), lembrete automático sem toque
 (hoje é um toque no botão do WhatsApp), recuperação de senha por e-mail,
 domínio próprio e app na Play Store.
