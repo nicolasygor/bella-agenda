@@ -1,0 +1,24 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu horário</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app"></div>
+<script>
+const q=new URLSearchParams(location.search),id=q.get('id'),t=q.get('t');let a=null;
+const $=x=>document.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(){const r=await fetch(`/api/public/appointment/${id}?t=${t}`);if(!r.ok){$('app').innerHTML='<h1>Link inválido</h1>';return;}a=await r.json();render();}
+function render(msg=''){const dateBR=new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+$('app').innerHTML=`<div class="logo">✿ BELLA AGENDA<small>MEU HORÁRIO</small></div>
+<h1 style="font-size:28px">${a.status==='cancelado'?'Horário cancelado':'Seu horário'}</h1>
+<div class="panel"><p>✿ ${esc(a.service_name)}</p><p>📅 ${esc(dateBR)} às ${esc(a.time)}</p>
+${a.professional_name?`<p>♡ ${esc(a.professional_name)}</p>`:''}<p>⌖ ${esc(a.salon_name)} ${esc(a.address||'')}</p>
+<p><span class="badge">${esc(a.status)}</span></p></div>
+${msg?`<p class="ok">${esc(msg)}</p>`:''}<p class="err" id="err"></p>
+${a.status!=='cancelado'?`<h2>Remarcar</h2><label>Nova data</label><input type="date" id="nd" value="${a.date}">
+<label>Novo horário</label><input type="time" id="nt" value="${a.time}">
+<button class="btn" onclick="resched()">Remarcar</button><p></p>
+<button class="btn ghost" onclick="cancelAppt()">Cancelar meu horário</button>`:''}
+<p class="center"><a href="salao.html?r=${esc(a.slug)}">Agendar outro serviço</a></p>`;}
+async function resched(){const r=await fetch(`/api/public/appointment/${id}/reschedule`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,date:$('nd').value,time:$('nt').value})});
+const d=await r.json();if(!r.ok){$('err').textContent=d.error;return;}a.date=d.date;a.time=d.time;a.status='pendente';render('Horário remarcado! ✓');}
+async function cancelAppt(){if(!confirm('Cancelar seu horário?'))return;
+const r=await fetch(`/api/public/appointment/${id}/cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});
+if(r.ok){a.status='cancelado';render('Horário cancelado.');}}
+load();
+</script></body></html>

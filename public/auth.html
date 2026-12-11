@@ -1,0 +1,16 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — Bella Agenda</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap">
+<div class="logo">✿ BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
+<h1 class="center" id="title">Bem-vinda de volta</h1>
+<div class="panel">
+<label>E-mail</label><input id="email" type="email" autocomplete="email">
+<label>Senha</label><input id="pass" type="password" autocomplete="current-password">
+<p class="err" id="err"></p>
+<button class="btn" id="go">Entrar</button><p></p>
+<button class="btn ghost" id="toggle">Criar conta do meu salão</button>
+</div><p class="center"><a href="/">← Voltar</a></p></div>
+<script>
+let mode='login';const $=id=>document.getElementById(id);
+$('toggle').onclick=()=>{mode=mode==='login'?'signup':'login';$('title').textContent=mode==='login'?'Bem-vinda de volta':'Crie a conta do seu salão';$('go').textContent=mode==='login'?'Entrar':'Criar conta';$('toggle').textContent=mode==='login'?'Criar conta do meu salão':'Já tenho conta';};
+$('go').onclick=async()=>{const r=await fetch('/api/auth/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('pass').value})});
+const d=await r.json();if(!r.ok){$('err').textContent=d.error;return;}localStorage.setItem('ba_token',d.token);location.href='dashboard.html';};
+</script></body></html>

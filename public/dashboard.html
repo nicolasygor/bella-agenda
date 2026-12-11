@@ -1,0 +1,89 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu painel — Bella Agenda</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app"></div>
+<script>
+const token=localStorage.getItem('ba_token');let me=null,salons=[];
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
+async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Erro');return d;}
+async function load(){if(!token){location.href='auth.html';return;}
+ try{me=await api('/api/auth/me');salons=await api('/api/salons/mine');render();}
+ catch(e){location.href='auth.html';}}
+async function render(){
+ let adminHtml='';
+ if(me.role==='admin'){try{const all=await api('/api/admin/salons');
+  adminHtml=`<div class="panel"><h2>👑 Administração</h2><p class="muted">${all.length} salão(ões) na plataforma</p>
+  ${all.map(s=>`<p><b>${esc(s.name)}</b> <span class="muted">/${esc(s.slug)} · ${esc(s.owner_email)} · ${s.appointments} agendamento(s)</span>
+  <button class="btn small ghost" onclick="blockSalon(${s.id},${s.blocked?0:1})">${s.blocked?'Desbloquear':'Bloquear'}</button></p>`).join('')}</div>`;}catch(e){}}
+ $('app').innerHTML=`<div class="logo">✿ BELLA AGENDA<small>MEU PAINEL</small></div>
+ <h1 style="font-size:28px">Olá, que bom te ver aqui</h1><p class="muted">${esc(me.email)}</p>
+ ${adminHtml}
+ <div class="panel"><h2>＋ Criar meu salão</h2>
+ <label>Nome do salão</label><input id="sname" placeholder="Ex.: Studio da Ana">
+ <label>Endereço na web</label><input id="sslug" placeholder="studio-da-ana">
+ <button class="btn" onclick="createSalon()">Criar salão</button><p class="err" id="err"></p></div>
+ <div id="list"></div>
+ <p class="center"><button class="btn small ghost" onclick="localStorage.removeItem('ba_token');location.href='auth.html'">Sair</button></p>`;
+ for(const s of salons){const appts=await api(`/api/salons/${s.id}/appointments`).catch(()=>[]);
+  $('list').insertAdjacentHTML('beforeend',salonHtml(s,appts));}
+}
+function salonHtml(s,appts){
+ const link=location.origin+'/salao.html?r='+s.slug;
+ const today=new Date().toISOString().slice(0,10);
+ const week=appts.filter(a=>a.status!=='cancelado');
+ return `<div class="panel"><h2>${esc(s.name)}</h2>
+ <p class="muted">Link para suas clientes agendarem:<br><a href="${link}">${link}</a></p>
+ <button class="btn small ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('${link}');this.textContent='Link copiado ✓'">Copiar link</button>
+ <h3>Agendamentos (${week.length})</h3>
+ ${week.map(a=>{const phone=a.client_phone.replace(/\D/g,'');const msg=encodeURIComponent(`Olá ${a.client_name}! Aqui é do ${s.name}. Lembrando do seu horário de ${a.service_name} no dia ${a.date.split('-').reverse().join('/')} às ${a.time}. Te esperamos! 💅`);
+  return `<div class="row" style="cursor:default"><span><h3>${a.date===today?'Hoje':a.date.split('-').reverse().join('/')} · ${a.time} — ${esc(a.service_name)}</h3>
+  <span class="muted">${esc(a.client_name)} · ${esc(a.client_phone)}${a.professional_name?' · '+esc(a.professional_name):''}</span><br><span class="badge">${esc(a.status)}</span></span></div>
+  <p><a class="btn small" style="background:#25d366" target="_blank" href="https://wa.me/55${phone}?text=${msg}">💬 Lembrar no WhatsApp</a>
+  <button class="btn small ghost" onclick="setStatus(${s.id},${a.id},'confirmado')">Confirmar</button>
+  <button class="btn small ghost" onclick="setStatus(${s.id},${a.id},'concluido')">Concluir</button>
+  <button class="btn small ghost" onclick="if(confirm('Cancelar este agendamento?'))setStatus(${s.id},${a.id},'cancelado')">Cancelar</button></p>`;}).join('')||'<p class="muted">Nenhum agendamento ainda. Compartilhe seu link!</p>'}
+ <h3>Serviços</h3>
+ ${s.services.map(v=>`<p><b>${esc(v.name)}</b> <span class="muted">${esc(v.category)} · ${v.duration} min</span> <span class="price">${money(v.price_cents)}</span>
+ <button class="btn small ghost" onclick="delService(${s.id},${v.id})">Excluir</button></p>`).join('')}
+ <label>Nome do serviço</label><input id="vn${s.id}" placeholder="Ex.: Manicure">
+ <label>Categoria</label><select id="vc${s.id}"><option>Facial</option><option>Cabelo</option><option>Unhas</option><option>Massagem</option><option>Outros</option></select>
+ <label>Preço (R$)</label><input id="vp${s.id}" type="number" step="0.01" placeholder="50,00">
+ <label>Duração (minutos)</label><input id="vd${s.id}" type="number" value="60">
+ <label>Descrição</label><input id="vdesc${s.id}">
+ <label>Foto do serviço (galeria/pasta)</label><input type="file" accept="image/*" id="vphoto${s.id}">
+ <label>ou URL da foto</label><input id="vurl${s.id}" placeholder="https://...">
+ <button class="btn" onclick="addService(${s.id})">Adicionar serviço</button>
+ <h3>Profissionais</h3>
+ ${s.professionals.map(p=>`<p><b>${esc(p.name)}</b> <span class="muted">${esc(p.specialty)}</span>
+ <button class="btn small ghost" onclick="delProf(${s.id},${p.id})">Excluir</button></p>`).join('')}
+ <label>Nome</label><input id="pn${s.id}"><label>Especialidade</label><input id="ps${s.id}" placeholder="Ex.: Unhas">
+ <button class="btn ghost" onclick="addProf(${s.id})">Adicionar profissional</button>
+ <h3>Horários de funcionamento</h3>
+ <label>Abre</label><input type="time" id="open${s.id}" value="${s.open_time}">
+ <label>Fecha</label><input type="time" id="close${s.id}" value="${s.close_time}">
+ <label>Dias (0=domingo … 6=sábado)</label><input id="days${s.id}" value="${esc(s.work_days)}">
+ <label>Endereço</label><input id="addr${s.id}" value="${esc(s.address)}">
+ <label>Descrição do salão</label><input id="desc${s.id}" value="${esc(s.description)}">
+ <button class="btn ghost" onclick="saveSalon(${s.id})">Salvar horários e dados</button>
+ </div>`;
+}
+async function createSalon(){try{await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});load();}
+ catch(e){$('err').textContent=e.message;}}
+async function uploadPhoto(salonId,file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);
+ img.onload=async()=>{const scale=Math.min(1,1200/Math.max(img.width,img.height));const c=document.createElement('canvas');
+ c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ try{const d=await api(`/api/salons/${salonId}/upload`,{method:'POST',body:JSON.stringify({data:c.toDataURL('image/jpeg',.85)})});res(d.url);}catch(e){rej(e);}};
+ img.onerror=rej;img.src=url;});}
+async function addService(id){try{let photo=$('vurl'+id).value;const f=$('vphoto'+id).files[0];
+ if(f)photo=await uploadPhoto(id,f);
+ await api(`/api/salons/${id}/services`,{method:'POST',body:JSON.stringify({name:$('vn'+id).value,category:$('vc'+id).value,price:+$('vp'+id).value,duration:+$('vd'+id).value,description:$('vdesc'+id).value,photo_url:photo})});load();}
+ catch(e){alert(e.message);}}
+async function delService(id,sid){await api(`/api/salons/${id}/services/${sid}`,{method:'DELETE'});load();}
+async function addProf(id){try{await api(`/api/salons/${id}/professionals`,{method:'POST',body:JSON.stringify({name:$('pn'+id).value,specialty:$('ps'+id).value})});load();}catch(e){alert(e.message);}}
+async function delProf(id,pid){await api(`/api/salons/${id}/professionals/${pid}`,{method:'DELETE'});load();}
+async function saveSalon(id){const s=salons.find(x=>x.id===id);
+ try{await api(`/api/salons/${id}`,{method:'PUT',body:JSON.stringify({name:s.name,open_time:$('open'+id).value,close_time:$('close'+id).value,work_days:$('days'+id).value.split(',').map(Number),address:$('addr'+id).value,description:$('desc'+id).value,phone:s.phone,logo_url:s.logo_url,slot_minutes:s.slot_minutes})});alert('Salvo ✓');load();}
+ catch(e){alert(e.message);}}
+async function setStatus(id,aid,status){await api(`/api/salons/${id}/appointments/${aid}/status`,{method:'POST',body:JSON.stringify({status})});load();}
+async function blockSalon(id,blocked){await api(`/api/admin/salons/${id}/block`,{method:'POST',body:JSON.stringify({blocked})});load();}
+load();
+</script></body></html>

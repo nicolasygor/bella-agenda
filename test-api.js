@@ -1,0 +1,35 @@
+const {spawn}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');
+const db=path.join(os.tmpdir(),'bella-test-'+Date.now()+'.db');const PORT=3479;const base=`http://127.0.0.1:${PORT}`;
+let pass=0,fail=0;const ok=(c,m)=>{c?pass++:fail++;console.log(c?'PASS':'FAIL',m);};
+async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});return{status:r.status,body:await r.json().catch(()=>({}))};}
+(async()=>{
+ const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DB_PATH:db,SESSION_SECRET:'test-secret'},stdio:'ignore'});
+ try{
+  for(let i=0;i<50;i++){try{const r=await fetch(base+'/api/health');if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  let r=await req('/api/public/s/studio-bella');ok(r.status===200&&r.body.services.length>=5,'demo salon with services');
+  r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona@teste.com',password:'senha12345'})});
+  ok(r.status===200&&r.body.role==='admin','first user is admin');const tok=r.body.token;const H={Authorization:'Bearer '+tok};
+  r=await req('/api/salons',{method:'POST',headers:H,body:JSON.stringify({name:'Studio Teste',slug:'studio-teste'})});ok(r.status===200,'create salon');const sid=r.body.id;
+  r=await req(`/api/salons/${sid}/services`,{method:'POST',headers:H,body:JSON.stringify({name:'Manicure',price:45,duration:60,category:'Unhas'})});ok(r.status===200,'create service');const svc=r.body.id;
+  r=await req(`/api/salons/${sid}/professionals`,{method:'POST',headers:H,body:JSON.stringify({name:'Ana',specialty:'Unhas'})});const prof=r.body.id;ok(r.status===200,'create professional');
+  // next Monday
+  const d=new Date();do{d.setDate(d.getDate()+1);}while(d.getDay()!==1);const date=d.toISOString().slice(0,10);
+  r=await req(`/api/public/s/studio-teste/availability?service_id=${svc}&date=${date}`);ok(r.body.slots.includes('09:00'),'09:00 free');
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({service_id:svc,professional_id:prof,date,time:'09:00',client_name:'Maria',client_phone:'41999998888'})});
+  ok(r.status===200&&r.body.token,'book 09:00 with cancel token');const appt=r.body;
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({service_id:svc,professional_id:prof,date,time:'09:30',client_name:'Outra',client_phone:'41999997777'})});
+  ok(r.status===409,'overlap during 60min service refused');
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({service_id:svc,professional_id:prof,date,time:'10:00',client_name:'Outra',client_phone:'41999997777'})});
+  ok(r.status===200,'10:00 after duration ok');
+  r=await req(`/api/salons/${sid}/appointments`,{headers:H});ok(r.body.length===2,'panel sees appointments');
+  r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'outra@teste.com',password:'senha12345'})});
+  const tok2=r.body.token;ok(r.body.role==='owner','second user owner');
+  r=await req(`/api/salons/${sid}/appointments`,{headers:{Authorization:'Bearer '+tok2}});ok(r.status===403,'other owner cannot see appointments');
+  r=await req(`/api/public/appointment/${appt.id}?t=${appt.token}`);ok(r.status===200&&!r.body.client_phone,'client link hides phone');
+  r=await req(`/api/public/appointment/${appt.id}/reschedule`,{method:'POST',body:JSON.stringify({token:appt.token,date,time:'11:00'})});ok(r.status===200,'client reschedules');
+  r=await req(`/api/public/appointment/${appt.id}/cancel`,{method:'POST',body:JSON.stringify({token:appt.token})});ok(r.status===200,'client cancels');
+  r=await req(`/api/public/s/studio-teste/availability?service_id=${svc}&date=${date}`);ok(r.body.slots.includes('11:00'),'cancelled slot free again');
+  r=await req('/api/admin/salons',{headers:H});ok(r.body.length>=2,'admin sees all salons');
+  console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
+ }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}
+})();

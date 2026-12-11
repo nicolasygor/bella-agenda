@@ -1,0 +1,1 @@
+{"dependencies":{"bcryptjs":"^2.4.3","express":"^4.19.2"},"description":"Bella Agenda — agendamento online para salões, estética e unhas. Cada salão tem seu login, serviços, profissionais e painel.","engines":{"node":">=22"},"main":"server.js","name":"bella-agenda","scripts":{"start":"node server.js","test":"node test-api.js"},"type":"commonjs","version":"1.0.0"}

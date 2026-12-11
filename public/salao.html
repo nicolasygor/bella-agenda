@@ -1,0 +1,71 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app"></div>
+<nav class="nav"><a href="#" onclick="showHome();return false">⌂<br>Início</a><a href="#servicos">▦<br>Serviços</a><a href="auth.html">♡<br>É do salão?</a></nav>
+<script>
+const slug=new URLSearchParams(location.search).get('r')||'studio-bella';
+let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null;
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
+const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Outros:'✦'};
+async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<h1>Salão não encontrado</h1>';return;}salon=await r.json();document.title=salon.name;showHome();}
+function cats(){return['Todos',...new Set(salon.services.map(s=>s.category))];}
+function filtered(){return salon.services.filter(s=>(cat==='Todos'||s.category===cat)&&(s.name+' '+s.description).toLowerCase().includes(query.toLowerCase()));}
+function showHome(){
+ $('app').innerHTML=`
+ <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>BELEZA QUE TE CONECTA</small></div>
+ <h1>Olá,<br>que bom te ver aqui</h1>
+ <p class="muted">${esc(salon.description||'Reserve seus serviços de beleza de forma fácil e rápida.')}</p>
+ <input class="search" id="q" placeholder="⌕  Qual serviço você gostaria hoje?" value="${esc(query)}">
+ <div class="cats">${cats().map(c=>`<button class="cat ${c===cat?'on':''}" onclick="cat='${esc(c)}';showHome()"><span class="ic">${icons[c]||'✦'}</span>${esc(c)}</button>`).join('')}</div>
+ <h2>Recomendados para você</h2>
+ <div class="rec">${filtered().slice(0,4).map(s=>`<button class="card" onclick="book(${s.id})">${s.photo_url?`<img src="${esc(s.photo_url)}">`:''}<div class="b"><h3>${esc(s.name)}</h3><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></div></button>`).join('')||'<p class="muted">Nenhum serviço encontrado.</p>'}</div>
+ <h2 id="servicos">Serviços</h2>
+ ${filtered().map(s=>`<button class="row" onclick="book(${s.id})">${s.photo_url?`<img src="${esc(s.photo_url)}">`:'<img>'}<span><h3>${esc(s.name)}</h3><span class="muted">${esc(s.description)}</span><br><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></span><span class="plus">+</span></button>`).join('')}
+ <p class="muted center">${esc(salon.address||'')}</p>`;
+ $('q').oninput=e=>{query=e.target.value;const v=e.target.value,p=e.target.selectionStart;showHome();const q=$('q');q.focus();q.setSelectionRange(p,p);};
+ window.scrollTo(0,0);
+}
+function days(){const out=[],names=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],months=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+ for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=d.toISOString().slice(0,10);
+ out.push({iso,dow:names[d.getDay()],day:d.getDate(),mon:months[d.getMonth()],open:salon.work_days.split(',').map(Number).includes(d.getDay())});}return out;}
+async function book(id){sel=salon.services.find(s=>s.id===id);selProf=null;selTime='';
+ const ds=days();selDate=(ds.find(d=>d.open)||ds[0]).iso;await renderBook();}
+async function renderBook(){
+ const r=await fetch(`/api/public/s/${slug}/availability?service_id=${sel.id}&date=${selDate}`+(selProf?`&professional_id=${selProf}`:''));
+ const{slots}=await r.json();
+ $('app').innerHTML=`
+ <p><a href="#" onclick="showHome();return false">← Voltar</a></p>
+ <h1 style="font-size:28px">Reservar horário</h1>
+ <div class="row">${sel.photo_url?`<img src="${esc(sel.photo_url)}">`:'<img>'}<span><h3>${esc(sel.name)}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span></span></div>
+ <h2>Escolha a data</h2>
+ <div class="days">${days().map(d=>`<button class="day ${d.iso===selDate?'on':''}" ${d.open?'':'disabled'} onclick="selDate='${d.iso}';selTime='';renderBook()">${d.dow}<b>${d.day}</b>${d.mon}</button>`).join('')}</div>
+ <h2>Escolha o horário</h2>
+ <div class="times">${slots.map(t=>`<button class="time ${t===selTime?'on':''}" onclick="selTime='${t}';renderBook()">${t}</button>`).join('')||'<p class="muted">Nenhum horário livre nesse dia. Tente outra data.</p>'}</div>
+ <h2>Profissional</h2>
+ <button class="prof ${!selProf?'on':''}" onclick="selProf=null;selTime='';renderBook()"><span class="av">✿</span><span><b>Qualquer profissional</b><br><span class="muted">Primeira disponível</span></span></button>
+ ${salon.professionals.map(p=>`<button class="prof ${selProf===p.id?'on':''}" onclick="selProf=${p.id};selTime='';renderBook()"><span class="av">${esc(p.name[0]||'✿')}</span><span><b>${esc(p.name)}</b><br><span class="muted">${esc(p.specialty)}</span></span></button>`).join('')}
+ <h2>Seus dados</h2>
+ <label>Nome</label><input id="cname" placeholder="Seu nome">
+ <label>WhatsApp</label><input id="cphone" placeholder="(41) 99999-9999" inputmode="tel">
+ <p class="err" id="err"></p>
+ <button class="btn" onclick="confirmBook()">Continuar ›</button>`;
+ window.scrollTo(0,0);
+}
+async function confirmBook(){
+ if(!selTime){$('err').textContent='Escolha um horário livre.';return;}
+ const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:sel.id,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value})});
+ const d=await r.json();if(!r.ok){$('err').textContent=d.error;if(r.status===409)renderBook();return;}
+ const dateBR=new Date(d.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const link=`meu-agendamento.html?id=${d.id}&t=${d.token}`;
+ $('app').innerHTML=`<div class="center"><div class="check">✓</div>
+ <h1 style="font-size:28px">Seu horário está confirmado!</h1>
+ <p class="muted">Te esperamos no ${esc(d.salon)}.</p></div>
+ <div class="panel">
+ <p>📅 ${esc(dateBR)}</p><p>◷ ${esc(d.time)}</p><p>✿ ${esc(d.service)}</p>
+ ${d.professional?`<p>♡ ${esc(d.professional)}</p>`:''}${d.address?`<p>⌖ ${esc(d.address)}</p>`:''}</div>
+ <a class="btn" href="${link}">Ver / remarcar / cancelar meu horário</a><p></p>
+ <button class="btn ghost" onclick="showHome()">Ver outros serviços</button>
+ <p class="muted center">Guarde o link acima para remarcar ou cancelar.</p>`;
+ window.scrollTo(0,0);
+}
+load();
+</script></body></html>
