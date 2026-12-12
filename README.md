@@ -193,6 +193,22 @@ npm test           # teste da API
   pronta, um toque; fica registrado quem já foi chamada. Estrutura pronta
   para aviso automático futuro, sem fingir envio automático.
 
+- **Ajuda / Assistente no painel:** botão flutuante "💬 Ajuda / Assistente"
+  acima da barra de baixo, só para a dona logada (o botão só aparece depois
+  que o servidor confirma o login em `/api/auth/me`), abrindo um chat
+  creme/vinho arredondado. Perguntas rápidas: cadastrar serviço, foto/vídeo,
+  cupom e vale-presente, compartilhar o link, fila de espera, fluxo de caixa
+  e comanda, aniversariantes e clientes sumidas, folga e horários e esqueci
+  a senha. Pergunta digitada é respondida por palavras-chave sem
+  acento/caixa (também pacote, WhatsApp/lembretes, pagamento, avaliações,
+  agenda, relatórios, profissionais e visual); o que não sabe, responde
+  honestamente que ainda não sabe e sugere as perguntas rápidas. As
+  respostas dizem os limites atuais: sem cobrança online, WhatsApp não é
+  automático e sem recuperação de senha por e-mail. Botão "Quero um
+  assistente pessoal ↗" abre https://muse.ai em nova aba, explicando que
+  é uma conta separada. Genérico para todas as donas: não lê dados de salão
+  nem de cliente.
+
 ## Colocar no ar (quando o Nicolas aprovar)
 
 1. Criar repositório no GitHub e subir o código.

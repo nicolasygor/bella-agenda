@@ -552,6 +552,34 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    'share link css: cream/wine, rounded, actions grid');
   const meuPromo=await (await fetch(base+'/meu-agendamento.html')).text();
   ok(meuPromo.includes('starPick')&&meuPromo.includes('sendReview'),'my appointment star review ui');
+  // ajuda/assistente no painel: botão flutuante só para dona logada
+  // (confirmada pelo servidor), chat creme/vinho, perguntas rápidas,
+  // palavras-chave sem acento/caixa e limites atuais honestos
+  ok(dashPromo.includes('💬 Ajuda / Assistente')&&dashPromo.includes('id="helpFab"')
+   &&dashPromo.includes('aria-expanded="false"')&&dashPromo.includes('aria-controls="helpPanel"')
+   &&dashPromo.includes("fetch('/api/auth/me'")&&dashPromo.includes('fab.hidden=false')
+   &&dashPromo.includes('não acessa os dados do seu salão'),
+   'help: floating button, only server-confirmed owner, generic no salon data');
+  ok(['Como cadastrar um serviço?','Como colocar foto ou vídeo?','Cupom e vale-presente',
+    'Como compartilhar meu link?','Como funciona a fila de espera?','Fluxo de caixa e comanda',
+    'Aniversariantes e clientes sumidas','Folga e horários','Esqueci minha senha']
+   .every(q=>dashPromo.includes(q))&&dashPromo.includes('quick:true'),
+   'help: the 9 quick questions');
+  ok(dashPromo.includes("normalize('NFD')")&&dashPromo.includes('findTopic')
+   &&dashPromo.includes('Ainda não sei responder isso por aqui')
+   &&dashPromo.includes('ainda não há cobrança online')
+   &&dashPromo.includes('WhatsApp ainda não é automático')
+   &&dashPromo.includes('não há recuperação de senha por e-mail')
+   &&dashPromo.includes('Nunca passe sua senha em chat'),
+   'help: accent/case-insensitive keywords, unknown honest, current limits honest');
+  ok(dashPromo.includes('Quero um assistente pessoal ↗')
+   &&dashPromo.includes('href="https://muse.ai" target="_blank" rel="noopener noreferrer"')
+   &&dashPromo.includes('conta, separada do Bella Agenda'),
+   'help: personal assistant button, new tab, separate account');
+  ok(cssMin.includes('.help-fab')&&cssMin.includes('.help-panel')
+   &&cssMin.includes('.help-msg.assistant')&&cssMin.includes('.help-msg.user')
+   &&cssMin.includes('border-radius:var(--r-xl)')&&cssMin.includes('.help-quick-list button'),
+   'help css: cream/wine rounded chat above bottom bar');
 
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}

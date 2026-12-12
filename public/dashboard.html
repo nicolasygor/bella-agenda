@@ -8,6 +8,24 @@
 <button data-tab="perfil" onclick="setTab('perfil')"><span class="nic">✿</span>Perfil</button>
 </nav>
 <div id="modalRoot"></div>
+<button type="button" class="help-fab" id="helpFab" aria-expanded="false" aria-controls="helpPanel" hidden>💬 Ajuda / Assistente</button>
+<section class="help-panel" id="helpPanel" role="dialog" aria-modal="false" aria-labelledby="helpTitle" hidden>
+ <div class="help-head">
+  <div><h2 id="helpTitle">💬 Ajuda do Bella Agenda</h2>
+  <p>Tire dúvidas rápidas sobre como usar seu painel. Este ajudante é igual para todas as donas e não acessa os dados do seu salão nem das suas clientes.</p></div>
+  <button type="button" class="help-close" id="helpClose" aria-label="Fechar ajuda">✕</button>
+ </div>
+ <div class="help-messages" id="helpMessages" aria-live="polite"></div>
+ <div class="help-quick"><p>Perguntas rápidas</p><div class="help-quick-list" id="helpQuick"></div></div>
+ <div class="help-personal">
+  <p>Quer pesquisar e conversar com um assistente só seu? Lá você cria a sua própria conta, separada do Bella Agenda.</p>
+  <a href="https://muse.ai" target="_blank" rel="noopener noreferrer">Quero um assistente pessoal ↗</a>
+ </div>
+ <form class="help-form" id="helpForm">
+  <input id="helpInput" type="text" autocomplete="off" maxlength="300" placeholder="Digite sua dúvida…" aria-label="Digite sua dúvida">
+  <button type="submit">Enviar</button>
+ </form>
+</section>
 <script src="avisos.js"></script>
 <script>
 const token=localStorage.getItem('ba_token');
@@ -801,4 +819,116 @@ async function doTransfer(){if(!transferSalon)return;
  }catch(e){ // erro fica dentro do modal, que continua aberto; nada muda
   $('transferErr').textContent=e.message;btn.disabled=false;btn.textContent='Transferir salão';}}
 load();
+</script><script>
+/* Chat de ajuda do Bella Agenda: respostas prontas e genéricas, iguais
+   para todas as donas. Ele não lê salão, agendamento nem cliente de
+   ninguém e não inventa função: só explica o que já existe no painel,
+   incluindo os limites atuais. O botão só aparece depois que o
+   servidor confirma o login da dona. */
+(function(){
+ const fab=document.getElementById('helpFab');
+ const panel=document.getElementById('helpPanel');
+ const closeBtn=document.getElementById('helpClose');
+ const messages=document.getElementById('helpMessages');
+ const quick=document.getElementById('helpQuick');
+ const form=document.getElementById('helpForm');
+ const input=document.getElementById('helpInput');
+ if(!fab||!panel||!closeBtn||!messages||!quick||!form||!input)return;
+
+ const topics=[
+  {id:'servico',quick:true,label:'Como cadastrar um serviço?',keywords:[['cadastrar servico',7],['adicionar servico',7],['novo servico',6],['criar servico',6],['editar servico',6],['excluir servico',6],['apagar servico',6],['pausar servico',6],['preco do servico',5],['servico',3]],
+   answer:'Para cadastrar um serviço:\n1. Toque em “Serviços” na barra de baixo.\n2. Abra o bloco “✿ Serviços” tocando no título.\n3. Em “＋ Novo serviço”, preencha nome, categoria, preço, duração e descrição.\n4. Se quiser, coloque foto e vídeo do produto.\n5. Toque em “Adicionar serviço”.\n\nPara mudar depois, toque em “Editar” na lista. Para ele sumir da página da cliente sem apagar, edite e desmarque “Serviço ativo”. Para apagar de vez, use “Excluir” — os agendamentos já feitos continuam.'},
+  {id:'foto-video',quick:true,label:'Como colocar foto ou vídeo?',keywords:[['colocar foto',7],['foto do servico',7],['foto do produto',7],['video do produto',7],['video de fundo',7],['videos de fundo',7],['foto de capa',7],['trocar foto',6],['adicionar video',6],['galeria',5],['foto',5],['video',5],['imagem',4],['capa',4]],
+   answer:'Foto e vídeo do serviço ou pacote:\n1. Em “Serviços”, abra o bloco do serviço ou do pacote e toque em “Editar” (ou cadastre um novo).\n2. Escolha a foto da galeria/pasta do aparelho ou cole a URL da foto.\n3. Para vídeo, escolha um vídeo curto da galeria/pasta (até 15 MB, tipo story) ou cole a URL dele.\n4. Salve. Na página da cliente o vídeo toca mudo, em loop, e a foto fica de reserva se o vídeo não carregar.\n\nFoto de capa do salão: em “Perfil” → “✿ Visual do salão”.\nVídeos passando no topo da página, tipo story: em “Perfil” → “🎬 Vídeos de fundo” — dá para adicionar vários de uma vez (até 6), reordenar e excluir. Sem vídeo, fica a foto de capa.'},
+  {id:'cupom-vale',quick:true,label:'Cupom e vale-presente',keywords:[['vale-presente',8],['vale presente',8],['cupom de desconto',8],['criar cupom',7],['criar vale',7],['cupom',6],['desconto',5],['vale',4],['presente',4]],
+   answer:'Cupom: em “Serviços” → bloco “🎟️ Cupons de desconto”, crie o código (ou deixe vazio que ele gera um), escolha desconto em porcentagem (%) ou em reais (R$), validade e limite de uso. A cliente digita o código ao agendar e o desconto já entra no valor, gravado no agendamento. Cupom vencido, esgotado ou pausado é recusado. Se a cliente cancelar, o uso do cupom volta.\n\nVale-presente: em “Serviços” → bloco “🎁 Vale-presente”, crie com valor, código (ou gere um), para quem, quem comprou e validade. A cliente usa o código ao agendar como desconto até o saldo, e o que sobrar fica guardado. Cancelar devolve o saldo.\n\nImportante: ainda não há cobrança online — você vende o vale do seu jeito (Pix, cartão na maquininha…) e registra aqui. A cobrança dentro do sistema fica para depois, com a sua conta.'},
+  {id:'compartilhar',quick:true,label:'Como compartilhar meu link?',keywords:[['compartilhar meu link',8],['compartilhar',6],['link do salao',7],['link de agendamento',7],['bio do instagram',7],['copiar link',6],['divulgar',5],['instagram',4],['link',3]],
+   answer:'Seu link fica no “Início” e no “Perfil”, no bloco “↗ Link do seu salão”:\n• “↗ Compartilhar meu link” abre o compartilhamento do celular (Instagram, WhatsApp, stories…).\n• “⧉ Copiar link” copia para você colar na bio do Instagram.\n• “💬 Mandar no WhatsApp” abre o WhatsApp com o convite pronto.\n• “Ver como cliente” mostra a página do jeitinho que ela vê.\n\nÉ por esse link que as clientes agendam sozinhas, 24 horas.'},
+  {id:'fila',quick:true,label:'Como funciona a fila de espera?',keywords:[['fila de espera',8],['fila',6],['lista de espera',7],['sem horario',6],['horario cheio',6],['abrir vaga',6],['vaga',4]],
+   answer:'Quando não acha um horário bom, a cliente entra na fila de espera na tela de reserva, com nome, WhatsApp, serviço e o dia que ela quer.\n\nA fila aparece no seu “Início”, na ordem de chegada. Quando abrir uma vaga ou alguém cancelar, toque em “💬 Chamar no WhatsApp”: abre a conversa com a mensagem pronta e você envia com um toque. Fica registrado quem já foi chamada.\n\nDepois use “Já agendou” ou “Remover” para tirar da fila. O aviso ainda não é automático — quem envia é você, com um toque.'},
+  {id:'caixa',quick:true,label:'Fluxo de caixa e comanda',keywords:[['fluxo de caixa',8],['comanda do dia',8],['fechar o caixa',8],['comanda',6],['caixa',6],['quanto recebi',6],['a receber',5],['recebido',4],['dinheiro',3]],
+   answer:'No “Início” você vê o fluxo de caixa: recebido hoje, na semana e no mês, a receber, previsto no mês, as entradas dos últimos 14 dias e os totais por Pix, cartão e dinheiro.\n\nA “🧾 Comanda do dia” mostra os atendimentos de hoje com valor e pago/pendente. Ali mesmo você marca como pago (Pix, cartão ou dinheiro) e, no fim do dia, toca em “Fechar o caixa do dia”. Se algo mudar depois, dá para fechar de novo ou reabrir.\n\nO pagamento é registrado por você ao marcar “pago”. Ainda não há cobrança online da cliente dentro do sistema — isso fica para depois, com a sua conta.'},
+  {id:'clientes',quick:true,label:'Aniversariantes e clientes sumidas',keywords:[['aniversariantes',8],['aniversario',7],['clientes sumidas',8],['cliente sumida',8],['sumidas',6],['sumida',6],['chamar de volta',6],['parabens',5]],
+   answer:'Em “Clientes”:\n\n🎂 Aniversariantes do mês: quem faz aniversário no mês, com destaque para hoje. O aniversário entra quando a cliente informa no agendamento, quando você agenda manualmente ou editando a data de nascimento na lista de clientes. O botão “💬 Parabéns” abre o WhatsApp com a mensagem pronta.\n\n💌 Clientes sumidas: quem já veio, está sem horário marcado e não agenda há 30 dias ou mais. O botão “💬 Chamar de volta” abre o WhatsApp com o convite pronto.\n\nNos dois casos o envio é seu, com um toque — não é automático.'},
+  {id:'folga-horarios',quick:true,label:'Folga e horários',keywords:[['horarios de funcionamento',8],['marcar folga',8],['mudar horario',7],['horario de funcionamento',8],['folga',7],['feriado',6],['ferias',6],['dias de atendimento',6],['abre',4],['fecha',4],['horarios',4]],
+   answer:'Horários: em “Serviços” → bloco “◷ Horários de funcionamento”, ajuste a hora que abre e fecha, os dias de atendimento e o intervalo entre horários, e toque em “Salvar horários”.\n\nFolga: em “Serviços” → bloco “✿ Folgas”, escolha a data, quem folga (salão inteiro ou uma profissional) e o motivo, se quiser. Nesse dia o horário não aparece para as clientes. Para desfazer, exclua a folga e o dia volta a ficar livre.'},
+  {id:'senha',quick:true,label:'Esqueci minha senha',keywords:[['esqueci minha senha',9],['esqueci a senha',9],['recuperar senha',8],['recuperacao de senha',8],['nao consigo entrar',7],['trocar senha',6],['login',3],['senha',4]],
+   answer:'Ainda não há recuperação de senha por e-mail no Bella Agenda, nem um botão “esqueci minha senha” para redefinir sozinha.\n\nConfira se o e-mail está certo e tente a senha com calma. Não crie outra conta esperando que o salão apareça nela: uma conta nova começa vazia.\n\nSe mesmo assim não conseguir entrar, fale com o responsável pelo Bella Agenda ou com quem implantou para você, para conferir a sua conta. Nunca passe sua senha em chat.'},
+  {id:'pacote',label:'Como criar um pacote?',keywords:[['criar pacote',7],['novo pacote',7],['pacote',6],['combo',5]],
+   answer:'Em “Serviços” → bloco “✿ Pacotes”, crie o pacote com nome, descrição, os serviços inclusos (marcando as caixinhas), preço e duração total — ela já vem sugerida pela soma dos serviços e você pode ajustar. Dá para colocar foto e vídeo também.\n\nO pacote aparece em destaque na página da cliente e ela agenda como um serviço, com o preço do pacote gravado no agendamento.'},
+  {id:'whatsapp',label:'WhatsApp e lembretes',keywords:[['whatsapp automatico',8],['lembrete',7],['confirmacao no whatsapp',7],['aviso no whatsapp',7],['mensagem automatica',7],['whatsapp',5]],
+   answer:'O WhatsApp ainda não é automático: a mensagem vai pronta e você envia com um toque.\n\nNo “Início”, em “🔔 Lembretes de hoje/amanhã”, toque em “💬 Enviar confirmação” ou “💬 Enviar lembrete” — abre o WhatsApp da cliente com o texto pronto e fica registrado que você enviou.\n\nA cliente também tem o botão “Receber aviso no WhatsApp” na confirmação do agendamento dela. O envio automático, sem toque, pede a conta oficial do WhatsApp Business e fica para depois.'},
+  {id:'pagamento',label:'Pagamento online',keywords:[['pagamento online',8],['cobrar online',8],['pagar online',8],['sinal',6],['pix',4],['pagamento',4]],
+   answer:'Ainda não há cobrança online no Bella Agenda: a cliente não paga dentro do sistema, nem sinal para reservar.\n\nVocê recebe do seu jeito (Pix, cartão, dinheiro) e registra no painel marcando o agendamento como pago, na Agenda ou na comanda do dia. É esse registro que alimenta o fluxo de caixa e os relatórios.\n\nA cobrança online fica para depois, ligada na sua conta.'},
+  {id:'avaliacao',label:'Avaliações das clientes',keywords:[['avaliacoes',7],['avaliacao',7],['estrelas',6],['nota media',6],['estrela',5]],
+   answer:'Depois que você marca o atendimento como concluído, a cliente pode avaliar de 1 a 5 estrelas, com comentário opcional, pelo link do agendamento dela — uma vez por agendamento.\n\nA nota média e as avaliações aparecem na página do salão e no seu “Início”, em “♡ Avaliações das clientes”. Avaliação nunca é inventada: sem avaliação de verdade, nada aparece.'},
+  {id:'agenda',label:'Agenda, remarcar e cancelar',keywords:[['agendar manualmente',8],['remarcar',7],['cancelar agendamento',7],['agenda completa',6],['tabela de agendamentos',7],['manual',4],['agenda',3]],
+   answer:'Na “Agenda” você vê os agendamentos em lista (Hoje, Amanhã, Semana, Próximos, Todos) ou em tabela completa, com busca e filtro por status.\n\nEm cada agendamento dá para confirmar, concluir, remarcar (conferindo conflito e folga), cancelar e marcar como pago. Cancelar libera o horário para outra cliente.\n\nPara cliente que ligou ou chegou pessoalmente, use “＋ Agendar manualmente” no fim da Agenda.'},
+  {id:'relatorios',label:'Relatórios',keywords:[['relatorios',7],['relatorio',7],['quanto vendi',7],['faturamento',6],['vendas',4]],
+   answer:'Em “Perfil” → bloco “📊 Relatórios”, escolha últimos 7 dias, este mês ou próximos 7 dias.\n\nAli você vê agendamentos, previsto, recebido, a receber, cancelados e descontos, além dos totais por serviço e por profissional.'},
+  {id:'profissional',label:'Profissionais',keywords:[['nova profissional',7],['adicionar profissional',7],['profissional',5],['equipe',4]],
+   answer:'Em “Serviços” → bloco “♡ Profissionais”, adicione cada profissional com nome e especialidade. Editando, dá para pausar quem está de licença (desmarque “Ativa”) ou excluir.\n\nA cliente escolhe a profissional ao agendar, ou “qualquer profissional”. Folga de uma profissional só se marca no bloco “✿ Folgas”.'},
+  {id:'visual',label:'Visual, endereço e Instagram',keywords:[['visual do salao',7],['endereco do salao',7],['icones flutuantes',7],['trocar nome',5],['descricao do salao',6],['visual',4]],
+   answer:'Em “Perfil” → bloco “✿ Visual do salão” você muda nome, descrição, foto de capa, endereço, WhatsApp do salão e Instagram.\n\nEndereço, WhatsApp e Instagram aparecem como ícones flutuantes na lateral da página da cliente — cada um só aparece se estiver preenchido ali.'}
+ ];
+
+ function normalize(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+ function termMatches(text,term){
+  if(term.includes(' ')||term.length>3)return text.includes(term);
+  return new RegExp('(^|[^a-z0-9])'+term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z0-9]|$)').test(text);}
+ function findTopic(question){
+  const text=normalize(question);
+  let best=null,bestScore=0;
+  topics.forEach(topic=>{
+   let score=0;
+   topic.keywords.forEach(pair=>{if(termMatches(text,pair[0]))score+=pair[1];});
+   if(score>bestScore){best=topic;bestScore=score;}});
+  return bestScore>=3?best:null;}
+ function addMessage(text,who){
+  const div=document.createElement('div');
+  div.className='help-msg '+who;
+  div.textContent=text;
+  messages.appendChild(div);
+  messages.scrollTop=messages.scrollHeight;
+  return div;}
+ function ask(topic,questionText){
+  addMessage(questionText||topic.label,'user');
+  addMessage(topic.answer,'assistant');}
+ topics.filter(topic=>topic.quick).forEach(topic=>{
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.textContent=topic.label;
+  btn.addEventListener('click',()=>ask(topic));
+  quick.appendChild(btn);});
+ addMessage('Oi! Eu sou o ajudante do Bella Agenda. Escolha uma pergunta rápida ou digite sua dúvida sobre o painel.','assistant');
+
+ function setOpen(open){
+  panel.hidden=!open;
+  fab.setAttribute('aria-expanded',open?'true':'false');
+  if(open){messages.scrollTop=messages.scrollHeight;input.focus();}
+  else fab.focus();}
+ fab.addEventListener('click',()=>setOpen(panel.hidden));
+ closeBtn.addEventListener('click',()=>setOpen(false));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)setOpen(false);});
+ form.addEventListener('submit',e=>{
+  e.preventDefault();
+  const question=input.value.trim();
+  if(!question)return;
+  input.value='';
+  const topic=findTopic(question);
+  if(topic)ask(topic,question);
+  else{
+   addMessage(question,'user');
+   addMessage('Ainda não sei responder isso por aqui. Tente uma das perguntas rápidas acima, ou pergunte de outro jeito sobre serviço, foto/vídeo, cupom, vale-presente, link, fila de espera, caixa, aniversariantes, folga, horários ou senha.','assistant');}});
+
+ /* Só dona logada e confirmada pelo servidor vê o botão. Se a sessão
+    estiver inválida ou sem rede, o ajudante continua escondido. */
+ const helpToken=localStorage.getItem('ba_token');
+ if(helpToken){
+  fetch('/api/auth/me',{headers:{Authorization:'Bearer '+helpToken}})
+   .then(r=>{if(!r.ok)throw new Error('sessão inválida');fab.hidden=false;})
+   .catch(()=>{fab.hidden=true;panel.hidden=true;});}
+ /* Exposto só para teste local da lógica de palavras-chave. */
+ window.__baHelp={topics:topics,findTopic:findTopic,normalize:normalize};
+})();
 </script></body></html>
