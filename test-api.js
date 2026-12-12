@@ -523,12 +523,22 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    .every(k=>dashPromo.includes(`secaoHtml('${k}'`)),'servicos area: all 7 blocks minimizable');
   ok(dashPromo.includes('toggleSecao')&&dashPromo.includes('ba_servicos_minimizados_')
    &&dashPromo.includes('aria-expanded')&&dashPromo.includes('min-seta')
-   &&dashPromo.includes("minState()[key]!==false"),'minimize: title toggle, arrow, stored on device, clean by default');
+   &&dashPromo.includes("minState(area)[key]!==false"),'minimize: title toggle, arrow, stored on device, clean by default');
+  // área Perfil minimizável igual à de Serviços: visual, vídeos de fundo,
+  // link, relatórios, administração, criar salão e sua conta
+  ok(['perfil-visual','perfil-videos','perfil-link','perfil-relatorios',
+    'perfil-administracao','perfil-criar-salao','perfil-conta']
+   .every(k=>dashPromo.includes(`secaoHtml('${k}'`)),'perfil area: all 7 blocks minimizable');
+  ok(dashPromo.includes('ba_perfil_minimizados_')&&dashPromo.includes("data-area=")
+   &&dashPromo.includes("!!flashMsg,'perfil'")&&dashPromo.includes("!salon,'perfil'")
+   &&dashPromo.includes('de 6 vídeo(s) no topo da página')
+   &&dashPromo.includes('Toque no título de cada bloco para abrir ou minimizar'),
+   'perfil minimize: own storage per salon, flash/no-salon opens alone, summaries');
   ok(cssMin.includes('.min-section.minimizada .min-body')&&cssMin.includes('grid-template-rows:0fr')
    &&cssMin.includes('.min-seta')&&cssMin.includes('rotate(180deg)'),'minimize css: smooth height, chevron rotates, rounded');
   // compartilhar o link do salão: botão no Início e no Perfil, compartilhamento
   // nativo do celular, copiar (com jeito antigo de reserva) e WhatsApp
-  ok(dashPromo.split('linkHtml()').length-1===3
+  ok(dashPromo.includes('${linkHtml()}')&&dashPromo.includes('linkInnerHtml(),false')
    &&dashPromo.includes('Compartilhar meu link')&&dashPromo.includes('shareSalonLink()')
    &&dashPromo.includes('navigator.share')&&dashPromo.includes('navigator.canShare')
    &&dashPromo.includes("e.name==='AbortError'"),'share link: native share in inicio+perfil, cancel does not copy');

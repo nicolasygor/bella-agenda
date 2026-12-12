@@ -55,7 +55,9 @@ function render(){
  else body=perfilHtml();
  $('app').innerHTML=head+`<div class="view">${body}</div>`;
  /* vídeo de bloco minimizado não fica tocando escondido */
- document.querySelectorAll('.min-section.minimizada video').forEach(v=>{v.removeAttribute('autoplay');v.pause();});
+ document.querySelectorAll('.min-section.minimizada video').forEach(v=>{
+  if(v.hasAttribute('autoplay'))v.dataset.autoplay='1';
+  v.removeAttribute('autoplay');v.pause();});
 }
 function salonPublicLink(){return location.origin+'/salao.html?r='+encodeURIComponent(salon.slug);}
 function salonShareText(){return `Olá! 💅 Agende seu horário no ${salon.name} pelo link, rapidinho e a qualquer hora:`;}
@@ -82,17 +84,18 @@ async function shareSalonLink(){
  }
  /* sem compartilhamento nativo (ou ele falhou): copiar sempre funciona */
  await copySalonLink();}
-function linkHtml(){const link=salonPublicLink();
+function linkInnerHtml(){const link=salonPublicLink();
  const whats=`https://wa.me/?text=${encodeURIComponent(salonShareText()+'\n'+link)}`;
- return `<div class="panel share-panel"><h2>Link do seu salão</h2>
- <p class="muted">Suas clientes agendam por aqui, 24 horas. Compartilhe ou cole na bio do seu Instagram:</p>
+ return `<p class="muted">Suas clientes agendam por aqui, 24 horas. Compartilhe ou cole na bio do seu Instagram:</p>
  <a class="share-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>
  <button type="button" class="btn share-main" onclick="shareSalonLink()">↗ Compartilhar meu link</button>
  <div class="share-actions">
  <button type="button" class="btn small ghost" onclick="copySalonLink(this)">⧉ Copiar link</button>
  <a class="btn small ghost share-wa" href="${esc(whats)}" target="_blank" rel="noopener">💬 Mandar no WhatsApp</a>
  </div>
- <p class="share-view"><a href="${esc(link)}" target="_blank" rel="noopener">Ver como cliente</a></p></div>`;}
+ <p class="share-view"><a href="${esc(link)}" target="_blank" rel="noopener">Ver como cliente</a></p>`;}
+function linkHtml(){
+ return `<div class="panel share-panel"><h2>Link do seu salão</h2>${linkInnerHtml()}</div>`;}
 function waBtn(a,kind,label){const phone=a.client_phone.replace(/\D/g,'');
  const when=a.date===todayIso()?'hoje':'amanhã';
  const msg=kind==='confirmation'
@@ -357,21 +360,21 @@ async function itemVideoValue(prefix){
 function itemThumb(x){
  if(x.video_url)return `<span class="item-media row-media"><video src="${esc(x.video_url)}" ${x.photo_url?`poster="${esc(x.photo_url)}"`:''} muted playsinline loop autoplay preload="metadata" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;
  return x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:'';}
-/* ---------- blocos minimizáveis da área de Serviços ----------
-   Cada bloco (serviços, pacotes, profissionais, horários, folgas,
-   cupons, vale-presente) abre e minimiza tocando no título, com
-   setinha e transição suave. A tela abre limpa: na primeira vez
-   tudo minimizado, só os títulos com a contagem. O que a dona
-   deixar aberto/minimizado fica guardado no aparelho, por salão.
-   Só esconde/mostra: o conteúdo continua no lugar, nenhuma função
-   muda. Editando um item, o bloco dele abre sozinho. */
-function minKey(){return 'ba_servicos_minimizados_'+(salon?salon.id:'');}
-function minState(){try{return JSON.parse(localStorage.getItem(minKey())||'{}')||{};}catch(e){return {};}}
-function secaoMinimizada(key,forceOpen){
+/* ---------- blocos minimizáveis do painel (Serviços e Perfil) ----------
+   Cada bloco abre e minimiza tocando no título, com setinha,
+   resumo embaixo do nome e transição suave. A tela abre limpa:
+   na primeira vez tudo minimizado, só os títulos. O que a dona
+   deixar aberto/minimizado fica guardado no aparelho, por salão
+   e por área. Só esconde/mostra: o conteúdo continua no lugar,
+   nenhuma função muda. Editando algo, o bloco dele abre sozinho. */
+const MIN_KEYS={servicos:'ba_servicos_minimizados_',perfil:'ba_perfil_minimizados_'};
+function minKey(area){return (MIN_KEYS[area]||MIN_KEYS.servicos)+(salon?salon.id:'');}
+function minState(area){try{return JSON.parse(localStorage.getItem(minKey(area))||'{}')||{};}catch(e){return {};}}
+function secaoMinimizada(key,forceOpen,area){
  if(forceOpen)return false;
- return minState()[key]!==false; /* sem escolha guardada: minimizado, tela limpa */}
-function salvarMin(key,minimizada){
- try{const s=minState();s[key]=minimizada;localStorage.setItem(minKey(),JSON.stringify(s));}catch(e){}}
+ return minState(area)[key]!==false; /* sem escolha guardada: minimizado, tela limpa */}
+function salvarMin(key,minimizada,area){
+ try{const s=minState(area);s[key]=minimizada;localStorage.setItem(minKey(area),JSON.stringify(s));}catch(e){}}
 function toggleSecao(btn){
  const sec=btn.closest('.min-section');if(!sec)return;
  const minimizada=!sec.classList.contains('minimizada');
@@ -381,12 +384,14 @@ function toggleSecao(btn){
  const body=sec.querySelector('.min-body');
  if(body){if(minimizada)body.setAttribute('inert','');else body.removeAttribute('inert');}
  sec.querySelectorAll('video').forEach(v=>{
-  if(minimizada){v.removeAttribute('autoplay');v.pause();}
-  else{v.setAttribute('autoplay','');const p=v.play();if(p&&p.catch)p.catch(()=>{});}});
- salvarMin(sec.dataset.secao,minimizada);}
-function secaoHtml(key,titulo,detalhe,conteudo,forceOpen){
- const min=secaoMinimizada(key,forceOpen);
- return `<section class="panel min-section ${min?'minimizada':''}" data-secao="${key}">
+  if(minimizada){if(v.hasAttribute('autoplay'))v.dataset.autoplay='1';
+   v.removeAttribute('autoplay');v.pause();}
+  else if(v.dataset.autoplay){v.setAttribute('autoplay','');
+   const p=v.play();if(p&&p.catch)p.catch(()=>{});}});
+ salvarMin(sec.dataset.secao,minimizada,sec.dataset.area);}
+function secaoHtml(key,titulo,detalhe,conteudo,forceOpen,area='servicos'){
+ const min=secaoMinimizada(key,forceOpen,area);
+ return `<section class="panel min-section ${min?'minimizada':''}" data-secao="${key}" data-area="${area}">
  <button type="button" class="min-head" aria-expanded="${!min}" aria-controls="secao-${key}"
   onclick="toggleSecao(this)">
  <span class="min-title"><span class="min-name">${titulo}</span>${detalhe?`<small>${detalhe}</small>`:''}</span>
@@ -578,7 +583,8 @@ function reportsHtml(){const r=panel.reports[reportPeriod];
  <span class="muted">${x.count}× · ${money(x.total_cents)}</span>
  <span class="bar"><i style="width:${Math.round(x.count/max*100)}%"></i></span></div>`).join('')
  ||'<p class="muted">Sem agendamentos no período.</p>';
- return `<div class="panel"><h2>📊 Relatórios</h2>
+ return secaoHtml('perfil-relatorios','📊 Relatórios',
+  `${labels[reportPeriod]} · ${r.count} agendamento(s) · recebido ${money(r.paid_cents)}`,`
  <div class="chips">${Object.keys(labels).map(k=>`<button class="chip ${reportPeriod===k?'on':''}" onclick="reportPeriod='${k}';render()">${labels[k]}</button>`).join('')}</div>
  <div class="stats" style="margin:0">
  <div class="stat"><small>Agendamentos</small><b>${r.count}</b></div>
@@ -588,24 +594,32 @@ function reportsHtml(){const r=panel.reports[reportPeriod];
  ${r.discount_cents?`<p class="muted">Descontos no período: <b>${money(r.discount_cents)}</b>
  (cupons ${money(r.coupon_discount_cents||0)} · vale-presente ${money(r.voucher_cents||0)}) sobre ${money(r.original_cents||r.total_cents)} sem desconto.</p>`:''}
  <h3>Por serviço</h3>${bars(r.by_service,maxS)}
- <h3>Por profissional</h3>${bars(r.by_professional,maxP)}</div>`;}
+ <h3>Por profissional</h3>${bars(r.by_professional,maxP)}`,false,'perfil');}
 function perfilHtml(){
  let adminHtml='';
  if(me.role==='admin'&&adminSalons){
-  adminHtml=`<div class="panel"><h2>👑 Administração</h2>
-  <p class="muted">${adminSalons.length} salão(ões) na plataforma</p>
+  adminHtml=secaoHtml('perfil-administracao','👑 Administração',
+   `${adminSalons.length} salão(ões) na plataforma`,`
   ${flashMsg?`<p class="ok">${esc(flashMsg)}</p>`:''}
   ${adminSalons.map(s=>`<p><b>${esc(s.name)}</b> <span class="muted">/${esc(s.slug)} · dono: ${esc(s.owner_email)} · ${s.appointments} agendamento(s)</span><br>
   <a class="btn small ghost" href="/salao.html?r=${esc(s.slug)}" target="_blank" rel="noopener">Ver página</a>
   <button class="btn small" onclick="openTransfer(${s.id})">Transferir</button>
-  <button class="btn small ghost" onclick="blockSalon(${s.id},${s.blocked?0:1})">${s.blocked?'Desbloquear':'Bloquear'}</button></p>`).join('')}</div>`;}
- const visual=salon?`<div class="panel"><h2>Visual do salão</h2>
+  <button class="btn small ghost" onclick="blockSalon(${s.id},${s.blocked?0:1})">${s.blocked?'Desbloquear':'Bloquear'}</button></p>`).join('')}`,
+   !!flashMsg,'perfil');}
+ const visual=salon?secaoHtml('perfil-visual','✿ Visual do salão',
+  `${esc(salon.name)}${salon.instagram?' · @'+esc(salon.instagram):''}`,`
  ${salon.logo_url?`<img class="cover-prev" src="${esc(salon.logo_url)}" alt="">`:''}
  <label>Nome do salão</label><input id="sname2" value="${esc(salon.name)}">
  <label>Descrição</label><textarea id="sdesc" rows="3">${esc(salon.description)}</textarea>
  <label>Foto de capa (galeria/pasta)</label><input type="file" accept="image/*" id="scover">
  <label>ou URL da foto de capa</label><input id="scoverurl" value="${esc(salon.logo_url)}" placeholder="https://...">
- <h3>🎬 Vídeos de fundo (tipo story)</h3>
+ <label>Endereço</label><input id="saddr" value="${esc(salon.address)}">
+ <label>WhatsApp do salão</label><input id="sphone" value="${esc(salon.phone)}" placeholder="41 99999-9999">
+ <label>Instagram do salão</label><input id="sinsta" value="${esc(salon.instagram?('@'+salon.instagram):'')}" placeholder="@seusalao ou link do perfil" autocomplete="off">
+ <p class="muted">Local, WhatsApp e Instagram aparecem como ícones flutuantes na lateral da página da cliente — cada um só aparece se estiver preenchido aqui.</p>
+ <button class="btn" onclick="saveVisual()">Salvar visual</button><p class="err" id="serr"></p>`,false,'perfil')
+ +secaoHtml('perfil-videos','🎬 Vídeos de fundo (tipo story)',
+  `${(salon.hero_videos||[]).length} de 6 vídeo(s) no topo da página`,`
  <p class="muted">Vídeos curtos das suas maquiagens/trabalhos passando em sequência atrás do degradê, no topo da página da cliente. Pode adicionar <b>vários de uma vez</b> (até 6 vídeos, até 15 MB cada — prefira MP4 curto, tipo story). Sem vídeo, fica a foto de capa.</p>
  ${(salon.hero_videos||[]).length?`<div class="hero-videos">${salon.hero_videos.map((v,i)=>`
   <div class="hero-video-card">
@@ -623,20 +637,24 @@ function perfilHtml(){
  <label>ou URL de um vídeo (.mp4, .webm ou .mov)</label>
  <input id="svideourl" placeholder="https://.../video.mp4">
  <button class="btn ghost" onclick="addHeroVideoUrl()">Adicionar vídeo por URL</button>
- <p class="ok" id="svideoOk"></p><p class="err" id="svideoErr"></p>
- <label>Endereço</label><input id="saddr" value="${esc(salon.address)}">
- <label>WhatsApp do salão</label><input id="sphone" value="${esc(salon.phone)}" placeholder="41 99999-9999">
- <label>Instagram do salão</label><input id="sinsta" value="${esc(salon.instagram?('@'+salon.instagram):'')}" placeholder="@seusalao ou link do perfil" autocomplete="off">
- <p class="muted">Local, WhatsApp e Instagram aparecem como ícones flutuantes na lateral da página da cliente — cada um só aparece se estiver preenchido aqui.</p>
- <button class="btn" onclick="saveVisual()">Salvar visual</button><p class="err" id="serr"></p></div>
- ${linkHtml()}${reportsHtml()}`:'';
- return `${visual}${adminHtml}
- <details class="fold" ${salon?'':'open'}><summary>＋ Criar ${salon?'outro ':''}salão</summary>
+ <p class="ok" id="svideoOk"></p><p class="err" id="svideoErr"></p>`,false,'perfil')
+ +secaoHtml('perfil-link','↗ Link do seu salão',
+  esc(salonPublicLink()),linkInnerHtml(),false,'perfil')
+ +reportsHtml():'';
+ return `<h2>Perfil</h2>
+ <p class="muted">Toque no título de cada bloco para abrir ou minimizar. Do jeito que você deixar, fica guardado neste aparelho.</p>
+ ${visual}${adminHtml}`
+ +secaoHtml('perfil-criar-salao',salon?'＋ Criar outro salão':'＋ Criar salão',
+  salon?`${salons.length} salão(ões) nesta conta`:'comece criando o seu salão',`
  <label>Nome do salão</label><input id="sname" placeholder="Ex.: Studio da Ana">
  <label>Endereço na web</label><input id="sslug" placeholder="studio-da-ana">
- <button class="btn" onclick="createSalon()">Criar salão</button><p class="err" id="err"></p></details>
- <div class="panel"><h2>Sua conta</h2><p class="muted">${esc(me.email)}${me.role==='admin'?' · administrador':''}</p>
- <button class="btn ghost" onclick="localStorage.removeItem('ba_token');location.href='auth.html'">Sair</button></div>`;}
+ <button class="btn" onclick="createSalon()">Criar salão</button><p class="err" id="err"></p>`,
+  !salon,'perfil')
+ +secaoHtml('perfil-conta','♡ Sua conta',
+  `${esc(me.email)}${me.role==='admin'?' · administrador':''}`,`
+ <p class="muted">${esc(me.email)}${me.role==='admin'?' · administrador':''}</p>
+ <button class="btn ghost" onclick="localStorage.removeItem('ba_token');location.href='auth.html'">Sair</button>`,
+  false,'perfil');}
 async function createSalon(){try{await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});
  salon=null;tab='inicio';await load(true);}catch(e){$('err').textContent=e.message;}}
 async function uploadPhoto(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);

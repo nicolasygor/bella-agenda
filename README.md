@@ -69,10 +69,18 @@ npm test           # teste da API
     (editar/pausar), horários de
     funcionamento com dias da semana e **folgas** (salão inteiro ou por
     profissional — bloqueia a disponibilidade).
-  - **Perfil:** visual do salão (nome, descrição, foto de capa, endereço,
-    WhatsApp), link público para copiar/compartilhar, relatórios simples
-    (7 dias/mês/próximos 7 dias, por serviço e por profissional, recebido
-    x a receber), administração (só Nicolas) e criar outro salão.
+  - **Perfil:** cada bloco da área (visual do salão, vídeos de fundo,
+    link do salão, relatórios, administração, criar salão e sua conta)
+    **minimiza e expande tocando no título**, igual a Serviços — setinha,
+    resumo embaixo do nome, transição suave, tela abre limpa (tudo
+    minimizado na primeira vez) e a escolha fica guardada no aparelho,
+    por salão. Só esconde/mostra, nenhuma função muda; sem salão, o
+    bloco de criar abre sozinho, e o aviso de transferência abre a
+    administração. Visual do salão (nome, descrição, foto de capa,
+    endereço, WhatsApp, Instagram), vídeos de fundo tipo story, link
+    público para copiar/compartilhar, relatórios simples (7 dias/mês/
+    próximos 7 dias, por serviço e por profissional, recebido x a
+    receber), administração (só Nicolas) e criar outro salão.
   - **Transferir salão (só administrador, igual ao MenuFlixx):** na
     administração do Perfil, botão "Transferir" em cada salão abre modal
     próprio (sem diálogo nativo) com resumo de quem para quem. A conta de

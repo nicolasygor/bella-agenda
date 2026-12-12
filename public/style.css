@@ -516,8 +516,8 @@ body.modal-aberto{overflow:hidden}
 .star-pick button:hover{transform:scale(1.12)}
 .waitlist-fold{margin-top:14px}
 
-/* ---------- painel: blocos minimizáveis da área de Serviços ----------
-   Título tocável com setinha em círculo creme/vinho, contagem embaixo
+/* ---------- painel: blocos minimizáveis (Serviços e Perfil) ----------
+   Título tocável com setinha em círculo creme/vinho, resumo embaixo
    do nome e abertura/fechamento suaves (a altura desliza e o conteúdo
    desvanece). Minimizado, só o título aparece: tela limpa, sem lista
    gigante. Pontas arredondadas como o resto, respeitando
