@@ -64,6 +64,28 @@ npm test           # teste da API
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
   Perfil (nome/WhatsApp) e agendamentos da cliente ficam salvos só no aparelho
   dela; dona logada vê atalho para o painel no Perfil.
+- **WhatsApp flutuante** na página da cliente: botão verde acima da barra de
+  baixo, abre o WhatsApp do salão com mensagem pronta. Sem WhatsApp
+  cadastrado no salão, o botão nem aparece (nada quebrado).
+- **Pacotes:** a dona cadastra em Serviços → Pacotes (nome, descrição, foto
+  da galeria ou URL, preço, serviços inclusos com caixinhas, duração total
+  sugerida pela soma e editável, pausar). Na página da cliente, "Pacotes em
+  destaque"; agenda como um serviço, com conflito pela duração total e preço
+  do pacote gravado no agendamento (relatório/comanda usam esse preço).
+  Pacotes de exemplo criados uma vez: "Pacote Noiva" (Sara, preço de
+  exemplo) e "Pacote Dia de Beleza" (Studio Bella).
+- **Aniversariantes (Clientes):** data de nascimento opcional no agendamento
+  da cliente, no agendamento manual e editável na lista de clientes do
+  painel (guardada por salão + WhatsApp). Lista do mês com destaque para
+  hoje e botão "Parabéns" no WhatsApp com mensagem pronta.
+- **Clientes sumidas (Clientes):** quem já veio, está sem horário marcado e
+  não agenda há 30+ dias (selo 30/60 dias), com botão "Chamar de volta" no
+  WhatsApp com convite pronto.
+- **Comanda do dia (Início):** atendimentos de hoje com horário, cliente,
+  serviço/pacote, valor, pago/pendente e forma de pagamento (marcar pago
+  ali mesmo); totais previsto/recebido (por Pix/cartão/dinheiro)/a receber
+  e **fechar o caixa do dia** (guarda a foto dos totais; fechar de novo
+  atualiza, reabrir desfaz).
 - Avisos de WhatsApp: na confirmação, botão "Receber aviso no WhatsApp" para a
   cliente; no painel, lista "Lembretes de hoje/amanhã" com enviar confirmação e
   enviar lembrete (mensagem pronta, um toque da equipe — não é automático).

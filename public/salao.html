@@ -1,5 +1,6 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
 <div class="wrap" id="app"><div class="loading"><span class="flor">✿</span>Carregando…</div></div>
+<div id="waFloat"></div>
 <nav class="nav" id="bottomNav" aria-label="Navegação">
 <button data-tab="inicio" class="on" onclick="goTab('inicio')"><span class="nic">⌂</span>Início</button>
 <button data-tab="servicos" onclick="goTab('servicos')"><span class="nic">▦</span>Serviços</button>
@@ -13,11 +14,22 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showHome();}
+async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showWaFloat();showHome();}
+function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
+ if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
+function showWaFloat(){
+ const num=waNumber();const box=$('waFloat');
+ if(!num){box.innerHTML='';document.body.classList.remove('has-wa');return;}
+ document.body.classList.add('has-wa');
+ const msg=encodeURIComponent(`Olá! Vim pela página do ${salon.name} e queria tirar uma dúvida. 💅`);
+ box.innerHTML=`<a class="wa-float" target="_blank" rel="noopener" aria-label="Falar no WhatsApp do salão"
+  href="https://wa.me/${num}?text=${msg}">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.3.7 4.6 1.9 6.6L4 29l7.7-2C13.5 28 14.7 28.3 16 28.3c6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.7c-1.2 0-2.3-.3-3.4-.9l-.2-.1-2.5.7.7-2.4-.2-.3c-.7-1.1-1.1-2.4-1.1-3.8C9.3 13.5 12.3 10.6 16 10.6s6.7 2.9 6.7 6.5-3 7.6-6.7 7.6zm3.7-5.4c-.2-.1-1.2-.6-1.4-.7-.2-.1-.3-.1-.5.1-.1.2-.6.7-.7.8-.1.1-.3.2-.5.1-.2-.1-.8-.3-1.6-1-.6-.5-1-1.2-1.1-1.4-.1-.2 0-.3.1-.4l.3-.4c.1-.1.2-.3.2-.4.1-.2 0-.3 0-.5l-.6-1.5c-.2-.4-.3-.3-.5-.3h-.4c-.1 0-.4.1-.6.3-.2.2-.8.8-.8 1.9s.8 2.2.9 2.4c.1.2 1.6 2.5 3.9 3.5.6.2 1 .4 1.3.5.6.2 1.1.2 1.5.1.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1 0-.1-.2-.2-.4-.3z"/></svg>
+  <span>WhatsApp</span></a>`;}
 
 /* perfil da cliente + agendamentos guardados só neste aparelho */
 function getProfile(){try{return JSON.parse(localStorage.getItem('ba_client_profile')||'{}');}catch{return{};}}
-function saveProfile(name,phone){try{localStorage.setItem('ba_client_profile',JSON.stringify({name,phone}));}catch{}}
+function saveProfile(name,phone,birthday){const old=getProfile();try{localStorage.setItem('ba_client_profile',JSON.stringify({name,phone,birthday:birthday!==undefined?birthday:(old.birthday||'')}));}catch{}}
 function myAppts(){try{return JSON.parse(localStorage.getItem('ba_my_appointments')||'[]');}catch{return[];}}
 function rememberAppt(d){const list=myAppts().filter(a=>a.id!==d.id);
  list.unshift({id:d.id,token:d.token,slug,salon:d.salon,service:d.service,date:d.date,time:d.time});
@@ -65,6 +77,8 @@ async function showProfile(){
  <div class="panel">
  <label>Nome</label><input id="pname" value="${esc(prof.name||'')}" placeholder="Seu nome" autocomplete="name">
  <label>WhatsApp</label><input id="pphone" value="${esc(prof.phone||'')}" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel">
+ <label>Data de nascimento (opcional, pra gente lembrar do seu dia 🎂)</label>
+ <input id="pbirth" type="date" value="${esc(prof.birthday||'')}" autocomplete="bday">
  <button class="btn" onclick="saveProfileUI()">Salvar perfil</button>
  <p class="ok" id="profOk"></p></div>
  <div id="ownerBox"></div>
@@ -77,7 +91,7 @@ async function showProfile(){
    <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;}}catch{}}
  if(!tok){const b=$('ownerBox');if(b)b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';}
 }
-function saveProfileUI(){saveProfile($('pname').value.trim(),$('pphone').value.trim());
+function saveProfileUI(){saveProfile($('pname').value.trim(),$('pphone').value.trim(),$('pbirth').value);
  $('profOk').textContent='Perfil salvo neste aparelho ✓';}
 
 function cats(){return['Todos',...new Set(salon.services.map(s=>s.category))];}
@@ -99,6 +113,7 @@ function showHome(back){
    <input class="search" id="q" placeholder="⌕  Qual serviço você gostaria hoje?" value="${esc(query)}">
   </div>
  </header>
+ <div id="packs"></div>
  <div class="cats" id="cats">${cats().map(c=>`<button class="cat ${c===cat?'on':''}" data-cat="${esc(c)}" onclick="pickCat(this)"><span class="ic">${icons[c]||'✦'}</span>${esc(c)}</button>`).join('')}</div>
  <h2>Recomendados para você</h2>
  <div class="rec" id="rec"></div>
@@ -114,7 +129,21 @@ function pickCat(btn){
  document.querySelectorAll('#cats .cat').forEach(b=>b.classList.toggle('on',b===btn));
  renderLists();
 }
+function renderPacks(){
+ const box=$('packs');if(!box)return;
+ const packs=(salon.packages||[]).filter(pk=>!query||(pk.name+' '+pk.description+' '+(pk.service_names||[]).join(' ')).toLowerCase().includes(query.toLowerCase()));
+ box.innerHTML=packs.length?`<h2>✿ Pacotes em destaque</h2>
+ <div class="packs">${packs.map((pk,i)=>`<button class="pack" style="--i:${i}" onclick="bookPackage(${pk.id})">
+ ${pk.photo_url?`<img src="${esc(pk.photo_url)}" alt="">`:''}
+ <span class="pack-b"><span class="badge">Pacote</span>
+ <h3>${esc(pk.name)}</h3>
+ <span class="muted">${esc(pk.description)}</span>
+ ${(pk.service_names||[]).length?`<span class="pack-inc">Inclui: ${pk.service_names.map(esc).join(' + ')}</span>`:''}
+ <span><span class="price">${money(pk.price_cents)}</span> <span class="muted">· ${pk.duration} min</span></span>
+ <span class="pack-cta">Agendar pacote ›</span></span></button>`).join('')}</div>`:'';
+}
 function renderLists(){
+ renderPacks();
  const list=filtered();
  const rec=$('rec'),box=$('list');if(!rec||!box)return;
  rec.innerHTML=list.slice(0,4).map((s,i)=>`<button class="card" style="--i:${i}" onclick="book(${s.id})">${s.photo_url?`<img src="${esc(s.photo_url)}" alt="">`:''}<div class="b"><h3>${esc(s.name)}</h3><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></div></button>`).join('')||'<p class="muted">Nenhum serviço encontrado.</p>';
@@ -124,6 +153,9 @@ function renderLists(){
 function days(){const out=[],names=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],months=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
  for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=d.toISOString().slice(0,10);
  out.push({iso,dow:names[d.getDay()],day:d.getDate(),mon:months[d.getMonth()],open:salon.work_days.split(',').map(Number).includes(d.getDay())});}return out;}
+async function bookPackage(id){const pk=(salon.packages||[]).find(x=>x.id===id);if(!pk)return;
+ sel={...pk,isPackage:true};selProf=null;selTime='';
+ const ds=days();selDate=(ds.find(d=>d.open)||ds[0]).iso;renderBook();}
 async function book(id){sel=salon.services.find(s=>s.id===id);selProf=null;selTime='';
  const ds=days();selDate=(ds.find(d=>d.open)||ds[0]).iso;renderBook();}
 /* Reserva: monta uma vez; escolher dia/horário/profissional só marca a
@@ -134,7 +166,7 @@ function renderBook(){
  $('app').innerHTML=`<div class="screen">
  <p><a href="#" onclick="showHome(true);return false">← Voltar</a></p>
  <h1 style="font-size:28px">Reservar horário</h1>
- <div class="row">${sel.photo_url?`<img src="${esc(sel.photo_url)}" alt="">`:'<img alt="">'}<span><h3>${esc(sel.name)}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span></span></div>
+ <div class="row">${sel.photo_url?`<img src="${esc(sel.photo_url)}" alt="">`:'<img alt="">'}<span><h3>${esc(sel.name)}${sel.isPackage?' <span class="badge">Pacote</span>':''}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span>${sel.isPackage&&(sel.service_names||[]).length?`<br><span class="muted">Inclui: ${sel.service_names.map(esc).join(' + ')}</span>`:''}</span></div>
  <h2>Escolha a data</h2>
  <div class="days" id="days">${days().map(d=>`<button class="day ${d.iso===selDate?'on':''}" data-date="${d.iso}" ${d.open?'':'disabled'} onclick="pickDay(this)">${d.dow}<b>${d.day}</b>${d.mon}</button>`).join('')}</div>
  <h2>Escolha o horário</h2>
@@ -147,6 +179,7 @@ function renderBook(){
  <h2>Seus dados</h2>
  <label>Nome</label><input id="cname" placeholder="Seu nome" autocomplete="name" value="${esc(prof.name||'')}">
  <label>WhatsApp</label><input id="cphone" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel" value="${esc(prof.phone||'')}">
+ <label>Data de nascimento (opcional 🎂)</label><input id="cbirth" type="date" autocomplete="bday" value="${esc(prof.birthday||'')}">
  <p class="err" id="err"></p>
  <button class="btn" id="confirmBtn" onclick="confirmBook()">Continuar ›</button></div>`;
  window.scrollTo(0,0);
@@ -157,7 +190,7 @@ function renderBook(){
 async function loadSlots(){
  const box=$('times');if(!box)return;
  box.style.opacity='.45';
- const r=await fetch(`/api/public/s/${slug}/availability?service_id=${sel.id}&date=${selDate}`+(selProf?`&professional_id=${selProf}`:''));
+ const r=await fetch(`/api/public/s/${slug}/availability?${sel.isPackage?'package_id':'service_id'}=${sel.id}&date=${selDate}`+(selProf?`&professional_id=${selProf}`:''));
  const{slots}=await r.json().catch(()=>({slots:[]}));
  if(!$('times'))return;
  box.style.opacity='';
@@ -184,13 +217,13 @@ async function confirmBook(){
  if(!selTime){$('err').textContent='Escolha um horário livre.';
   $('times').scrollIntoView({behavior:'smooth',block:'center'});return;}
  const btn=$('confirmBtn');btn.disabled=true;btn.style.opacity='.6';btn.textContent='Confirmando…';
- const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:sel.id,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value})});
+ const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:''})});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){btn.disabled=false;btn.style.opacity='';btn.textContent='Continuar ›';
   $('err').textContent=d.error||'Não foi possível agendar.';
   if(r.status===409){selTime='';loadSlots();}return;}
  view='done';setTab('agendamentos');
- saveProfile($('cname')?$('cname').value.trim():'',$('cphone')?$('cphone').value.trim():'');
+ saveProfile($('cname')?$('cname').value.trim():'',$('cphone')?$('cphone').value.trim():'',$('cbirth')?$('cbirth').value:'');
  rememberAppt(d);
  const dateBR=new Date(d.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const link=`meu-agendamento.html?id=${d.id}&t=${d.token}`;

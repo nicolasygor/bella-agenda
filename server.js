@@ -34,6 +34,15 @@ for(const col of ["payment_method TEXT DEFAULT ''","payment_status TEXT DEFAULT 
 try{db.exec('ALTER TABLE appointments ADD COLUMN paid_cents INTEGER')}catch(e){}
 db.exec(`CREATE TABLE IF NOT EXISTS time_off(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,professional_id INTEGER,date TEXT NOT NULL,reason TEXT DEFAULT '',created TEXT DEFAULT (datetime('now')))`);
 db.exec(`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT)`);
+// pacotes: conjunto de serviços vendido/agendado como um item só, com preço
+// e duração próprios. service_ids guarda os serviços inclusos (JSON).
+db.exec(`CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,name TEXT NOT NULL,description TEXT DEFAULT '',price_cents INTEGER NOT NULL,duration INTEGER DEFAULT 60,photo_url TEXT DEFAULT '',service_ids TEXT DEFAULT '[]',active INTEGER DEFAULT 1)`);
+for(const col of ['package_id INTEGER',"item_name TEXT DEFAULT ''","client_birthday TEXT DEFAULT ''"]){
+ try{db.exec(`ALTER TABLE appointments ADD COLUMN ${col}`)}catch(e){}}
+// perfil da cliente por salão (aniversário), ligado pelo WhatsApp (só dígitos)
+db.exec(`CREATE TABLE IF NOT EXISTS client_profiles(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,phone TEXT NOT NULL,name TEXT DEFAULT '',birthday TEXT DEFAULT '',UNIQUE(salon_id,phone))`);
+// fechamento de caixa do dia: foto dos totais no momento de fechar
+db.exec(`CREATE TABLE IF NOT EXISTS cash_closings(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,date TEXT NOT NULL,expected_cents INTEGER DEFAULT 0,received_cents INTEGER DEFAULT 0,pending_cents INTEGER DEFAULT 0,by_method TEXT DEFAULT '{}',count INTEGER DEFAULT 0,closed_at TEXT DEFAULT (datetime('now')),UNIQUE(salon_id,date))`);
 // demo seed
 if(!db.prepare('SELECT id FROM salons LIMIT 1').get()){
  const u=db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run('demo@bellaagenda.local',bcrypt.hashSync(crypto.randomBytes(24).toString('hex'),10),'owner');
@@ -69,6 +78,21 @@ if(!db.prepare("SELECT value FROM meta WHERE key='sara_demo_seeded'").get()){
  }
  db.prepare("INSERT INTO meta(key,value) VALUES('sara_demo_seeded','1')").run();
 }
+// pacotes de exemplo, uma vez só (marcador em meta): Sara e Studio Bella
+if(!db.prepare("SELECT value FROM meta WHERE key='packages_seeded_v1'").get()){
+ const mk=(slug,name,desc,price,photo,names)=>{
+  const salon=db.prepare('SELECT id FROM salons WHERE slug=?').get(slug);if(!salon)return;
+  if(db.prepare('SELECT id FROM packages WHERE salon_id=?').get(salon.id))return;
+  const svcs=names.map(n=>db.prepare('SELECT id,duration FROM services WHERE salon_id=? AND name=?').get(salon.id,n)).filter(Boolean);
+  if(!svcs.length)return;
+  db.prepare('INSERT INTO packages(salon_id,name,description,price_cents,duration,photo_url,service_ids) VALUES(?,?,?,?,?,?,?)')
+   .run(salon.id,name,desc,price,svcs.reduce((t,x)=>t+x.duration,0),photo,JSON.stringify(svcs.map(x=>x.id)));};
+ mk('sa-natural-beauty','Pacote Noiva','Maquiagem para noiva + design de sobrancelhas, para o grande dia. Preço de exemplo.',27000,
+  'https://images.unsplash.com/photo-1457972729786-0411a3b2b626?w=800&q=80',['Maquiagem para noiva','Design de sobrancelhas']);
+ mk('studio-bella','Pacote Dia de Beleza','Limpeza de pele + manicure spa + escova e penteado.',19000,
+  'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&q=80',['Limpeza de pele profunda','Manicure spa','Escova e penteado']);
+ db.prepare("INSERT INTO meta(key,value) VALUES('packages_seeded_v1','1')").run();
+}
 function sign(p){const b=Buffer.from(JSON.stringify({...p,exp:Date.now()+7*864e5})).toString('base64url');const s=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');return b+'.'+s;}
 function verify(t){try{const[b,s]=String(t||'').split('.');if(crypto.createHmac('sha256',SECRET).update(b).digest('base64url')!==s)return null;const p=JSON.parse(Buffer.from(b,'base64url'));return p.exp>Date.now()?p:null;}catch{return null;}}
 function auth(req,res,next){const p=verify((req.headers.authorization||'').replace('Bearer ',''));if(!p)return res.status(401).json({error:'Faça login.'});const u=db.prepare('SELECT id,email,role FROM users WHERE id=?').get(p.id);if(!u)return res.status(401).json({error:'Faça login.'});req.user=u;next();}
@@ -80,6 +104,29 @@ const slugify=v=>clean(v,80).toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+b;};
 const toTime=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 function ownSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE id=?').get(req.params.id);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;if(s.owner_id!==req.user.id&&req.user.role!=='admin')return res.status(403).json({error:'Esse salão não é seu.'}),null;return s;}
+const validBirthday=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return false;
+ const d=new Date(v+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v&&+v.slice(0,4)>=1900&&v<=new Date().toISOString().slice(0,10);};
+function saveBirthday(salonId,name,phone,birthday){
+ if(!validBirthday(birthday))return false;
+ const digits=String(phone||'').replace(/\D/g,'');if(digits.length<8)return false;
+ db.prepare(`INSERT INTO client_profiles(salon_id,phone,name,birthday) VALUES(?,?,?,?)
+  ON CONFLICT(salon_id,phone) DO UPDATE SET name=excluded.name,birthday=excluded.birthday`)
+  .run(salonId,digits,clean(name,100),birthday);return true;}
+function packageOut(pk,salonId){
+ let ids=[];try{ids=JSON.parse(pk.service_ids||'[]');}catch{}
+ const names=ids.map(id=>{const sv=db.prepare('SELECT name FROM services WHERE id=? AND salon_id=?').get(id,salonId);return sv?sv.name:null;}).filter(Boolean);
+ return {...pk,service_ids:ids,service_names:names};}
+// item agendável: serviço OU pacote (preço/duração próprios, nome gravado)
+function bookableItem(salonId,body,activeOnly){
+ if(body&&body.package_id){
+  const pk=db.prepare(`SELECT * FROM packages WHERE id=? AND salon_id=?${activeOnly?' AND active=1':''}`).get(body.package_id,salonId);
+  if(!pk)return null;const out=packageOut(pk,salonId);
+  return {kind:'package',id:pk.id,service_id:out.service_ids[0]||0,package_id:pk.id,
+   name:pk.name,price_cents:pk.price_cents,duration:pk.duration};}
+ const svc=db.prepare(`SELECT * FROM services WHERE id=? AND salon_id=?${activeOnly?' AND active=1':''}`).get(body&&body.service_id,salonId);
+ if(!svc)return null;
+ return {kind:'service',id:svc.id,service_id:svc.id,package_id:null,
+  name:svc.name,price_cents:svc.price_cents,duration:svc.duration};}
 app.get('/api/health',(req,res)=>res.json({ok:true,app:'bella-agenda'}));
 app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
  const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
@@ -96,7 +143,7 @@ app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toL
  res.json({token:sign({id:u.id}),email:u.email,role:u.role});});
 app.get('/api/auth/me',auth,(req,res)=>res.json(req.user));
 app.get('/api/salons/mine',auth,(req,res)=>{const salons=db.prepare('SELECT * FROM salons WHERE owner_id=?').all(req.user.id);
- res.json(salons.map(s=>({...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id)})));});
+ res.json(salons.map(s=>({...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id))})));});
 app.post('/api/salons',auth,(req,res)=>{const name=clean(req.body.name,100),slug=slugify(req.body.slug||name);
  if(!name||!slug)return res.status(400).json({error:'Informe o nome do salão.'});
  if(db.prepare('SELECT id FROM salons WHERE slug=?').get(slug))return res.status(400).json({error:'Esse endereço já está em uso, escolha outro.'});
@@ -130,6 +177,63 @@ app.put('/api/salons/:id/professionals/:pid',auth,(req,res)=>{const s=ownSalon(r
  const r=db.prepare('UPDATE professionals SET name=?,specialty=?,photo_url=?,active=? WHERE id=? AND salon_id=?').run(clean(req.body.name,100),clean(req.body.specialty,100),clean(req.body.photo_url,500),req.body.active===0||req.body.active===false?0:1,req.params.pid,s.id);
  if(!r.changes)return res.status(404).json({error:'Profissional não encontrada.'});res.json({ok:true});});
 app.delete('/api/salons/:id/professionals/:pid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;db.prepare('DELETE FROM professionals WHERE id=? AND salon_id=?').run(req.params.pid,s.id);res.json({ok:true});});
+function packageBody(s,req){
+ const name=clean(req.body.name,100),price=Math.round(+req.body.price*100);
+ const dur=Math.min(600,Math.max(5,+req.body.duration||60));
+ const ids=Array.isArray(req.body.service_ids)?[...new Set(req.body.service_ids.map(Number).filter(Boolean))]:[];
+ const valid=ids.filter(id=>db.prepare('SELECT id FROM services WHERE id=? AND salon_id=?').get(id,s.id));
+ if(!name||!(price>0))return {error:'Informe nome e preço do pacote.'};
+ if(!valid.length)return {error:'Escolha pelo menos um serviço incluso no pacote.'};
+ if(!validUrl(clean(req.body.photo_url,500)))return {error:'Foto inválida.'};
+ return {name,price,dur,ids:valid,description:clean(req.body.description,300),photo_url:clean(req.body.photo_url,500),
+  active:req.body.active===0||req.body.active===false?0:1};}
+app.post('/api/salons/:id/packages',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const b=packageBody(s,req);if(b.error)return res.status(400).json({error:b.error});
+ const r=db.prepare('INSERT INTO packages(salon_id,name,description,price_cents,duration,photo_url,service_ids,active) VALUES(?,?,?,?,?,?,?,?)')
+ .run(s.id,b.name,b.description,b.price,b.dur,b.photo_url,JSON.stringify(b.ids),b.active);
+ res.json({id:Number(r.lastInsertRowid)});});
+app.put('/api/salons/:id/packages/:pid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const b=packageBody(s,req);if(b.error)return res.status(400).json({error:b.error});
+ const r=db.prepare('UPDATE packages SET name=?,description=?,price_cents=?,duration=?,photo_url=?,service_ids=?,active=? WHERE id=? AND salon_id=?')
+ .run(b.name,b.description,b.price,b.dur,b.photo_url,JSON.stringify(b.ids),b.active,req.params.pid,s.id);
+ if(!r.changes)return res.status(404).json({error:'Pacote não encontrado.'});res.json({ok:true});});
+app.delete('/api/salons/:id/packages/:pid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ db.prepare('DELETE FROM packages WHERE id=? AND salon_id=?').run(req.params.pid,s.id);res.json({ok:true});});
+// aniversário da cliente editado no painel (por WhatsApp)
+app.put('/api/salons/:id/clients/:phone',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const phone=String(req.params.phone||'').replace(/\D/g,'');
+ if(phone.length<8)return res.status(400).json({error:'Cliente inválida.'});
+ const birthday=clean(req.body.birthday,10);
+ if(birthday&&!validBirthday(birthday))return res.status(400).json({error:'Data de nascimento inválida.'});
+ if(!birthday){db.prepare('DELETE FROM client_profiles WHERE salon_id=? AND phone=?').run(s.id,phone);return res.json({ok:true,birthday:''});}
+ saveBirthday(s.id,req.body.name||'',phone,birthday);
+ res.json({ok:true,birthday});});
+// comanda do dia + fechar o caixa (foto dos totais; fechar de novo atualiza)
+function dayBill(salonId,date){
+ const items=db.prepare(APPT_SQL+" AND a.date=? AND a.status!='cancelado' ORDER BY a.time").all(salonId,date);
+ const paidOf=a=>a.payment_status==='pago'?(a.paid_cents!=null?a.paid_cents:(a.price_cents||0)):0;
+ const byMethod={pix:0,cartao:0,dinheiro:0};
+ for(const a of items)if(a.payment_status==='pago'&&byMethod[a.payment_method]!=null)byMethod[a.payment_method]+=paidOf(a);
+ const expected=items.reduce((t,a)=>t+(a.price_cents||0),0);
+ const received=items.reduce((t,a)=>t+paidOf(a),0);
+ const closing=db.prepare('SELECT * FROM cash_closings WHERE salon_id=? AND date=?').get(salonId,date)||null;
+ return {date,items,count:items.length,expected_cents:expected,received_cents:received,
+  pending_cents:expected-received,by_method:byMethod,
+  closing:closing?{...closing,by_method:JSON.parse(closing.by_method||'{}')}:null};}
+app.post('/api/salons/:id/cash-close',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(req.body.date||'')?req.body.date:new Date().toISOString().slice(0,10);
+ const bill=dayBill(s.id,date);
+ db.prepare(`INSERT INTO cash_closings(salon_id,date,expected_cents,received_cents,pending_cents,by_method,count,closed_at)
+  VALUES(?,?,?,?,?,?,?,datetime('now'))
+  ON CONFLICT(salon_id,date) DO UPDATE SET expected_cents=excluded.expected_cents,
+  received_cents=excluded.received_cents,pending_cents=excluded.pending_cents,
+  by_method=excluded.by_method,count=excluded.count,closed_at=datetime('now')`)
+ .run(s.id,date,bill.expected_cents,bill.received_cents,bill.pending_cents,JSON.stringify(bill.by_method),bill.count);
+ res.json({ok:true,day_bill:dayBill(s.id,date)});});
+app.delete('/api/salons/:id/cash-close',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(req.query.date||'')?req.query.date:new Date().toISOString().slice(0,10);
+ db.prepare('DELETE FROM cash_closings WHERE salon_id=? AND date=?').run(s.id,date);
+ res.json({ok:true,day_bill:dayBill(s.id,date)});});
 app.post('/api/salons/:id/upload',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  const m=String(req.body.data||'').match(/^data:image\/(jpeg|png|webp|gif);base64,(.+)$/);if(!m)return res.status(400).json({error:'Envie uma imagem JPEG, PNG, WebP ou GIF.'});
  const buf=Buffer.from(m[2],'base64');if(buf.length>5*1024*1024)return res.status(400).json({error:'Foto muito grande, máximo 5 MB.'});
@@ -140,7 +244,7 @@ app.post('/api/salons/:id/upload',auth,(req,res)=>{const s=ownSalon(req,res);if(
  fs.writeFileSync(path.join(dir,name),buf);res.json({url:`/uploads/${s.id}/${name}`});});
 app.get('/uploads/:sid/:file',(req,res)=>{if(!/^\d+$/.test(req.params.sid)||!/^[a-f0-9]+\.(jpg|png|webp|gif)$/.test(req.params.file))return res.sendStatus(404);
  const f=path.join(uploadDir,req.params.sid,req.params.file);if(!fs.existsSync(f))return res.sendStatus(404);res.sendFile(f);});
-const APPT_SQL=`SELECT a.*,COALESCE(sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id WHERE a.salon_id=?`;
+const APPT_SQL=`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id WHERE a.salon_id=?`;
 app.get('/api/salons/:id/appointments',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  let q=APPT_SQL;const args=[s.id];
  if(/^\d{4}-\d{2}-\d{2}$/.test(req.query.from||'')){q+=' AND a.date>=?';args.push(req.query.from);}
@@ -168,7 +272,22 @@ app.get('/api/salons/:id/panel',auth,(req,res)=>{const s=ownSalon(req,res);if(!s
    if(a.date<today||a.status==='concluido'){c.visits++;if(!c.last||a.date>c.last.date)c.last={date:a.date,time:a.time,service:a.service_name};}
    if(a.date>=today&&a.status!=='concluido'&&(!c.next||a.date<c.next.date||(a.date===c.next.date&&a.time<c.next.time)))c.next={date:a.date,time:a.time,service:a.service_name};}
   cmap.set(phone,c);}
+ const profiles=new Map(db.prepare('SELECT * FROM client_profiles WHERE salon_id=?').all(s.id).map(x=>[x.phone,x]));
+ for(const c of cmap.values()){const pr=profiles.get(c.phone);c.birthday=pr?pr.birthday:'';}
+ // cliente só com aniversário cadastrado (ainda sem agendamento) também entra
+ for(const pr of profiles.values())if(!cmap.has(pr.phone))
+  cmap.set(pr.phone,{name:pr.name||'Cliente',phone:pr.phone,visits:0,total_cents:0,last:null,next:null,birthday:pr.birthday});
  const clients=[...cmap.values()].sort((x,y)=>(y.next?1:0)-(x.next?1:0)||y.visits-x.visits||x.name.localeCompare(y.name));
+ // aniversariantes de hoje e do mês
+ const md=today.slice(5),month=today.slice(5,7);
+ const birthdays=clients.filter(c=>c.birthday&&c.birthday.slice(5,7)===month)
+  .map(c=>({...c,birthday_day:+c.birthday.slice(8),is_today:c.birthday.slice(5)===md}))
+  .sort((x,y)=>x.birthday_day-y.birthday_day);
+ // clientes sumidas: já vieram, sem próximo horário, há 30+ dias
+ const daysSince=iso=>Math.round((new Date(today+'T12:00:00Z')-new Date(iso+'T12:00:00Z'))/864e5);
+ const missing=clients.filter(c=>c.last&&!c.next&&daysSince(c.last.date)>=30)
+  .map(c=>({...c,days_since:daysSince(c.last.date),bucket:daysSince(c.last.date)>=60?60:30}))
+  .sort((x,y)=>y.days_since-x.days_since);
  const paidOf=a=>a.payment_status==='pago'?(a.paid_cents!=null?a.paid_cents:(a.price_cents||0)):0;
  const period=(from,to)=>{const list=valid.filter(a=>inRange(a,from,to));
   return{from,to,count:list.length,total_cents:sum(list),
@@ -197,7 +316,7 @@ app.get('/api/salons/:id/panel',auth,(req,res)=>{const s=ownSalon(req,res);if(!s
    top_service:top},
   reminders:valid.filter(a=>(a.date===today||a.date===tomorrow)&&a.status!=='concluido'),
   next:valid.filter(a=>a.date>=today&&a.status!=='concluido').slice(0,5),
-  appointments:appts,clients,
+  appointments:appts,clients,birthdays,missing,day_bill:dayBill(s.id,today),
   reports:{week:period(addDays(today,-6),today),month:period(monthStart,today),next7:period(today,weekEnd)},cashflow,
   time_off:db.prepare(`SELECT t.*,p.name professional_name FROM time_off t LEFT JOIN professionals p ON p.id=t.professional_id WHERE t.salon_id=? AND t.date>=? ORDER BY t.date`).all(s.id,today)});});
 app.post('/api/salons/:id/appointments/:aid/status',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
@@ -211,7 +330,7 @@ app.post('/api/salons/:id/appointments/:aid/notice-sent',auth,(req,res)=>{const 
  if(!r.changes)return res.status(404).json({error:'Agendamento não encontrado.'});
  res.json({ok:true,kind:req.body.kind});});
 app.post('/api/salons/:id/appointments',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
- const svc=db.prepare('SELECT * FROM services WHERE id=? AND salon_id=?').get(req.body.service_id,s.id);
+ const svc=bookableItem(s.id,req.body,false);
  const date=clean(req.body.date,10),time=clean(req.body.time,5),name=clean(req.body.client_name,100),phone=clean(req.body.client_phone,30);
  if(!svc||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)||!name||phone.replace(/\D/g,'').length<8)return res.status(400).json({error:'Preencha cliente, WhatsApp, serviço, data e horário.'});
  let profId=req.body.professional_id?+req.body.professional_id:null;
@@ -219,8 +338,10 @@ app.post('/api/salons/:id/appointments',auth,(req,res)=>{const s=ownSalon(req,re
  if(profId&&!profs.some(p=>p.id===profId))return res.status(400).json({error:'Profissional inválida.'});
  if(!freeSlots(s,svc,date,profId).includes(time))return res.status(409).json({error:'Esse horário está ocupado ou fora do funcionamento.'});
  if(!profId&&profs.length){const free=profs.find(p=>!overlaps(busy(s.id,date,p.id),toMin(time),svc.duration));profId=free?free.id:null;}
- const r=db.prepare('INSERT INTO appointments(salon_id,service_id,professional_id,date,time,duration,client_name,client_phone,cancel_token,status,price_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
- .run(s.id,svc.id,profId,date,time,svc.duration,name,phone,crypto.randomBytes(16).toString('hex'),'confirmado',svc.price_cents);
+ const birthday=validBirthday(req.body.client_birthday)?req.body.client_birthday:'';
+ const r=db.prepare('INSERT INTO appointments(salon_id,service_id,package_id,item_name,professional_id,date,time,duration,client_name,client_phone,client_birthday,cancel_token,status,price_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+ .run(s.id,svc.service_id,svc.package_id,svc.name,profId,date,time,svc.duration,name,phone,birthday,crypto.randomBytes(16).toString('hex'),'confirmado',svc.price_cents);
+ if(birthday)saveBirthday(s.id,name,phone,birthday);
  res.json({ok:true,id:Number(r.lastInsertRowid)});});
 app.post('/api/salons/:id/appointments/:aid/reschedule',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  const a=db.prepare('SELECT * FROM appointments WHERE id=? AND salon_id=?').get(req.params.aid,s.id);
@@ -282,7 +403,7 @@ app.post('/api/admin/salons/:id/transfer',admin,(req,res)=>{
 // public
 function pubSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE slug=?').get(req.params.slug);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;return s;}
 app.get('/api/public/s/:slug',(req,res)=>{const s=pubSalon(req,res);if(!s)return;
- const{owner_id,...pub}=s;res.json({...pub,services:db.prepare('SELECT * FROM services WHERE salon_id=? AND active=1 ORDER BY category,name').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? AND active=1').all(s.id)});});
+ const{owner_id,...pub}=s;res.json({...pub,services:db.prepare('SELECT * FROM services WHERE salon_id=? AND active=1 ORDER BY category,name').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? AND active=1').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? AND active=1 ORDER BY price_cents').all(s.id).map(pk=>packageOut(pk,s.id))});});
 function busy(salonId,date,profId){let q=`SELECT * FROM appointments WHERE salon_id=? AND date=? AND status!='cancelado'`;const args=[salonId,date];
  if(profId){q+=' AND professional_id=?';args.push(profId);}return db.prepare(q).all(...args);}
 function overlaps(list,start,dur){return list.some(a=>start<toMin(a.time)+a.duration&&toMin(a.time)<start+dur);}
@@ -306,12 +427,12 @@ function freeSlots(s,svc,date,profId){
   if(free)slots.push(toTime(m));}
  return slots;}
 app.get('/api/public/s/:slug/availability',(req,res)=>{const s=pubSalon(req,res);if(!s)return;
- const svc=db.prepare('SELECT * FROM services WHERE id=? AND salon_id=?').get(req.query.service_id,s.id);
+ const svc=bookableItem(s.id,{service_id:req.query.service_id,package_id:req.query.package_id},false);
  if(!svc||!/^\d{4}-\d{2}-\d{2}$/.test(req.query.date||''))return res.status(400).json({error:'Escolha serviço e data.'});
  res.json({slots:freeSlots(s,svc,req.query.date,req.query.professional_id?+req.query.professional_id:null)});});
 app.post('/api/public/s/:slug/book',(req,res)=>{if(!rate('book:'+req.ip,20,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
  const s=pubSalon(req,res);if(!s)return;if(s.blocked)return res.status(403).json({error:'Este salão está fechado no momento.'});
- const svc=db.prepare('SELECT * FROM services WHERE id=? AND salon_id=? AND active=1').get(req.body.service_id,s.id);
+ const svc=bookableItem(s.id,req.body,true);
  const date=clean(req.body.date,10),time=clean(req.body.time,5),name=clean(req.body.client_name,100),phone=clean(req.body.client_phone,30);
  if(!svc||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)||!name||phone.replace(/\D/g,'').length<8)return res.status(400).json({error:'Preencha nome, WhatsApp, data e horário.'});
  if(date<new Date().toISOString().slice(0,10))return res.status(400).json({error:'Essa data já passou.'});
@@ -321,12 +442,14 @@ app.post('/api/public/s/:slug/book',(req,res)=>{if(!rate('book:'+req.ip,20,10*60
  if(!freeSlots(s,svc,date,profId).includes(time))return res.status(409).json({error:'Esse horário acabou de ser ocupado. Escolha outro, por favor.'});
  if(!profId&&profs.length){const free=profs.find(p=>!dayOff(s.id,date,p.id)&&!overlaps(busy(s.id,date,p.id),toMin(time),svc.duration));profId=free?free.id:null;}
  const token=crypto.randomBytes(16).toString('hex');
- const r=db.prepare('INSERT INTO appointments(salon_id,service_id,professional_id,date,time,duration,client_name,client_phone,cancel_token,price_cents) VALUES(?,?,?,?,?,?,?,?,?,?)').run(s.id,svc.id,profId,date,time,svc.duration,name,phone,token,svc.price_cents);
+ const birthday=validBirthday(req.body.client_birthday)?req.body.client_birthday:'';
+ const r=db.prepare('INSERT INTO appointments(salon_id,service_id,package_id,item_name,professional_id,date,time,duration,client_name,client_phone,client_birthday,cancel_token,price_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(s.id,svc.service_id,svc.package_id,svc.name,profId,date,time,svc.duration,name,phone,birthday,token,svc.price_cents);
+ if(birthday)saveBirthday(s.id,name,phone,birthday);
  const prof=profId?db.prepare('SELECT name FROM professionals WHERE id=?').get(profId):null;
- res.json({ok:true,token,id:Number(r.lastInsertRowid),service:svc.name,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
-function clientAppt(req,res){const a=db.prepare(`SELECT a.*,sv.name service_name,sv.price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
+ res.json({ok:true,token,id:Number(r.lastInsertRowid),service:svc.name,is_package:svc.kind==='package',price_cents:svc.price_cents,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
+function clientAppt(req,res){const a=db.prepare(`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
  if(!a||!a.cancel_token||a.cancel_token!==(req.query.t||req.body.token))return res.status(403).json({error:'Link inválido.'}),null;return a;}
-app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,cancel_token,...pub}=a;res.json(pub);});
+app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,client_birthday,cancel_token,...pub}=a;res.json(pub);});
 app.post('/api/public/appointment/:id/cancel',(req,res)=>{const a=clientAppt(req,res);if(!a)return;
  if(a.status==='cancelado')return res.json({ok:true});
  db.prepare("UPDATE appointments SET status='cancelado' WHERE id=?").run(a.id);res.json({ok:true});});
@@ -338,7 +461,7 @@ app.post('/api/public/appointment/:id/notice',(req,res)=>{const a=clientAppt(req
 app.post('/api/public/appointment/:id/reschedule',(req,res)=>{const a=clientAppt(req,res);if(!a)return;
  if(a.status==='cancelado')return res.status(400).json({error:'Este agendamento foi cancelado.'});
  const s=db.prepare('SELECT * FROM salons WHERE id=?').get(a.salon_id);
- const svc=db.prepare('SELECT * FROM services WHERE id=?').get(a.service_id);
+ const svc={duration:a.duration};
  const date=clean(req.body.date,10),time=clean(req.body.time,5);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)||date<new Date().toISOString().slice(0,10))return res.status(400).json({error:'Escolha uma data e horário válidos.'});
  // temporarily ignore own appointment in slot check

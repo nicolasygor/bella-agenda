@@ -317,3 +317,54 @@ table.appts tbody tr:hover{background:#fdf6ef}
 .modal-actions{display:flex;gap:10px;margin-top:16px}
 .modal-actions .btn{flex:1}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* ---------- WhatsApp flutuante (acima da barra de baixo) ---------- */
+body.has-wa .wrap{padding-bottom:calc(196px + env(safe-area-inset-bottom))}
+.wa-float{position:fixed;right:16px;bottom:calc(102px + env(safe-area-inset-bottom));z-index:30;
+ display:flex;align-items:center;gap:8px;background:#25d366;color:#fff;text-decoration:none;
+ font-family:system-ui,sans-serif;font-weight:700;font-size:14px;
+ padding:13px 18px 13px 14px;border-radius:var(--r-pill);
+ box-shadow:0 16px 36px rgba(18,140,70,.38),0 3px 10px rgba(18,140,70,.25);
+ animation:rise .6s var(--ease) .4s both;
+ transition:transform .3s var(--ease-pop),box-shadow .3s var(--ease)}
+.wa-float svg{width:26px;height:26px;fill:#fff;flex:none}
+.wa-float:hover{transform:translateY(-3px) scale(1.03);opacity:1;
+ box-shadow:0 20px 42px rgba(18,140,70,.42),0 4px 12px rgba(18,140,70,.28)}
+.wa-float:active{transform:scale(.94)}
+
+/* ---------- pacotes em destaque na página da cliente ---------- */
+.packs{display:grid;grid-template-columns:1fr;gap:14px;margin:6px 0 8px}
+@media(min-width:900px){.packs{grid-template-columns:1fr 1fr}}
+.pack{display:flex;gap:0;background:#fff;border:1px solid #ecd9c8;border-radius:var(--r-xl);
+ overflow:hidden;text-align:left;padding:0;width:100%;box-shadow:var(--sombra-alta);
+ animation:rise .55s var(--ease) both;animation-delay:calc(var(--i,0)*70ms);
+ transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.pack:hover{transform:translateY(-4px)}
+.pack:active{transform:scale(.985)}
+.pack img{width:38%;max-width:190px;object-fit:cover;border-radius:0;flex:none;
+ animation:fadeIn .7s var(--ease) both;transition:transform .6s var(--ease)}
+.pack:hover img{transform:scale(1.05)}
+.pack-b{display:flex;flex-direction:column;gap:5px;padding:18px;align-items:flex-start}
+.pack-b h3{margin:2px 0 0;font-size:19px;color:var(--vinho-escuro)}
+.pack-inc{font-family:system-ui,sans-serif;font-size:13px;color:var(--vinho)}
+.pack-cta{margin-top:auto;padding-top:8px;font-family:system-ui,sans-serif;font-weight:700;
+ font-size:14px;color:var(--vinho)}
+
+/* ---------- painel: pacotes, comanda do dia ---------- */
+.pack-checks{display:flex;flex-direction:column;gap:8px;margin:6px 0 14px}
+.pack-check{display:flex;align-items:center;gap:10px;background:#fdf6ef;border:1px solid #f0e0d4;
+ border-radius:var(--r-md);padding:12px 16px;font-size:14px;color:#4a2320;cursor:pointer;
+ transition:border-color .3s var(--ease),background .3s var(--ease)}
+.pack-check input{width:auto;margin:0;accent-color:var(--vinho);transform:scale(1.25)}
+.pack-check:has(input:checked){border-color:var(--vinho);background:var(--rosa)}
+.comanda-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+ padding:13px 4px;border-bottom:1px solid #f7ece2}
+.comanda-row:last-of-type{border-bottom:0}
+.comanda-when{display:flex;flex-direction:column;min-width:52px}
+.comanda-when b{font-size:17px;color:var(--vinho-escuro)}
+.comanda-when small,.comanda-who small{display:block;font-family:system-ui,sans-serif;
+ font-size:12px;color:var(--texto-suave)}
+.comanda-who{flex:1;min-width:130px}
+.comanda-val{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.comanda-pay{display:flex;gap:8px;align-items:center;margin-left:auto}
+.comanda-pay select{width:auto;margin:0;padding:9px 14px}

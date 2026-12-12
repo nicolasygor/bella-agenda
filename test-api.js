@@ -156,6 +156,79 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   r=await req(`/api/salons/${antigaSalon}/panel?today=${date}`,{headers:HAntiga});ok(r.status===403,'old owner cannot open transferred panel');
   r=await req('/api/salons/mine',{headers:HSara});ok(r.body.length===2,'sara now has both salons, only hers');
   r=await req('/api/admin/salons',{headers:H});ok(r.body.length>=2,'admin sees all salons');
+
+  // pacotes de exemplo + whatsapp flutuante + pacotes na página da cliente
+  r=await req('/api/public/s/sa-natural-beauty');
+  ok((r.body.packages||[]).length===1&&/Pacote Noiva/.test(r.body.packages[0].name)&&/exemplo/i.test(r.body.packages[0].description),'sara example package seeded once');
+  ok(r.body.packages[0].service_names.length===2,'package lists included services');
+  r=await req('/api/public/s/studio-bella');
+  ok((r.body.packages||[]).length===1,'studio bella example package');
+  ok(salao.includes('wa-float')&&salao.includes('showWaFloat')&&salao.includes('waNumber')&&salao.includes("d.length<10"),'floating whatsapp only when salon phone exists');
+  ok(salao.includes('Pacotes em destaque')&&salao.includes('bookPackage')&&salao.includes('package_id'),'packages highlighted + bookable on client page');
+  ok(salao.includes('cbirth')&&salao.includes('client_birthday'),'birthday optional in booking');
+  ok(css.includes('.wa-float')&&css.includes('bottom:calc(102px')&&css.includes('body.has-wa'),'wa float above bottom nav, content not covered');
+  ok(css.includes('.pack{')&&css.includes('.comanda-row'),'package card + comanda css');
+  ok(['Comanda do dia','Fechar o caixa do dia','Aniversariantes do mês','Clientes sumidas','Chamar de volta','Pacotes','Serviços inclusos'].every(t=>dash.includes(t)),'panel comanda/birthdays/missing/packages ui');
+  // pacote cadastrado pela dona, agendado como serviço
+  r=await req(`/api/salons/${sid}/services`,{method:'POST',headers:H,body:JSON.stringify({name:'Esmaltação',price:30,duration:30,category:'Unhas'})});
+  const svc2=r.body.id;ok(r.status===200,'second service for package');
+  r=await req(`/api/salons/${sid}/packages`,{method:'POST',headers:H,body:JSON.stringify({name:'Pacote Unhas',description:'Manicure + esmaltação',price:100,duration:90,service_ids:[svc,svc2]})});
+  ok(r.status===200,'owner creates package');const packId=r.body.id;
+  r=await req(`/api/salons/${sid}/packages`,{method:'POST',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({name:'X',price:10,duration:30,service_ids:[svc]})});
+  ok(r.status===403,'other owner cannot create package');
+  r=await req(`/api/salons/${sid}/packages`,{method:'POST',headers:H,body:JSON.stringify({name:'Sem serviço',price:10,duration:30,service_ids:[99999]})});
+  ok(r.status===400,'package without valid included service refused');
+  r=await req('/api/public/s/studio-teste');
+  ok(r.body.packages.some(pk=>pk.id===packId&&pk.service_names.length===2),'package public with included names');
+  const birth='2000-'+date.slice(5);
+  r=await req(`/api/public/s/studio-teste/availability?package_id=${packId}&date=${date2}`);
+  ok(r.body.slots.includes('09:00'),'package availability');
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({package_id:packId,professional_id:prof,date:date2,time:'09:00',client_name:'Aniversariante',client_phone:'41999992222',client_birthday:birth})});
+  ok(r.status===200&&r.body.is_package&&r.body.service==='Pacote Unhas'&&r.body.price_cents===10000,'book package with own price');const packAppt=r.body;
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({service_id:svc2,professional_id:prof,date:date2,time:'10:00',client_name:'Choque',client_phone:'41999991111'})});
+  ok(r.status===409,'package duration blocks overlap');
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({service_id:svc2,professional_id:prof,date:date2,time:'10:30',client_name:'Depois',client_phone:'41999991111'})});
+  ok(r.status===200,'free after package duration');
+  r=await req(`/api/public/appointment/${packAppt.id}?t=${packAppt.token}`);
+  ok(r.status===200&&r.body.service_name==='Pacote Unhas'&&r.body.price_cents===10000&&!r.body.client_birthday,'client link package name/price, birthday hidden');
+  // aniversariantes + edição no painel
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:H});
+  ok(r.body.birthdays.some(c=>c.phone==='41999992222'&&c.is_today),'birthday today listed');
+  ok(r.body.clients.find(c=>c.phone==='41999992222').birthday===birth,'client birthday stored from booking');
+  r=await req(`/api/salons/${sid}/clients/41999992222`,{method:'PUT',headers:H,body:JSON.stringify({name:'Aniversariante',birthday:'1990-13-40'})});
+  ok(r.status===400,'invalid birthday refused in panel');
+  r=await req(`/api/salons/${sid}/clients/41999992222`,{method:'PUT',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({birthday:birth})});
+  ok(r.status===403,'other owner cannot edit client birthday');
+  // clientes sumidas 30/60 dias
+  const past=(n)=>{const d=new Date(date+'T12:00:00');d.setDate(d.getDate()-n);while(d.getDay()===0)d.setDate(d.getDate()-1);return d.toISOString().slice(0,10);};
+  for(const [name,phone,n] of [['Sumida Trinta','41988880001',45],['Sumida Sessenta','41988880002',75],['Recente','41988880003',10]]){
+   r=await req(`/api/salons/${sid}/appointments`,{method:'POST',headers:H,body:JSON.stringify({service_id:svc2,professional_id:prof,date:past(n),time:'09:00',client_name:name,client_phone:phone})});
+   ok(r.status===200,'past manual booking '+name);}
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:H});
+  const miss=r.body.missing||[];
+  ok(miss.some(c=>c.phone==='41988880001'&&c.bucket===30&&c.days_since>=30),'missing 30 days listed');
+  ok(miss.some(c=>c.phone==='41988880002'&&c.bucket===60),'missing 60 days listed');
+  ok(!miss.some(c=>c.phone==='41988880003'),'recent client not missing');
+  ok(!miss.some(c=>c.phone==='41999992222'),'client with upcoming booking not missing');
+  // comanda do dia + fechar caixa
+  r=await req(`/api/salons/${sid}/appointments/${packAppt.id}/payment`,{method:'POST',headers:H,body:JSON.stringify({status:'pago',method:'pix'})});
+  ok(r.status===200&&r.body.paid_cents===10000,'package payment uses package price');
+  r=await req(`/api/salons/${sid}/panel?today=${date2}`,{headers:H});
+  ok(r.body.day_bill&&r.body.day_bill.count===2&&r.body.day_bill.expected_cents===13000&&r.body.day_bill.received_cents===10000&&r.body.day_bill.pending_cents===3000,'day bill totals');
+  ok(r.body.day_bill.by_method.pix===10000&&!r.body.day_bill.closing,'day bill by method, not closed yet');
+  r=await req(`/api/salons/${sid}/cash-close`,{method:'POST',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({date:date2})});
+  ok(r.status===403,'other owner cannot close cash');
+  r=await req(`/api/salons/${sid}/cash-close`,{method:'POST',headers:H,body:JSON.stringify({date:date2})});
+  ok(r.status===200&&r.body.day_bill.closing&&r.body.day_bill.closing.received_cents===10000,'close cash snapshots totals');
+  r=await req(`/api/salons/${sid}/cash-close?date=${date2}`,{method:'DELETE',headers:H});
+  ok(r.status===200&&!r.body.day_bill.closing,'reopen cash');
+  // pausar/excluir pacote
+  r=await req(`/api/salons/${sid}/packages/${packId}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Pacote Unhas',description:'Manicure + esmaltação',price:110,duration:90,service_ids:[svc,svc2],active:false})});
+  ok(r.status===200,'edit and pause package');
+  r=await req('/api/public/s/studio-teste');
+  ok(!r.body.packages.some(pk=>pk.id===packId),'paused package hidden from clients');
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({package_id:packId,date:date2,time:'13:00',client_name:'X',client_phone:'41999990000'})});
+  ok(r.status===400,'paused package cannot be booked');
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}
 })();

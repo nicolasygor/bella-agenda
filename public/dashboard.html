@@ -11,7 +11,7 @@
 <script>
 const token=localStorage.getItem('ba_token');
 let me=null,salons=[],salon=null,panel=null,adminSalons=null;
-let tab='inicio',agendaFilter='hoje',agendaMode='lista',tableStatus='todos',tableQuery='',clientQuery='',reportPeriod='month',editingService=null,editingProf=null;
+let tab='inicio',agendaFilter='hoje',agendaMode='lista',tableStatus='todos',tableQuery='',clientQuery='',reportPeriod='month',editingService=null,editingProf=null,editingPackage=null;
 let transferSalon=null,flashMsg='';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
@@ -34,7 +34,7 @@ async function load(keepTab){
  }catch(e){location.href='auth.html';}}
 function setTab(t){tab=t;render();window.scrollTo({top:0,behavior:'smooth'});}
 async function pickSalon(id){salon=salons.find(s=>s.id===id);editingService=editingProf=null;
- panel=await api(`/api/salons/${salon.id}/panel?today=${todayIso()}`);render();}
+ panel=await api(`/api/salons/${salon.id}/panel?today=${todayIso()}`);editingPackage=null;render();}
 function render(){
  $('bottomNav').hidden=false;
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -95,6 +95,35 @@ function apptCard(a,actions=true){
   :`<select id="paym${a.id}" aria-label="Forma de pagamento"><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option></select>
     <button class="btn small" onclick="setPayment(${a.id},'pago')">✓ Marcar como pago</button>`}
  </div>`:''}`;}
+function comandaHtml(){const b=panel.day_bill;if(!b)return '';
+ const rows=b.items.map(a=>`<div class="comanda-row">
+ <span class="comanda-when"><b>${a.time}</b><small>${esc(a.status)}</small></span>
+ <span class="comanda-who"><b>${esc(a.client_name)}</b><small>${esc(a.service_name)}${a.professional_name?' · '+esc(a.professional_name):''}</small></span>
+ <span class="comanda-val"><span class="price">${money(a.price_cents||0)}</span>${payBadge(a)}</span>
+ <span class="comanda-pay">${a.payment_status==='pago'
+  ?`<button class="btn small ghost" onclick="setPayment(${a.id},'pendente')">Desfazer</button>`
+  :`<select id="cashpaym${a.id}" aria-label="Forma de pagamento"><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option></select>
+    <button class="btn small" onclick="setPayment(${a.id},'pago','cashpaym${a.id}')">✓ Pago</button>`}</span></div>`).join('');
+ return `<div class="panel"><h2>🧾 Comanda do dia</h2>
+ ${rows||'<p class="muted">Nenhum atendimento hoje.</p>'}
+ <div class="stats" style="margin:12px 0 0">
+ <div class="stat"><small>Atendimentos</small><b>${b.count}</b></div>
+ <div class="stat"><small>Previsto</small><b>${money(b.expected_cents)}</b></div>
+ <div class="stat"><small>Recebido</small><b>${money(b.received_cents)}</b>
+ <span class="sub">Pix ${money(b.by_method.pix)} · Cartão ${money(b.by_method.cartao)} · Dinheiro ${money(b.by_method.dinheiro)}</span></div>
+ <div class="stat"><small>A receber</small><b>${money(b.pending_cents)}</b></div></div>
+ ${b.closing?`<p class="ok">Caixa fechado ✓ recebido ${money(b.closing.received_cents)} de ${money(b.closing.expected_cents)} previstos
+  ${b.closing.received_cents!==b.received_cents||b.closing.expected_cents!==b.expected_cents?'· os valores mudaram depois do fechamento':''}</p>
+ <div class="appt-actions"><button class="btn small" onclick="closeCash()">Fechar de novo com os valores atuais</button>
+ <button class="btn small ghost" onclick="reopenCash()">Reabrir caixa</button></div>`
+ :`<button class="btn" onclick="closeCash()">Fechar o caixa do dia</button>`}
+ <p class="err" id="cashErr"></p></div>`;}
+async function closeCash(){try{await api(`/api/salons/${salon.id}/cash-close`,
+ {method:'POST',body:JSON.stringify({date:todayIso()})});await load(true);}
+ catch(e){const el=$('cashErr');if(el)el.textContent=e.message;}}
+async function reopenCash(){try{await api(`/api/salons/${salon.id}/cash-close?date=${todayIso()}`,
+ {method:'DELETE'});await load(true);}
+ catch(e){const el=$('cashErr');if(el)el.textContent=e.message;}}
 function inicioHtml(){const s=panel.summary,f=panel.cashflow;
  const maxDay=Math.max(1,...f.days.map(d=>d.paid_cents));
  return `<div class="stats">
@@ -116,6 +145,7 @@ function inicioHtml(){const s=panel.summary,f=panel.cashflow;
  <small>${d.date.slice(8)}/${d.date.slice(5,7)}</small></div>`).join('')}</div>
  <p class="muted">Pix ${money(f.by_method.pix)} · Cartão ${money(f.by_method.cartao)} · Dinheiro ${money(f.by_method.dinheiro)}</p>
  <p class="muted">O pagamento é registrado por você ao marcar “pago” no agendamento. Cobrança online da cliente fica para depois, com a sua conta.</p></div>
+ ${comandaHtml()}
  <div class="panel"><h2>🔔 Lembretes de hoje/amanhã (${panel.reminders.length})</h2>
  <p class="muted">Um toque abre o WhatsApp da cliente com a mensagem pronta — o envio é seu, não automático.</p>
  ${panel.reminders.map(a=>apptCard(a,false)+`<div class="appt-actions">${waBtn(a,'confirmation','💬 Enviar confirmação')}${waBtn(a,'reminder','💬 Enviar lembrete')}</div>`).join('')
@@ -155,7 +185,10 @@ function agendaHtml(){
  <details class="fold"><summary>＋ Agendar manualmente (telefone/presencial)</summary>
  <label>Cliente</label><input id="mname" placeholder="Nome da cliente">
  <label>WhatsApp</label><input id="mphone" placeholder="41 99999-9999">
- <label>Serviço</label><select id="msvc">${salon.services.filter(v=>v.active).map(v=>`<option value="${v.id}">${esc(v.name)} · ${money(v.price_cents)}</option>`).join('')}</select>
+ <label>Serviço ou pacote</label><select id="msvc">
+ ${(salon.packages||[]).filter(pk=>pk.active).length?`<optgroup label="Pacotes">${salon.packages.filter(pk=>pk.active).map(pk=>`<option value="p${pk.id}">✿ ${esc(pk.name)} · ${money(pk.price_cents)}</option>`).join('')}</optgroup>`:''}
+ <optgroup label="Serviços">${salon.services.filter(v=>v.active).map(v=>`<option value="${v.id}">${esc(v.name)} · ${money(v.price_cents)}</option>`).join('')}</optgroup></select>
+ <label>Data de nascimento (opcional 🎂)</label><input type="date" id="mbirth">
  <label>Profissional</label><select id="mprof"><option value="">Qualquer uma</option>${salon.professionals.filter(p=>p.active).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
  <div class="grid2"><span><label>Data</label><input type="date" id="mdate" value="${todayIso()}"></span>
  <span><label>Horário</label><input type="time" id="mtime" value="09:00"></span></div>
@@ -179,9 +212,31 @@ function renderTableBody(){const el=$('tableBody');if(!el)return;
  let rows=panel.appointments.filter(a=>(tableStatus==='todos'||a.status===tableStatus)
   &&(!tableQuery||(a.client_name+' '+a.service_name+' '+(a.professional_name||'')+' '+a.client_phone).toLowerCase().includes(tableQuery.toLowerCase())));
  el.innerHTML=tableHtml(rows);}
+function waLink(phone,msg){return `https://wa.me/55${phone}?text=${encodeURIComponent(msg)}`;}
+function birthdaysHtml(){const list=panel.birthdays||[];
+ const todayList=list.filter(c=>c.is_today),monthList=list.filter(c=>!c.is_today);
+ const row=c=>`<div class="row" style="cursor:default"><span class="av">🎂</span>
+ <span style="flex:1"><h3>${esc(c.name)} ${c.is_today?'<span class="badge st-confirmado">hoje!</span>':''}</h3>
+ <span class="muted">Aniversário dia ${c.birthday_day}${c.visits?' · '+c.visits+' visita(s)':''}</span></span>
+ <a class="btn small wa" target="_blank" rel="noopener" href="${waLink(c.phone,
+  c.is_today?`Feliz aniversário, ${c.name}! 🎂 Aqui é do ${salon.name}. Que seu dia seja lindo, cheio de amor e autoestima. Preparamos um carinho pra você, vem comemorar com a gente! 💅`
+  :`Olá ${c.name}! Aqui é do ${salon.name}. Seu aniversário está chegando (dia ${c.birthday_day}) 🎂 Que tal agendar um horário pra comemorar se cuidando? 💅`)}">💬 Parabéns</a></div>`;
+ return `<div class="panel"><h2>🎂 Aniversariantes do mês (${list.length})</h2>
+ ${todayList.length?`<p class="ok">Hoje é aniversário de ${todayList.map(c=>esc(c.name)).join(', ')} 🎉</p>`:''}
+ ${list.map(row).join('')||'<p class="muted">Nenhuma aniversariante neste mês. O aniversário entra quando a cliente informa no agendamento, ou você cadastra na lista abaixo.</p>'}</div>`;}
+function missingHtml(){const list=panel.missing||[];
+ const row=c=>`<div class="row" style="cursor:default"><span class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</span>
+ <span style="flex:1"><h3>${esc(c.name)} <span class="badge ${c.bucket>=60?'st-cancelado':'st-pendente'}">há ${c.days_since} dias</span></h3>
+ <span class="muted">Último: ${esc(c.last.service)} em ${fmtDate(c.last.date)} · ${c.visits} visita(s)</span></span>
+ <a class="btn small wa" target="_blank" rel="noopener" href="${waLink(c.phone,
+  `Olá ${c.name}! Aqui é do ${salon.name}. Sentimos sua falta por aqui 💅 Que tal agendar um horário essa semana? Te esperamos!`)}">💬 Chamar de volta</a></div>`;
+ return `<div class="panel"><h2>💌 Clientes sumidas (${list.length})</h2>
+ <p class="muted">Quem não agenda há 30 dias ou mais, sem horário marcado. Um toque abre o WhatsApp com o convite pronto.</p>
+ ${list.map(row).join('')||'<p class="muted">Nenhuma cliente sumida. Todo mundo em dia ♡</p>'}</div>`;}
 function clientesHtml(){
  const list=panel.clients.filter(c=>!clientQuery||(c.name+' '+c.phone).toLowerCase().includes(clientQuery.toLowerCase()));
  return `<h2>Clientes (${panel.clients.length})</h2>
+ ${birthdaysHtml()}${missingHtml()}
  <input class="search" placeholder="Buscar cliente…" value="${esc(clientQuery)}" oninput="clientQuery=this.value;renderClients()">
  <div id="clientsBody">${clientsListHtml(list)}</div>`;}
 function clientsListHtml(list){
@@ -190,10 +245,59 @@ function clientsListHtml(list){
  <span class="muted">${esc(c.phone)} · ${c.visits} visita(s) · ${money(c.total_cents)} no total</span><br>
  <span class="muted">${c.last?'Último: '+esc(c.last.service)+' em '+fmtDate(c.last.date):'Ainda não veio'}
  ${c.next?' · Próximo: '+esc(c.next.service)+' '+fmtDate(c.next.date)+' às '+c.next.time:''}</span></span>
- <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${c.phone}?text=${encodeURIComponent('Olá '+c.name+'! Aqui é do '+salon.name+'. 💅')}">💬</a></div>`).join('')
+ <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${c.phone}?text=${encodeURIComponent('Olá '+c.name+'! Aqui é do '+salon.name+'. 💅')}">💬</a></div>
+ <div class="pay-row"><label>🎂 Nascimento</label>
+ <input type="date" id="birth${c.phone}" value="${esc(c.birthday||'')}" style="width:auto;margin:0">
+ <button class="btn small ghost" onclick="saveBirthday('${c.phone}')">Salvar</button></div>`).join('')
  ||'<div class="panel"><p class="muted">Nenhuma cliente ainda. Quando agendarem pelo seu link, elas aparecem aqui.</p></div>';}
+async function saveBirthday(phone){const c=(panel.clients||[]).find(x=>x.phone===phone);
+ try{await api(`/api/salons/${salon.id}/clients/${phone}`,
+ {method:'PUT',body:JSON.stringify({name:c?c.name:'',birthday:$('birth'+phone).value})});await load(true);}
+ catch(e){alert(e.message);}}
 function renderClients(){const el=$('clientsBody');if(!el)return;
  el.innerHTML=clientsListHtml(panel.clients.filter(c=>!clientQuery||(c.name+' '+c.phone).toLowerCase().includes(clientQuery.toLowerCase())));}
+function packagesHtml(){
+ const pk=editingPackage?(salon.packages||[]).find(x=>x.id===editingPackage):null;
+ const chosen=new Set(pk?pk.service_ids:[]);
+ return `<h2>✿ Pacotes</h2>
+ <p class="muted">Pacote aparece em destaque na página da cliente e ela agenda como um serviço, com preço e duração próprios.</p>
+ ${(salon.packages||[]).map(x=>`<div class="row" style="cursor:default">
+ ${x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:''}
+ <span style="flex:1"><h3>${esc(x.name)} ${x.active?'':'<span class="badge off">pausado</span>'}</h3>
+ <span class="muted">Inclui: ${esc((x.service_names||[]).join(' + ')||'—')} · ${x.duration} min</span><br>
+ <span class="price">${money(x.price_cents)}</span></span>
+ <span><button class="btn small ghost" onclick="editingPackage=${x.id};render()">Editar</button>
+ <button class="btn small ghost" onclick="if(confirm('Excluir este pacote?'))delPackage(${x.id})">Excluir</button></span></div>`).join('')
+ ||'<p class="muted">Nenhum pacote ainda. Crie o primeiro aqui embaixo.</p>'}
+ <div class="panel"><h3>${pk?'Editar pacote':'＋ Novo pacote'}</h3>
+ <label>Nome</label><input id="kname" value="${pk?esc(pk.name):''}" placeholder="Ex.: Pacote Noiva">
+ <label>Descrição</label><input id="kdesc" value="${pk?esc(pk.description):''}" placeholder="O que a cliente ganha nesse pacote">
+ <label>Serviços inclusos</label>
+ <div class="pack-checks">${salon.services.map(v=>`<label class="pack-check">
+ <input type="checkbox" class="ksvc" value="${v.id}" data-dur="${v.duration}" ${chosen.has(v.id)?'checked':''}
+  onchange="suggestPackDuration()"> ${esc(v.name)} <span class="muted">· ${money(v.price_cents)} · ${v.duration} min</span></label>`).join('')
+ ||'<p class="muted">Cadastre um serviço primeiro.</p>'}</div>
+ <div class="grid2"><span><label>Preço do pacote (R$)</label><input id="kprice" type="number" step="0.01" value="${pk?(pk.price_cents/100):''}" placeholder="270,00"></span>
+ <span><label>Duração total (min)</label><input id="kdur" type="number" value="${pk?pk.duration:''}" placeholder="soma dos serviços"></span></div>
+ <label>Foto (galeria/pasta do aparelho)</label><input type="file" accept="image/*" id="kphoto">
+ <label>ou URL da foto</label><input id="kurl" value="${pk?esc(pk.photo_url):''}" placeholder="https://...">
+ ${pk?`<label><input type="checkbox" id="kactive" style="width:auto" ${pk.active?'checked':''}> Pacote ativo (aparece para as clientes)</label><br>`:''}
+ <button class="btn" onclick="savePackage()">${pk?'Salvar alterações':'Adicionar pacote'}</button>
+ ${pk?'<button class="btn ghost" onclick="editingPackage=null;render()">Cancelar</button>':''}
+ <p class="err" id="kerr"></p></div>`;}
+function suggestPackDuration(){
+ const total=[...document.querySelectorAll('.ksvc:checked')].reduce((t,x)=>t+(+x.dataset.dur||0),0);
+ if(total&&$('kdur'))$('kdur').value=total;}
+async function savePackage(){try{let photo=$('kurl').value;const f=$('kphoto').files[0];
+ if(f)photo=await uploadPhoto(f);
+ const body={name:$('kname').value,description:$('kdesc').value,price:+$('kprice').value,
+  duration:+$('kdur').value,photo_url:photo,
+  service_ids:[...document.querySelectorAll('.ksvc:checked')].map(x=>+x.value),
+  active:$('kactive')?$('kactive').checked:true};
+ if(editingPackage)await api(`/api/salons/${salon.id}/packages/${editingPackage}`,{method:'PUT',body:JSON.stringify(body)});
+ else await api(`/api/salons/${salon.id}/packages`,{method:'POST',body:JSON.stringify(body)});
+ editingPackage=null;await load(true);}catch(e){$('kerr').textContent=e.message;}}
+async function delPackage(pid){await api(`/api/salons/${salon.id}/packages/${pid}`,{method:'DELETE'});load(true);}
 function servicosHtml(){
  const v=editingService?salon.services.find(x=>x.id===editingService):null;
  const p=editingProf?salon.professionals.find(x=>x.id===editingProf):null;
@@ -219,6 +323,7 @@ function servicosHtml(){
  <button class="btn" onclick="saveService()">${v?'Salvar alterações':'Adicionar serviço'}</button>
  ${v?'<button class="btn ghost" onclick="editingService=null;render()">Cancelar</button>':''}
  <p class="err" id="verr"></p></div>
+ ${packagesHtml()}
  <h2>Profissionais</h2>
  ${salon.professionals.map(pr=>`<div class="row" style="cursor:default"><span class="av">${esc(pr.name.charAt(0).toUpperCase())}</span>
  <span style="flex:1"><h3>${esc(pr.name)} ${pr.active?'':'<span class="badge off">pausada</span>'}</h3>
@@ -331,15 +436,18 @@ async function addTimeOff(){try{await api(`/api/salons/${salon.id}/time-off`,{me
  date:$('fdate').value,professional_id:$('fprof').value||null,reason:$('freason').value})});await load(true);}
  catch(e){$('ferr').textContent=e.message;}}
 async function delTimeOff(tid){await api(`/api/salons/${salon.id}/time-off/${tid}`,{method:'DELETE'});load(true);}
-async function manualBook(){try{await api(`/api/salons/${salon.id}/appointments`,{method:'POST',body:JSON.stringify({
- client_name:$('mname').value,client_phone:$('mphone').value,service_id:+$('msvc').value,
+async function manualBook(){try{const item=$('msvc').value;
+ await api(`/api/salons/${salon.id}/appointments`,{method:'POST',body:JSON.stringify({
+ client_name:$('mname').value,client_phone:$('mphone').value,
+ service_id:item.startsWith('p')?null:+item,package_id:item.startsWith('p')?+item.slice(1):null,
+ client_birthday:$('mbirth')?$('mbirth').value:'',
  professional_id:$('mprof').value?+$('mprof').value:null,date:$('mdate').value,time:$('mtime').value})});
  agendaFilter='todos';await load(true);}catch(e){$('merr').textContent=e.message;}}
 function toggleReschedule(aid){const el=$('resched'+aid);if(el)el.hidden=!el.hidden;}
 async function reschedule(aid){try{await api(`/api/salons/${salon.id}/appointments/${aid}/reschedule`,
  {method:'POST',body:JSON.stringify({date:$('rdate'+aid).value,time:$('rtime'+aid).value})});await load(true);}
  catch(e){$('rerr'+aid).textContent=e.message;}}
-async function setPayment(aid,status){try{const method=status==='pago'?($('paym'+aid)?$('paym'+aid).value:'pix'):'';
+async function setPayment(aid,status,selId){try{const sel=selId?$(selId):$('paym'+aid);const method=status==='pago'?(sel?sel.value:'pix'):'';
  await api(`/api/salons/${salon.id}/appointments/${aid}/payment`,{method:'POST',body:JSON.stringify({status,method})});
  await load(true);}catch(e){alert(e.message);}}
 async function quickPay(aid){try{await api(`/api/salons/${salon.id}/appointments/${aid}/payment`,
