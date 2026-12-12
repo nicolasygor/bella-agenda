@@ -1,7 +1,13 @@
 const {spawn}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');const http=require('http');
 const db=path.join(os.tmpdir(),'bella-test-'+Date.now()+'.db');const PORT=3479;const base=`http://127.0.0.1:${PORT}`;
 let pass=0,fail=0;const ok=(c,m)=>{c?pass++:fail++;console.log(c?'PASS':'FAIL',m);};
-async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});return{status:r.status,body:await r.json().catch(()=>({}))};}
+function comAceite(p,opt={}){
+ if(opt.body&&/\/(api\/auth\/signup|api\/cliente\/cadastro|book|waitlist)$/.test(p)){
+  try{const b=JSON.parse(opt.body);
+   if(b.aceite_termos===undefined)b.aceite_termos=true;
+   opt={...opt,body:JSON.stringify(b)};}catch{}}
+ return opt;}
+async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});return{status:r.status,body:await r.json().catch(()=>({}))};}
 (async()=>{
  const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DB_PATH:db,SESSION_SECRET:'test-secret',ADMIN_EMAIL:'dona@teste.com',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:''},stdio:'ignore'});
  try{
@@ -572,9 +578,56 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   const gOff=await fetch(base+'/api/auth/google?para=dona',{redirect:'manual'});
   ok(gOff.status===404,'google start closed without env vars');
   const priv=await (await fetch(base+'/privacidade.html')).text();
-  ok(priv.includes('Sua privacidade')&&priv.includes('Apagar sua conta')&&priv.includes('sem conta'),'privacy page simple portuguese');
+  ok(priv.includes('Sua privacidade')&&priv.includes('Apagar sua conta')&&priv.includes('sem conta')
+   &&priv.includes('O que a gente coleta')&&priv.includes('Para que serve')
+   &&priv.includes('Com quem compartilha')&&priv.includes('Google')&&priv.includes('hospedagem')
+   &&priv.includes('Por quanto tempo guarda')&&priv.includes('Seus direitos')
+   &&priv.includes('ver')&&priv.includes('corrigir')&&priv.includes('apagar')
+   &&priv.includes('salão onde você agenda')&&priv.includes('responsável pelos dados das clientes dele')
+   &&priv.includes('só fornece o sistema')&&priv.includes('controlador')&&priv.includes('operadora')
+   &&priv.includes('WhatsApp que aparece na página dele')
+   &&priv.includes('não autoriza propaganda')&&priv.includes('não coleta dados de cartão')
+   &&!priv.includes('CNPJ')&&!/[\w.]+@[\w.]+\.[a-z]{2,}/i.test(priv),
+   'privacy complete simple portuguese: collect/purpose/share/retention/rights/salon controller/platform operator, no invented company or email');
   const termos=await (await fetch(base+'/termos.html')).text();
-  ok(termos.includes('Termos de uso')&&termos.includes('não cobra nada online')&&termos.includes('privacidade.html'),'terms page simple portuguese, honest about no online charging');
+  ok(termos.includes('Termos de uso')&&termos.includes('não cobra nada online')&&termos.includes('privacidade.html')
+   &&termos.includes('Cancelar, remarcar, atraso e falta')
+   &&termos.includes('responsável pela conta dela, pela senha')
+   &&termos.includes('proibido spam')&&termos.includes('não é aceite de propaganda')
+   &&termos.includes('sem o aceite necessário da cliente')
+   &&termos.includes('só fornece o sistema')&&termos.includes('WhatsApp que aparece na página dele')
+   &&!termos.includes('CNPJ')&&!/[\w.]+@[\w.]+\.[a-z]{2,}/i.test(termos),
+   'terms complete simple portuguese: booking/cancel/late/no-show/owner password/no online charging/no spam/no marketing without acceptance');
+  // aceite visível: caixa desmarcada e obrigatória criando conta
+  // (dona, cliente e Google) e agendando/fila, com links dos textos
+  ok(authCli.includes('id="aceiteGoogle" type="checkbox"')
+   &&authCli.includes('id="aceiteConta" type="checkbox"')
+   &&authCli.includes('aceiteGoogle(event)')&&authCli.includes('&aceite=1')
+   &&authCli.includes('aceite_termos')&&authCli.includes('legal-check'),
+   'owner signup + google: visible unchecked acceptance checkbox');
+  ok(salaoCli.includes('id="wAceiteGoogle" type="checkbox"')
+   &&salaoCli.includes('id="pAceiteGoogle" type="checkbox"')
+   &&salaoCli.includes('id="wAceiteConta" type="checkbox"')
+   &&salaoCli.includes('id="aceiteAgendamento" type="checkbox"')
+   &&salaoCli.includes('aceiteGoogleCliente')&&salaoCli.includes('&aceite=1')
+   &&salaoCli.includes('aceite_termos')&&salaoCli.includes('não autoriza propaganda')
+   &&cssCli.includes('.legal-check input')&&cssCli.includes('accent-color:var(--vinho)'),
+   'client signup + google + booking/waitlist: visible unchecked acceptance checkbox');
+  // servidor recusa sem aceite, mesmo chamando a API direto
+  r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'sem-aceite@teste.com',password:'senha12345',aceite_termos:false})});
+  ok(r.status===400&&/aceite/.test(r.body.error),'owner signup without acceptance refused');
+  r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Sem Aceite',email:'sem-aceite-cli@teste.com',password:'senha12345',phone:'41977770020',aceite_termos:false})});
+  ok(r.status===400&&/aceite/.test(r.body.error),'client signup without acceptance refused');
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({service_id:svc,professional_id:prof,date,time:'18:00',client_name:'Sem Aceite',client_phone:'41977770021',aceite_termos:false})});
+  ok(r.status===400&&/aceite/.test(r.body.error),'booking without acceptance refused');
+  r=await req('/api/public/s/studio-teste/waitlist',{method:'POST',body:JSON.stringify({service_id:svc,desired_date:date,client_name:'Sem Aceite',client_phone:'41977770022',aceite_termos:false})});
+  ok(r.status===400&&/aceite/.test(r.body.error),'waitlist without acceptance refused');
+  // aceite do agendamento fica registrado com versão e data no painel,
+  // mas não vaza no link público da cliente
+  r=await req(`/api/salons/${sid}/appointments`,{headers:H});
+  const comAceiteReg=r.body.find(a=>a.client_name==='Maria');
+  ok(comAceiteReg&&comAceiteReg.terms_version==='2026-12-12'&&!!comAceiteReg.terms_accepted_at,
+   'booking acceptance recorded with version and date');
   const headRes=await fetch(base+'/api/health');
   ok(headRes.headers.get('x-content-type-options')==='nosniff'&&/default-src 'self'/.test(headRes.headers.get('content-security-policy')||'')&&headRes.headers.get('cache-control')==='no-store'&&!headRes.headers.get('x-powered-by'),'security headers + api no-store');
   r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Cliente Um',email:'cliente1@teste.com',password:'curta',phone:'41977770001'})});
@@ -848,11 +901,14 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    GOOGLE_CLIENT_SECRET:'segredo-falso',
    GOOGLE_TOKEN_URL:`http://127.0.0.1:${mockPort}/token`,
    GOOGLE_USERINFO_URL:`http://127.0.0.1:${mockPort}/userinfo`}});
-  const req2=async(p,opt={})=>{const rr=await fetch(base2+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
+  const req2=async(p,opt={})=>{opt=comAceite(p,opt);const rr=await fetch(base2+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
    return{status:rr.status,body:await rr.json().catch(()=>({}))};};
   try{
    for(let i=0;i<50;i++){try{const rr=await fetch(base2+'/api/health');if(rr.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
    r=await req2('/api/auth/opcoes');ok(r.body.google===true,'google on with env vars');
+   const iniSemAceite=await fetch(base2+'/api/auth/google?para=dona',{redirect:'manual'});
+   ok((iniSemAceite.headers.get('location')||'').includes('google_erro=aceite'),
+    'google start without visible acceptance refused');
    // contas que já existem (dona e cliente) para vincular pelo e-mail
    r=await req2('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona-google@teste.com',password:'senha12345'})});
    const tokDonaOrig=r.body.token;
@@ -862,7 +918,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    const idCliOrig=r.body.customer.id;
    ok(r.body.customer.has_password===true,'password customer has_password true');
    const fluxoGoogle=async(para,code,salao)=>{
-    const ini=await fetch(base2+'/api/auth/google?para='+para+(salao?'&salao='+salao:''),{redirect:'manual'});
+    const ini=await fetch(base2+'/api/auth/google?para='+para+(salao?'&salao='+salao:'')+'&aceite=1',{redirect:'manual'});
     const loc=ini.headers.get('location')||'',cookie=(ini.headers.get('set-cookie')||'').split(';')[0];
     const state=new URL(loc).searchParams.get('state');
     const volta=await fetch(base2+'/api/auth/google/callback?code='+code+'&state='+encodeURIComponent(state),
@@ -870,7 +926,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
     const destino=volta.headers.get('location')||'';
     return{ini,loc,cookie,state,volta,destino,
      frag:new URLSearchParams(destino.split('#')[1]||'')};}
-   const iniDona=await fetch(base2+'/api/auth/google?para=dona',{redirect:'manual'});
+   const iniDona=await fetch(base2+'/api/auth/google?para=dona&aceite=1',{redirect:'manual'});
    const locDona=new URL(iniDona.headers.get('location'));
    ok(iniDona.status===302&&locDona.origin+locDona.pathname==='https://accounts.google.com/o/oauth2/v2/auth'
     &&locDona.searchParams.get('client_id')==='cliente-falso.apps.googleusercontent.com'
@@ -893,7 +949,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
     {redirect:'manual'});
    ok((voltaSemCookie.headers.get('location')||'').includes('google_erro=falhou'),'google callback without browser cookie refused (login csrf)');
    // cancelou no Google
-   const iniCanc=await fetch(base2+'/api/auth/google?para=cliente&salao=studio-bella',{redirect:'manual'});
+   const iniCanc=await fetch(base2+'/api/auth/google?para=cliente&salao=studio-bella&aceite=1',{redirect:'manual'});
    const stCanc=new URL(iniCanc.headers.get('location')).searchParams.get('state');
    const voltaCanc=await fetch(base2+'/api/auth/google/callback?error=access_denied&state='+encodeURIComponent(stCanc),
     {redirect:'manual',headers:{Cookie:(iniCanc.headers.get('set-cookie')||'').split(';')[0]}});
@@ -975,7 +1031,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   const srv3=spawn('node',['server.js'],{cwd:__dirname,stdio:'ignore',env:{...process.env,
    PORT:PORT3,DB_PATH:db3,SESSION_SECRET:'test-secret-3',ADMIN_EMAIL:'Chefe@Teste.com',
    GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:''}});
-  const req3=async(p,opt={})=>{const rr=await fetch(base3+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
+  const req3=async(p,opt={})=>{opt=comAceite(p,opt);const rr=await fetch(base3+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
    return{status:rr.status,body:await rr.json().catch(()=>({}))};};
   try{
    for(let i=0;i<50;i++){try{const rr=await fetch(base3+'/api/health');if(rr.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}

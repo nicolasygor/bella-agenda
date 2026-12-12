@@ -99,6 +99,16 @@ for(const col of ['original_price_cents INTEGER','discount_cents INTEGER DEFAULT
 db.exec('UPDATE appointments SET original_price_cents=price_cents WHERE original_price_cents IS NULL');
 db.exec(`CREATE TABLE IF NOT EXISTS google_state_uses(nonce_hash TEXT PRIMARY KEY,expires_at INTEGER NOT NULL)`);
 db.exec(`CREATE TABLE IF NOT EXISTS cash_closings(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,date TEXT NOT NULL,expected_cents INTEGER DEFAULT 0,received_cents INTEGER DEFAULT 0,pending_cents INTEGER DEFAULT 0,by_method TEXT DEFAULT '{}',count INTEGER DEFAULT 0,closed_at TEXT DEFAULT (datetime('now')),UNIQUE(salon_id,date))`);
+// aceite visível de Termos/Privacidade: caixa marcada na criação de
+// conta, no Google, no agendamento e na fila; guarda versão e data.
+// Conta/agendamento antigo fica sem registro (não inventa aceite).
+const TERMOS_VERSAO='2026-12-12';
+for(const tbl of ['users','customers','appointments','waitlist']){
+ for(const col of ["terms_accepted_at TEXT DEFAULT ''","terms_version TEXT DEFAULT ''"]){
+  try{db.exec(`ALTER TABLE ${tbl} ADD COLUMN ${col}`)}catch(e){}}}
+const aceiteOk=body=>!!body&&body.aceite_termos===true;
+const aceiteAgora=()=>new Date().toISOString();
+const ERRO_ACEITE='Marque o aceite dos Termos e da Privacidade para continuar.';
 // foto/logo: vazio, upload DESTE salão ou https de verdade. javascript:,
 // data:, http:, //dominio, credencial embutida e upload de outro salão
 // são recusados.
@@ -330,6 +340,7 @@ const voucherOut=v=>({...v,used_cents:v.amount_cents-v.balance_cents,
  uses:db.prepare('SELECT amount_cents,reversed,created,appointment_id FROM gift_voucher_uses WHERE voucher_id=? ORDER BY id').all(v.id)});
 app.get('/api/health',(req,res)=>res.json({ok:true,app:'bella-agenda'}));
 app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
+ if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
  const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||pass.length<8)return res.status(400).json({error:'E-mail válido e senha de pelo menos 8 caracteres.'});
  // erro genérico igual: não revela se o e-mail já é de dona ou de cliente
@@ -337,7 +348,7 @@ app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3))re
   ||db.prepare('SELECT id FROM customers WHERE email=?').get(email))
   return res.status(400).json({error:'Não foi possível criar a conta com esses dados.'});
  const role=roleForEmail(email);
- const r=db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run(email,bcrypt.hashSync(pass,10),role);
+ const r=db.prepare('INSERT INTO users(email,pass,role,terms_accepted_at,terms_version) VALUES(?,?,?,?,?)').run(email,bcrypt.hashSync(pass,10),role,aceiteAgora(),TERMOS_VERSAO);
  res.json({token:sign({id:Number(r.lastInsertRowid)}),email,role});});
 app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toLowerCase();
  if(!rate('login:'+req.ip+':'+email,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos.'});
@@ -382,10 +393,13 @@ app.get('/api/auth/google',(req,res)=>{
  if(para==='cliente'&&/^[a-z0-9-]{1,80}$/.test(String(req.query.salao||''))){
   const s=db.prepare('SELECT slug FROM salons WHERE slug=?').get(req.query.salao);
   if(s)salao=s.slug;}
+ // aceite marcado na tela antes de ir ao Google: sem ele, nem começa
+ // (o Google pode criar conta nova, então o aceite é antes, visível)
+ if(req.query.aceite!=='1')return googleBack(res,para,salao,{google_erro:'aceite'});
  const nonce=crypto.randomBytes(24).toString('base64url');
  // state assinado (10 min) + cookie HttpOnly com o mesmo nonce: o
  // retorno só vale no navegador que começou a entrada (anti-CSRF).
- const state=sign({kind:'google-state',para,salao,nonce},10/1440);
+ const state=sign({kind:'google-state',para,salao,nonce,aceite:TERMOS_VERSAO},10/1440);
  // PKCE: o verificador nasce do segredo do servidor + nonce, nunca
  // viaja no navegador; só o desafio (hash) vai para o Google.
  const verifier=crypto.createHmac('sha256',SECRET).update('google-pkce:'+nonce).digest('base64url');
@@ -405,6 +419,9 @@ function googleLink(table,row,sub){
  return true;}
 // entra ou cria a conta conforme de onde veio (dona ou cliente).
 // E-mail verificado igual ao de conta existente = mesma conta.
+function registrarAceiteGoogle(table,id){
+ try{db.prepare(`UPDATE ${table} SET terms_accepted_at=?,terms_version=? WHERE id=?`)
+  .run(aceiteAgora(),TERMOS_VERSAO,id);}catch{}}
 function googleAccount(para,profile){
  const {sub,email,name}=profile;
  if(para==='dona'){
@@ -421,16 +438,18 @@ function googleAccount(para,profile){
     u=db.prepare('SELECT * FROM users WHERE id=?').get(Number(r.lastInsertRowid));
    }catch{u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
     if(!u||!googleLink('users',u,sub))return null;}}
+  registrarAceiteGoogle('users',u.id);
   return {token:sign({id:u.id}),tipo:'dona'};}
  let c=db.prepare('SELECT * FROM customers WHERE google_sub=?').get(sub);
  if(!c){
   c=db.prepare('SELECT * FROM customers WHERE email=?').get(email);
   if(c&&!googleLink('customers',c,sub))return null;}
- if(c)return {token:sign({cid:c.id,kind:'cliente'},30),tipo:'cliente'};
+ if(c){registrarAceiteGoogle('customers',c.id);registrarAceiteGoogle('customers',c.id);
+ return {token:sign({cid:c.id,kind:'cliente'},30),tipo:'cliente'};}
  // e-mail já é de uma dona: entra na conta dela mesma, sem duplicar
  // como cliente (a página do salão reconhece a dona daquele salão)
  let u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
- if(u)return googleLink('users',u,sub)?{token:sign({id:u.id}),tipo:'dona'}:null;
+ if(u){if(!googleLink('users',u,sub))return null;registrarAceiteGoogle('users',u.id);return {token:sign({id:u.id}),tipo:'dona'};}
  try{
   const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday,google_sub) VALUES(?,?,?,?,?,?)')
    .run(email,'',name,'','',sub);
@@ -446,7 +465,7 @@ app.get('/api/auth/google/callback',async(req,res)=>{
  const fail=tipo=>googleBack(res,para,salao,{google_erro:tipo});
  if(!rate('google-callback:'+req.ip,20,15*60e3))return fail('falhou');
  const cfg=googleConfig();
- if(!cfg||!st||st.kind!=='google-state'||!st.nonce)return fail('falhou');
+ if(!cfg||!st||st.kind!=='google-state'||!st.nonce||st.aceite!==TERMOS_VERSAO)return fail('falhou');
  // o retorno tem que ser no mesmo navegador que começou (cookie)
  const cookieNonce=(String(req.headers.cookie||'').match(/(?:^|;\s*)ba_google_nonce=([^;]*)/)||[])[1]||'';
  const a=Buffer.from(cookieNonce),b=Buffer.from(String(st.nonce));
@@ -489,6 +508,7 @@ const customerOut=c=>({id:c.id,email:c.email,name:c.name,phone:c.phone,birthday:
  has_password:c.has_password!==undefined?!!c.has_password:!!c.pass});
 app.post('/api/cliente/cadastro',(req,res)=>{
  if(!rate('cliente-signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
+ if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
  const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
  const name=clean(req.body.name,100),phone=clean(req.body.phone,30);
  const birthday=req.body.birthday?clean(req.body.birthday,10):'';
@@ -502,8 +522,8 @@ app.post('/api/cliente/cadastro',(req,res)=>{
  if(db.prepare('SELECT id FROM customers WHERE email=?').get(email)
   ||db.prepare('SELECT id FROM users WHERE email=?').get(email))
   return res.status(400).json({error:'Não foi possível criar a conta com esses dados. Se você já tem conta, toque em Entrar.'});
- const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday) VALUES(?,?,?,?,?)')
-  .run(email,bcrypt.hashSync(pass,10),name,phone,birthday);
+ const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday,terms_accepted_at,terms_version) VALUES(?,?,?,?,?,?,?)')
+  .run(email,bcrypt.hashSync(pass,10),name,phone,birthday,aceiteAgora(),TERMOS_VERSAO);
  const c=db.prepare('SELECT * FROM customers WHERE id=?').get(Number(r.lastInsertRowid));
  res.json({token:sign({cid:c.id,kind:'cliente'},30),customer:customerOut(c)});});
 app.post('/api/cliente/entrar',(req,res)=>{
@@ -1044,6 +1064,7 @@ app.post('/api/public/s/:slug/validate-discount',(req,res)=>{
 // serviço e dia que quer. A dona chama pelo WhatsApp (um toque).
 app.post('/api/public/s/:slug/waitlist',(req,res)=>{
  if(!rate('waitlist:'+req.ip,20,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
+ if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
  const s=pubSalon(req,res);if(!s)return;if(s.blocked)return res.status(403).json({error:'Este salão está fechado no momento.'});
  const svc=bookableItem(s.id,req.body,true);
  const date=clean(req.body.desired_date||req.body.date,10),name=clean(req.body.client_name,100),phone=clean(req.body.client_phone,30);
@@ -1055,11 +1076,12 @@ app.post('/api/public/s/:slug/waitlist',(req,res)=>{
  const dup=db.prepare("SELECT id FROM waitlist WHERE salon_id=? AND desired_date=? AND client_phone=? AND status='aguardando' AND ((service_id IS NOT NULL AND service_id=?) OR (package_id IS NOT NULL AND package_id=?))")
   .get(s.id,date,phone,svc.service_id||-1,svc.package_id||-1);
  if(dup)return res.json({ok:true,id:dup.id,already:true});
- const r=db.prepare('INSERT INTO waitlist(salon_id,service_id,package_id,item_name,desired_date,preferred_time,client_name,client_phone,customer_id) VALUES(?,?,?,?,?,?,?,?,?)')
-  .run(s.id,svc.kind==='service'?svc.id:null,svc.package_id,svc.name,date,pref,name,phone,cliente?cliente.id:null);
+ const r=db.prepare('INSERT INTO waitlist(salon_id,service_id,package_id,item_name,desired_date,preferred_time,client_name,client_phone,customer_id,terms_accepted_at,terms_version) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+  .run(s.id,svc.kind==='service'?svc.id:null,svc.package_id,svc.name,date,pref,name,phone,cliente?cliente.id:null,aceiteAgora(),TERMOS_VERSAO);
  const position=db.prepare("SELECT COUNT(*) c FROM waitlist WHERE salon_id=? AND desired_date=? AND status='aguardando' AND id<=?").get(s.id,date,Number(r.lastInsertRowid)).c;
  res.json({ok:true,id:Number(r.lastInsertRowid),position,service:svc.name,date});});
 app.post('/api/public/s/:slug/book' ,(req,res)=>{if(!rate('book:'+req.ip,20,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
+ if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
  const s=pubSalon(req,res);if(!s)return;if(s.blocked)return res.status(403).json({error:'Este salão está fechado no momento.'});
  const svc=bookableItem(s.id,req.body,true);
  const date=clean(req.body.date,10),time=clean(req.body.time,5),name=clean(req.body.client_name,100),phone=clean(req.body.client_phone,30);
@@ -1078,9 +1100,9 @@ app.post('/api/public/s/:slug/book' ,(req,res)=>{if(!rate('book:'+req.ip,20,10*6
  const q=discountQuote(s.id,svc.price_cents,req.body,date);
  if(q.error)return res.status(400).json({error:q.error});
  db.exec('BEGIN IMMEDIATE');let r;
- try{r=db.prepare(`INSERT INTO appointments(salon_id,service_id,package_id,item_name,professional_id,date,time,duration,client_name,client_phone,client_birthday,cancel_token,price_cents,customer_id,original_price_cents,discount_cents,coupon_id,coupon_code,coupon_discount_cents,voucher_id,voucher_code,voucher_cents)
-  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-  .run(s.id,svc.service_id,svc.package_id,svc.name,profId,date,time,svc.duration,name,phone,birthday,token,q.final_cents,cliente?cliente.id:null,svc.price_cents,q.discount_cents,q.coupon?q.coupon.id:null,q.coupon?q.coupon.code:'',q.coupon_discount_cents,q.voucher?q.voucher.id:null,q.voucher?q.voucher.code:'',q.voucher_cents);
+ try{r=db.prepare(`INSERT INTO appointments(salon_id,service_id,package_id,item_name,professional_id,date,time,duration,client_name,client_phone,client_birthday,cancel_token,price_cents,customer_id,original_price_cents,discount_cents,coupon_id,coupon_code,coupon_discount_cents,voucher_id,voucher_code,voucher_cents,terms_accepted_at,terms_version)
+  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+  .run(s.id,svc.service_id,svc.package_id,svc.name,profId,date,time,svc.duration,name,phone,birthday,token,q.final_cents,cliente?cliente.id:null,svc.price_cents,q.discount_cents,q.coupon?q.coupon.id:null,q.coupon?q.coupon.code:'',q.coupon_discount_cents,q.voucher?q.voucher.id:null,q.voucher?q.voucher.code:'',q.voucher_cents,aceiteAgora(),TERMOS_VERSAO);
   applyDiscount(Number(r.lastInsertRowid),s.id,q);db.exec('COMMIT');}
  catch(e){db.exec('ROLLBACK');throw e;}
  if(birthday)saveBirthday(s.id,name,phone,birthday);
@@ -1091,7 +1113,7 @@ app.post('/api/public/s/:slug/book' ,(req,res)=>{if(!rate('book:'+req.ip,20,10*6
  res.json({ok:true,token,linked:!!cliente,id:Number(r.lastInsertRowid),service:svc.name,is_package:svc.kind==='package',price_cents:q.final_cents,original_price_cents:svc.price_cents,discount_cents:q.discount_cents,coupon_code:q.coupon?q.coupon.code:'',voucher_code:q.voucher?q.voucher.code:'',voucher_cents:q.voucher_cents,voucher_balance_after:q.voucher_balance_after,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
 function clientAppt(req,res){const a=db.prepare(`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
  if(!a||!a.cancel_token||a.cancel_token!==(req.query.t||req.body.token))return res.status(403).json({error:'Link inválido.'}),null;return a;}
-app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,client_birthday,cancel_token,customer_id,client_name,
+app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,client_birthday,cancel_token,customer_id,client_name,terms_accepted_at,terms_version,
  payment_method,payment_status,paid_cents,paid_at,
  confirmation_sent_at,reminder_sent_at,...pub}=a;
  const review=db.prepare('SELECT rating,comment,created FROM reviews WHERE appointment_id=?').get(a.id)||null;

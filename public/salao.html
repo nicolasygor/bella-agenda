@@ -33,7 +33,7 @@ let googleErro='';
 let googleEnabled=false;
 fetch('/api/auth/opcoes').then(r=>r.json()).then(d=>{
  googleEnabled=!!(d&&d.google);
- if(googleEnabled)document.querySelectorAll('#wGoogleBtn,#pGoogleBtn')
+ if(googleEnabled)document.querySelectorAll('#wGoogleBtn,#pGoogleBtn,#wAceiteGoogleBox,#pAceiteGoogleBox')
   .forEach(b=>{b.hidden=false;});}).catch(()=>{});
 let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null,view='home',tab='inicio';
 /* Direção da troca de tela (deslize lateral suave): cada tela tem uma
@@ -52,6 +52,8 @@ const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
 async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();
  if(googleErro)setTimeout(()=>toastAviso(googleErro==='cancelado'
   ?'Entrada com Google cancelada.'
+  :googleErro==='aceite'
+  ?'Marque o aceite dos Termos e da Privacidade para continuar com o Google.'
   :'Não foi possível entrar com o Google. Tente de novo ou use e-mail e senha.','erro'),450);}
 function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
  if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
@@ -207,6 +209,15 @@ const ENTRY_ART=`<div class="entry-art" aria-hidden="true"><svg viewBox="0 0 340
 <circle cx="220" cy="158" r="5" fill="#c98a2d"/><circle cx="260" cy="158" r="5" fill="#c98a2d"/>
 <path d="M240 219 c-11-9-17-14-17-21 a8.5 8.5 0 0 1 17-3.4 A8.5 8.5 0 0 1 257 198 c0 7-6 12-17 21Z" fill="#7a2436"/></g>
 </svg></div>`;
+/* aceite visível antes do Google: ele pode criar conta nova, então
+   sem marcar a caixa nem sai da página (servidor confere de novo) */
+function aceiteGoogleCliente(ev,checkId,btnId){
+ const box=$(checkId);
+ if(!box||!box.checked){ev.preventDefault();
+  toastAviso('Marque o aceite dos Termos e da Privacidade para continuar com o Google.','erro');
+  if(box)box.focus();return false;}
+ $(btnId).href='/api/auth/google?para=cliente&salao='+encodeURIComponent(slug)+'&aceite=1';
+ return true;}
 function openWelcome(){
  closeWelcome(true); /* reabrir no meio da saída não duplica a telinha */
  const prof=getProfile();
@@ -221,12 +232,13 @@ function openWelcome(){
  <h2 class="center">Que bom te ver aqui ♡</h2>
  <p class="muted entry-sub">Guarde seus agendamentos no ${esc(salon.name)} e agende mais rápido, em qualquer celular.</p>
  <div class="entry-actions">
- <a class="btn entry-btn google" id="wGoogleBtn" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimo==='google'?'<span class="last-tag">Último usado</span>':''}</a>
+ <a class="btn entry-btn google" id="wGoogleBtn" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" onclick="return aceiteGoogleCliente(event,'wAceiteGoogle','wGoogleBtn')" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimo==='google'?'<span class="last-tag">Último usado</span>':''}</a>
  <button class="btn entry-btn" onclick="welcomeForm('entrar',this,event)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>Continuar com e-mail${ultimo==='entrar'?'<span class="last-tag">Último usado</span>':''}</button>
  <button class="btn ghost entry-btn" onclick="welcomeForm('criar',this,event)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimo==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
  <button class="entry-skip" onclick="dismissWelcome()">Ver sem entrar →</button>
  </div>
- <p class="entry-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Dá para agendar sem conta também.</p>
+ <label class="legal-check" id="wAceiteGoogleBox" for="wAceiteGoogle" hidden><input id="wAceiteGoogle" type="checkbox"><span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Preciso marcar para continuar com o Google, porque ele pode criar minha conta.</span></label>
+ <p class="entry-legal">Dá para agendar sem conta também; no agendamento o aceite aparece de novo.</p>
  </div>
  <div class="entry-view" id="wForm" hidden>
  <button class="entry-back" onclick="welcomeChoice()">← Voltar</button>
@@ -238,12 +250,13 @@ function openWelcome(){
  <label>Data de nascimento (opcional 🎂)</label><input id="wBirth" type="date" autocomplete="bday" value="${esc(prof.birthday||'')}"></div>
  <label>E-mail</label><input id="wEmail" type="email" autocomplete="email" placeholder="voce@email.com">
  <label>Senha</label><input id="wPass" type="password" autocomplete="current-password" placeholder="Pelo menos 8 caracteres">
+ <label class="legal-check" id="wAceiteContaBox" for="wAceiteConta" hidden><input id="wAceiteConta" type="checkbox"><span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Isso não autoriza propaganda.</span></label>
  <p class="err" id="wErr"></p>
  <div class="entry-actions" style="padding-top:10px">
  <button class="btn entry-btn" id="wGo" onclick="welcomeSubmit()">Criar conta</button>
  <button class="entry-switch" id="wSwitch" onclick="welcomeForm(welcomeModeAtual==='criar'?'entrar':'criar')"></button>
  </div>
- <p class="entry-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>.</p>
+ <p class="entry-legal">Dúvidas? Leia os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>.</p>
  </div>
  </div>`;
  back.addEventListener('click',e=>{if(e.target===back)dismissWelcome();});
@@ -268,6 +281,7 @@ function welcomeForm(mode,el,ev){
  $('wSwitch').textContent=mode==='criar'?'Já tem conta? Entrar':'Ainda não tem conta? Criar conta';
  $('wPass').autocomplete=mode==='criar'?'new-password':'current-password';
  $('wPass').placeholder=mode==='criar'?'Pelo menos 8 caracteres':'Sua senha';
+ $('wAceiteContaBox').hidden=mode!=='criar';
  $('wErr').textContent='';
  if(el)BellaMov.origemDoToque(el,ev);
  const form=$('wForm');
@@ -277,9 +291,12 @@ function welcomeForm(mode,el,ev){
  setTimeout(()=>{const el=$(mode==='criar'&&!$('wName').value?'wName':'wEmail');
   if(el)el.focus({preventScroll:true});},60);}
 async function welcomeSubmit(){
+ if(welcomeModeAtual==='criar'&&!$('wAceiteConta').checked){
+  $('wErr').textContent='Marque o aceite dos Termos e da Privacidade para criar a conta.';
+  $('wAceiteConta').focus();return;}
  const btn=$('wGo');btn.disabled=true;btn.textContent='Aguarde…';
  const body={email:$('wEmail').value,password:$('wPass').value};
- if(welcomeModeAtual==='criar'){body.name=$('wName').value;body.phone=$('wPhone').value;body.birthday=$('wBirth').value;}
+ if(welcomeModeAtual==='criar'){body.name=$('wName').value;body.phone=$('wPhone').value;body.birthday=$('wBirth').value;body.aceite_termos=$('wAceiteConta').checked;}
  const r=await fetch('/api/cliente/'+(welcomeModeAtual==='criar'?'cadastro':'entrar'),
   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const d=await r.json().catch(()=>({}));
@@ -383,11 +400,12 @@ async function showProfile(){
   <h1 class="entry-title">Que bom te ver aqui ♡</h1>
   <p class="muted entry-sub">Guarde seus agendamentos no ${esc(salon.name)} e agende mais rápido, em qualquer celular.</p>
   <div class="entry-actions">
-  <a class="btn entry-btn google" id="pGoogleBtn" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimoPerfil==='google'?'<span class="last-tag">Último usado</span>':''}</a>
+  <a class="btn entry-btn google" id="pGoogleBtn" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" onclick="return aceiteGoogleCliente(event,'pAceiteGoogle','pGoogleBtn')" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimoPerfil==='google'?'<span class="last-tag">Último usado</span>':''}</a>
   <button class="btn entry-btn" onclick="openWelcome();welcomeForm('entrar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>Continuar com e-mail${ultimoPerfil==='entrar'?'<span class="last-tag">Último usado</span>':''}</button>
   <button class="btn ghost entry-btn" onclick="openWelcome();welcomeForm('criar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimoPerfil==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
   </div>
-  <p class="entry-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Dá para agendar sem conta também.</p>
+  <label class="legal-check" id="pAceiteGoogleBox" for="pAceiteGoogle" ${googleEnabled?'':'hidden'}><input id="pAceiteGoogle" type="checkbox"><span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Preciso marcar para continuar com o Google, porque ele pode criar minha conta.</span></label>
+  <p class="entry-legal">Dá para agendar sem conta também; no agendamento o aceite aparece de novo.</p>
   </section>
   <div id="ownerBox"></div></div>`;
   window.scrollTo(0,0);
@@ -690,6 +708,7 @@ function renderBook(origem,ev){
  <label>Horário que prefere (opcional)</label><input id="waitTime" type="time">
  <button class="btn ghost" type="button" onclick="joinWaitlist()">Entrar na fila de espera</button>
  <p class="ok" id="waitOk"></p></details>
+ <label class="legal-check" for="aceiteAgendamento"><input id="aceiteAgendamento" type="checkbox"><span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>, inclusive as regras de cancelamento, atraso e falta. O salão pode usar meus dados para este agendamento e para a fila de espera; <b>isso não autoriza propaganda</b>.</span></label>
  <p class="err" id="err"></p>
  <button class="btn" id="confirmBtn" onclick="confirmBook()">Continuar ›</button></div>`;
  window.scrollTo(0,0);
@@ -746,12 +765,16 @@ async function checkDiscount(btn){
   :'<span class="muted">Digite um cupom ou vale-presente para aplicar.</span>';
  animarNumeros(box);destacarMudanca(box.querySelector('.discount-line'));}
 async function joinWaitlist(){
+ if(!$('aceiteAgendamento')||!$('aceiteAgendamento').checked){
+  $('err').textContent='Marque o aceite dos Termos e da Privacidade para entrar na fila.';
+  $('aceiteAgendamento').scrollIntoView({behavior:'smooth',block:'center'});
+  $('aceiteAgendamento').focus();return;}
  const name=$('cname').value.trim(),phone=$('cphone').value.trim();
  if(!name||phone.replace(/\D/g,'').length<8){$('err').textContent='Para entrar na fila, preencha seu nome e WhatsApp aqui em cima.';
   $('cname').scrollIntoView({behavior:'smooth',block:'center'});return;}
  const r=await fetch(`/api/public/s/${slug}/waitlist`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},
   body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,
-   desired_date:selDate,preferred_time:$('waitTime')?$('waitTime').value:'',client_name:name,client_phone:phone})});
+   desired_date:selDate,preferred_time:$('waitTime')?$('waitTime').value:'',client_name:name,client_phone:phone,aceite_termos:$('aceiteAgendamento').checked})});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){toastAviso(d.error||'Não foi possível entrar na fila.','erro');return;}
  saveProfile(name,phone,$('cbirth')?$('cbirth').value:'');
@@ -761,8 +784,12 @@ async function joinWaitlist(){
 async function confirmBook(){
  if(!selTime){$('err').textContent='Escolha um horário livre.';
   $('times').scrollIntoView({behavior:'smooth',block:'center'});return;}
+ if(!$('aceiteAgendamento')||!$('aceiteAgendamento').checked){
+  $('err').textContent='Marque o aceite dos Termos e da Privacidade para agendar.';
+  $('aceiteAgendamento').scrollIntoView({behavior:'smooth',block:'center'});
+  $('aceiteAgendamento').focus();return;}
  const btn=$('confirmBtn');btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='.6';btn.textContent='Confirmando…';
- const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:'',coupon_code:$('couponCode')?$('couponCode').value:'',voucher_code:$('voucherCode')?$('voucherCode').value:''})});
+ const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:'',coupon_code:$('couponCode')?$('couponCode').value:'',voucher_code:$('voucherCode')?$('voucherCode').value:'',aceite_termos:$('aceiteAgendamento').checked})});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){btn.disabled=false;btn.style.opacity='';btn.textContent='Continuar ›';
   $('err').textContent=d.error||'Não foi possível agendar.';

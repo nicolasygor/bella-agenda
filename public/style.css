@@ -614,6 +614,19 @@ a.entry-btn{text-decoration:none}
 .entry-skip:active{transform:scale(.97)}
 .entry-legal{text-align:center;color:var(--texto-suave);font-family:system-ui,sans-serif;
  font-size:12.5px;line-height:1.55;margin:16px 10px 0}
+/* aceite visível de Termos/Privacidade: caixa grande, desmarcada,
+   obrigatória para criar conta, Google, agendar e fila de espera */
+.legal-check{display:flex;align-items:flex-start;gap:12px;text-align:left;
+ background:#fff8f1;border:1.5px solid #e3c8bd;border-radius:var(--r-md);
+ padding:14px 16px;margin:16px 0 4px;cursor:pointer;
+ font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;color:#5b3a40;
+ transition:border-color .3s var(--ease),background .3s var(--ease),transform .2s var(--ease)}
+.legal-check:active{transform:scale(.99)}
+.legal-check:has(input:checked){border-color:var(--vinho);background:var(--rosa)}
+.legal-check input{flex:none;width:24px;height:24px;margin:1px 0 0;
+ accent-color:var(--vinho);cursor:pointer}
+.legal-check a{color:var(--vinho);font-weight:700}
+.legal-check[hidden]{display:none!important}
 .entry-back{align-self:flex-start;background:#fff;border:1px solid #e3c8bd;color:var(--vinho);
  border-radius:var(--r-pill);padding:10px 18px;min-height:44px;margin-bottom:14px;
  font-family:system-ui,sans-serif;font-size:14px;font-weight:600;box-shadow:var(--sombra);
