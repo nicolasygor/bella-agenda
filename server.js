@@ -15,6 +15,16 @@ app.use((req,res,next)=>{
  if(req.path.startsWith('/api/'))res.setHeader('Cache-Control','no-store');
  next();});
 app.use(express.json({limit:'22mb'})); // vídeo de fundo de até 15 MB em base64
+app.use((req,res,next)=>{
+ if(req.path.startsWith('/api/')&&req.body!==undefined
+  &&(req.body===null||typeof req.body!=='object'||Array.isArray(req.body)))
+  return res.status(400).json({error:'Dados inválidos.'});
+ next();});
+app.use((err,req,res,next)=>{
+ if(err&&(err.type&&err.type.startsWith('entity.')||err instanceof SyntaxError))
+  return res.status(err.type==='entity.too.large'?413:400)
+   .json({error:err.type==='entity.too.large'?'Arquivo muito grande.':'Dados inválidos.'});
+ next(err);});
 const dbPath=process.env.DB_PATH||(process.env.RAILWAY_VOLUME_MOUNT_PATH?path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH,'bella.db'):path.join(__dirname,'bella.db'));
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
 const uploadDir=process.env.UPLOAD_DIR||path.join(path.dirname(dbPath),'uploads');fs.mkdirSync(uploadDir,{recursive:true});
@@ -87,7 +97,22 @@ db.exec(`CREATE TABLE IF NOT EXISTS waitlist(id INTEGER PRIMARY KEY,salon_id INT
 for(const col of ['original_price_cents INTEGER','discount_cents INTEGER DEFAULT 0','coupon_id INTEGER',"coupon_code TEXT DEFAULT ''",'coupon_discount_cents INTEGER DEFAULT 0','voucher_id INTEGER',"voucher_code TEXT DEFAULT ''",'voucher_cents INTEGER DEFAULT 0']){
  try{db.exec(`ALTER TABLE appointments ADD COLUMN ${col}`)}catch(e){}}
 db.exec('UPDATE appointments SET original_price_cents=price_cents WHERE original_price_cents IS NULL');
+db.exec(`CREATE TABLE IF NOT EXISTS google_state_uses(nonce_hash TEXT PRIMARY KEY,expires_at INTEGER NOT NULL)`);
 db.exec(`CREATE TABLE IF NOT EXISTS cash_closings(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,date TEXT NOT NULL,expected_cents INTEGER DEFAULT 0,received_cents INTEGER DEFAULT 0,pending_cents INTEGER DEFAULT 0,by_method TEXT DEFAULT '{}',count INTEGER DEFAULT 0,closed_at TEXT DEFAULT (datetime('now')),UNIQUE(salon_id,date))`);
+// foto/logo: vazio, upload DESTE salão ou https de verdade. javascript:,
+// data:, http:, //dominio, credencial embutida e upload de outro salão
+// são recusados.
+function validImageUrl(url,salonId){
+ if(!url)return true;
+ if(typeof url!=='string'||url!==url.trim()||/[\s\\]/.test(url))return false;
+ if(new RegExp('^/uploads/'+salonId+'/[a-f0-9]+\\.(?:jpg|png|webp|gif)$').test(url))return true;
+ try{const u=new URL(url);
+  return u.protocol==='https:'&&!!u.hostname&&!u.username&&!u.password;}catch{return false;}}
+// administrador é SÓ o e-mail de ADMIN_EMAIL: sem essa variável, ninguém
+// é admin; o primeiro cadastro nunca vira admin por ser o primeiro.
+const ADMIN_EMAIL=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
+const validAdminEmail=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ADMIN_EMAIL)?ADMIN_EMAIL:'';
+const roleForEmail=email=>validAdminEmail&&email===validAdminEmail?'admin':'owner';
 // demo seed
 if(!db.prepare('SELECT id FROM salons LIMIT 1').get()){
  const u=db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run('demo@bellaagenda.local',bcrypt.hashSync(crypto.randomBytes(24).toString('hex'),10),'owner');
@@ -144,6 +169,17 @@ if(!db.prepare("SELECT value FROM meta WHERE key='packages_seeded_v1'").get()){
   'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&q=80',['Limpeza de pele profunda','Manicure spa','Escova e penteado']);
  db.prepare("INSERT INTO meta(key,value) VALUES('packages_seeded_v1','1')").run();
 }
+// na subida: promove a conta do ADMIN_EMAIL e rebaixa qualquer outro
+// admin indevido (inclusive de banco antigo); logo/foto de profissional
+// perigosa já gravada é apagada para não continuar sendo servida.
+if(validAdminEmail){
+ db.prepare("UPDATE users SET role='owner' WHERE role='admin' AND lower(email)<>?").run(validAdminEmail);
+ db.prepare("UPDATE users SET role='admin' WHERE lower(email)=?").run(validAdminEmail);
+}else db.prepare("UPDATE users SET role='owner' WHERE role='admin'").run();
+for(const s of db.prepare('SELECT id,logo_url FROM salons').all())
+ if(!validImageUrl(s.logo_url,s.id))db.prepare("UPDATE salons SET logo_url='' WHERE id=?").run(s.id);
+for(const pr of db.prepare('SELECT id,salon_id,photo_url FROM professionals').all())
+ if(!validImageUrl(pr.photo_url,pr.salon_id))db.prepare("UPDATE professionals SET photo_url='' WHERE id=?").run(pr.id);
 function sign(p,days=7){const b=Buffer.from(JSON.stringify({...p,exp:Date.now()+days*864e5})).toString('base64url');const s=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');return b+'.'+s;}
 function verify(t){try{const[b,s]=String(t||'').split('.');if(!b||!s)return null;
  const esperado=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');
@@ -154,7 +190,8 @@ function verify(t){try{const[b,s]=String(t||'').split('.');if(!b||!s)return null
 function auth(req,res,next){const p=verify((req.headers.authorization||'').replace('Bearer ',''));
  if(!p||p.kind||!p.id)return res.status(401).json({error:'Faça login.'});
  const u=db.prepare('SELECT id,email,role FROM users WHERE id=?').get(p.id);
- if(!u)return res.status(401).json({error:'Faça login.'});req.user=u;next();}
+ if(!u)return res.status(401).json({error:'Faça login.'});
+ req.user={...u,role:isAdminUser(u)?'admin':'owner'};next();}
 // sessão da cliente: 30 dias. Token da dona NÃO passa aqui.
 function customerFromToken(req){const p=verify((req.headers.authorization||'').replace('Bearer ',''));
  if(!p||p.kind!=='cliente'||!p.cid)return null;
@@ -162,7 +199,7 @@ function customerFromToken(req){const p=verify((req.headers.authorization||'').r
 function customerAuth(req,res,next){const c=customerFromToken(req);
  if(!c)return res.status(401).json({error:'Entre na sua conta para continuar.'});
  req.customer=c;next();}
-const isAdminUser=u=>u&&u.role==='admin'&&(!process.env.ADMIN_EMAIL||u.email===process.env.ADMIN_EMAIL.toLowerCase());
+function isAdminUser(u){return !!(u&&validAdminEmail&&u.role==='admin'&&String(u.email||'').toLowerCase()===validAdminEmail);}
 function admin(req,res,next){auth(req,res,()=>{if(!isAdminUser(req.user))return res.status(403).json({error:'Só o administrador.'});next();});}
 const hits=new Map();
 function rate(key,max,ms){const now=Date.now();const a=(hits.get(key)||[]).filter(x=>now-x<ms);a.push(now);hits.set(key,a);return a.length<=max;}
@@ -295,17 +332,20 @@ app.get('/api/health',(req,res)=>res.json({ok:true,app:'bella-agenda'}));
 app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
  const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||pass.length<8)return res.status(400).json({error:'E-mail válido e senha de pelo menos 8 caracteres.'});
- if(db.prepare('SELECT id FROM users WHERE email=?').get(email))return res.status(400).json({error:'Não foi possível criar a conta com esses dados.'});
- const first=!db.prepare('SELECT id FROM users WHERE role=?').get('admin');
- const r=db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run(email,bcrypt.hashSync(pass,10),first?'admin':'owner');
- res.json({token:sign({id:Number(r.lastInsertRowid)}),email,role:first?'admin':'owner'});});
+ // erro genérico igual: não revela se o e-mail já é de dona ou de cliente
+ if(db.prepare('SELECT id FROM users WHERE email=?').get(email)
+  ||db.prepare('SELECT id FROM customers WHERE email=?').get(email))
+  return res.status(400).json({error:'Não foi possível criar a conta com esses dados.'});
+ const role=roleForEmail(email);
+ const r=db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run(email,bcrypt.hashSync(pass,10),role);
+ res.json({token:sign({id:Number(r.lastInsertRowid)}),email,role});});
 app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toLowerCase();
  if(!rate('login:'+req.ip+':'+email,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos.'});
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(email);
  // conta só-Google (pass '') não entra por senha: erro genérico igual
  const ok=!!(u&&u.pass&&bcrypt.compareSync(String(req.body.password||''),u.pass));
  if(!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
- res.json({token:sign({id:u.id}),email:u.email,role:u.role});});
+ res.json({token:sign({id:u.id}),email:u.email,role:isAdminUser(u)?'admin':'owner'});});
 app.get('/api/auth/me',auth,(req,res)=>res.json(req.user));
 // ---- login com Google (OAuth) ----
 // Só existe com GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas variáveis
@@ -373,10 +413,11 @@ function googleAccount(para,profile){
    u=db.prepare('SELECT * FROM users WHERE email=?').get(email);
    if(u&&!googleLink('users',u,sub))return null;}
   if(!u){
-   const first=!db.prepare('SELECT id FROM users WHERE role=?').get('admin');
+   // e-mail/sub já é de cliente: não cria conta de dona por cima
+   if(db.prepare('SELECT id FROM customers WHERE email=? OR google_sub=?').get(email,sub))return null;
    try{
     const r=db.prepare('INSERT INTO users(email,pass,role,google_sub) VALUES(?,?,?,?)')
-     .run(email,'',first?'admin':'owner',sub);
+     .run(email,'',roleForEmail(email),sub);
     u=db.prepare('SELECT * FROM users WHERE id=?').get(Number(r.lastInsertRowid));
    }catch{u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
     if(!u||!googleLink('users',u,sub))return null;}}
@@ -410,6 +451,12 @@ app.get('/api/auth/google/callback',async(req,res)=>{
  const cookieNonce=(String(req.headers.cookie||'').match(/(?:^|;\s*)ba_google_nonce=([^;]*)/)||[])[1]||'';
  const a=Buffer.from(cookieNonce),b=Buffer.from(String(st.nonce));
  if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return fail('falhou');
+ // state vale uma vez só: a primeira volta consome o nonce (mesmo se
+ // cancelar/falhar depois); repetir a mesma volta é recusado.
+ db.prepare('DELETE FROM google_state_uses WHERE expires_at<=?').run(Date.now());
+ try{db.prepare('INSERT INTO google_state_uses(nonce_hash,expires_at) VALUES(?,?)')
+  .run(crypto.createHash('sha256').update(String(st.nonce)).digest('hex'),st.exp);}
+ catch{return fail('falhou');}
  if(req.query.error)return fail(req.query.error==='access_denied'?'cancelado':'falhou');
  const code=clean(req.query.code,512);
  if(!code)return fail('falhou');
@@ -500,12 +547,20 @@ app.delete('/api/cliente/eu',customerAuth,(req,res)=>{
  if(c.pass&&!bcrypt.compareSync(String(req.body.password||''),c.pass))
   return res.status(401).json({error:'Senha incorreta. Sua conta não foi apagada.'});
  const digits=String(c.phone||'').replace(/\D/g,'');
- db.prepare(`UPDATE appointments SET customer_id=NULL,client_name='Cliente excluída',
-  client_phone='',client_birthday='',cancel_token='' WHERE customer_id=?`).run(c.id);
- db.prepare("UPDATE reviews SET display_name='Cliente' WHERE appointment_id IN (SELECT id FROM appointments WHERE customer_id=?)").run(c.id);
- db.prepare('DELETE FROM waitlist WHERE customer_id=?').run(c.id);
- if(digits.length>=8)db.prepare('DELETE FROM client_profiles WHERE phone=?').run(digits);
- db.prepare('DELETE FROM customers WHERE id=?').run(c.id);
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  // avaliação primeiro, enquanto o agendamento ainda aponta para ela:
+  // nome vira 'Cliente' e o comentário (que pode identificar) some;
+  // nota e serviço ficam só para a média do salão.
+  db.prepare(`UPDATE reviews SET display_name='Cliente',comment=''
+   WHERE appointment_id IN (SELECT id FROM appointments WHERE customer_id=?)`).run(c.id);
+  db.prepare(`UPDATE appointments SET customer_id=NULL,client_name='Cliente excluída',
+   client_phone='',client_birthday='',cancel_token='' WHERE customer_id=?`).run(c.id);
+  db.prepare('DELETE FROM waitlist WHERE customer_id=?').run(c.id);
+  if(digits.length>=8)db.prepare('DELETE FROM client_profiles WHERE phone=?').run(digits);
+  db.prepare('DELETE FROM customers WHERE id=?').run(c.id);
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e;}
  res.json({ok:true});});
 app.get('/api/salons/mine',auth,(req,res)=>{const salons=db.prepare('SELECT * FROM salons WHERE owner_id=?').all(req.user.id);
  res.json(salons.map(s=>({...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)})));});
@@ -522,8 +577,11 @@ app.put('/api/salons/:id',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)retur
  const days=Array.isArray(req.body.work_days)?req.body.work_days.filter(d=>d>=0&&d<=6).join(','):s.work_days;
  const instagram=req.body.instagram===undefined?(s.instagram||''):normalizeInstagram(req.body.instagram);
  if(instagram===null)return res.status(400).json({error:'Instagram inválido. Use @perfil ou o link do perfil.'});
+ const logoUrl=req.body.logo_url===undefined?(s.logo_url||''):clean(req.body.logo_url,500);
+ if(!validImageUrl(logoUrl,s.id))
+  return res.status(400).json({error:'Foto de capa inválida. Envie a foto ou use um link https.'});
  db.prepare('UPDATE salons SET name=?,description=?,phone=?,address=?,instagram=?,logo_url=?,open_time=?,close_time=?,slot_minutes=?,work_days=? WHERE id=?')
- .run(clean(req.body.name,100)||s.name,clean(req.body.description,300),clean(req.body.phone,30),clean(req.body.address,200),instagram,clean(req.body.logo_url,500),ot,ct,[15,30,60].includes(+req.body.slot_minutes)?+req.body.slot_minutes:s.slot_minutes,days||s.work_days,s.id);
+ .run(clean(req.body.name,100)||s.name,clean(req.body.description,300),clean(req.body.phone,30),clean(req.body.address,200),instagram,logoUrl,ot,ct,[15,30,60].includes(+req.body.slot_minutes)?+req.body.slot_minutes:s.slot_minutes,days||s.work_days,s.id);
  res.json({ok:true});});
 function validUrl(u){return !u||/^https?:\/\//.test(u)||u.startsWith('/uploads/');}
 app.post('/api/salons/:id/services',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
@@ -552,11 +610,19 @@ app.delete('/api/salons/:id/services/:sid',auth,(req,res)=>{const s=ownSalon(req
  res.json({ok:true});});
 app.post('/api/salons/:id/professionals',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  if(!clean(req.body.name,100))return res.status(400).json({error:'Informe o nome da profissional.'});
- const r=db.prepare('INSERT INTO professionals(salon_id,name,specialty,photo_url) VALUES(?,?,?,?)').run(s.id,clean(req.body.name,100),clean(req.body.specialty,100),clean(req.body.photo_url,500));
+ const photoUrl=clean(req.body.photo_url,500);
+ if(!validImageUrl(photoUrl,s.id))
+  return res.status(400).json({error:'Foto da profissional inválida. Envie a foto ou use um link https.'});
+ const r=db.prepare('INSERT INTO professionals(salon_id,name,specialty,photo_url) VALUES(?,?,?,?)').run(s.id,clean(req.body.name,100),clean(req.body.specialty,100),photoUrl);
  res.json({id:Number(r.lastInsertRowid)});});
 app.put('/api/salons/:id/professionals/:pid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  if(!clean(req.body.name,100))return res.status(400).json({error:'Informe o nome da profissional.'});
- const r=db.prepare('UPDATE professionals SET name=?,specialty=?,photo_url=?,active=? WHERE id=? AND salon_id=?').run(clean(req.body.name,100),clean(req.body.specialty,100),clean(req.body.photo_url,500),req.body.active===0||req.body.active===false?0:1,req.params.pid,s.id);
+ const curProf=db.prepare('SELECT photo_url FROM professionals WHERE id=? AND salon_id=?').get(req.params.pid,s.id);
+ if(!curProf)return res.status(404).json({error:'Profissional não encontrada.'});
+ const photoUrl=req.body.photo_url===undefined?(curProf.photo_url||''):clean(req.body.photo_url,500);
+ if(!validImageUrl(photoUrl,s.id))
+  return res.status(400).json({error:'Foto da profissional inválida. Envie a foto ou use um link https.'});
+ const r=db.prepare('UPDATE professionals SET name=?,specialty=?,photo_url=?,active=? WHERE id=? AND salon_id=?').run(clean(req.body.name,100),clean(req.body.specialty,100),photoUrl,req.body.active===0||req.body.active===false?0:1,req.params.pid,s.id);
  if(!r.changes)return res.status(404).json({error:'Profissional não encontrada.'});res.json({ok:true});});
 app.delete('/api/salons/:id/professionals/:pid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;db.prepare('DELETE FROM professionals WHERE id=? AND salon_id=?').run(req.params.pid,s.id);res.json({ok:true});});
 function packageBody(s,req){
@@ -696,10 +762,24 @@ app.delete('/api/salons/:id/cash-close',auth,(req,res)=>{const s=ownSalon(req,re
  db.prepare('DELETE FROM cash_closings WHERE salon_id=? AND date=?').run(s.id,date);
  res.json({ok:true,day_bill:dayBill(s.id,date)});});
 app.post('/api/salons/:id/upload',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
- const m=String(req.body.data||'').match(/^data:image\/(jpeg|png|webp|gif);base64,(.+)$/);if(!m)return res.status(400).json({error:'Envie uma imagem JPEG, PNG, WebP ou GIF.'});
- const buf=Buffer.from(m[2],'base64');if(buf.length>5*1024*1024)return res.status(400).json({error:'Foto muito grande, máximo 5 MB.'});
- const magic={jpeg:buf[0]===0xff&&buf[1]===0xd8,png:buf[0]===0x89&&buf[1]===0x50,webp:buf.slice(0,4).toString()==='RIFF',gif:buf.slice(0,3).toString()==='GIF'};
- if(!magic[m[1]])return res.status(400).json({error:'Arquivo de imagem inválido.'});
+ const m=String(req.body.data||'').match(/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/);
+ if(!m||m[2].length%4!==0)return res.status(400).json({error:'Envie uma imagem JPEG, PNG, WebP ou GIF.'});
+ const buf=Buffer.from(m[2],'base64');
+ if(buf.length>5*1024*1024)return res.status(400).json({error:'Foto muito grande, máximo 5 MB.'});
+ // assinatura completa + fecho/estrutura do formato + tamanho mínimo:
+ // arquivo truncado ou só com os primeiros bytes não entra.
+ const sig={
+  jpeg:buf.length>=32&&buf[0]===0xff&&buf[1]===0xd8&&buf[2]===0xff
+   &&buf[buf.length-2]===0xff&&buf[buf.length-1]===0xd9,
+  png:buf.length>=32&&buf.slice(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))
+   &&buf.slice(12,16).toString()==='IHDR'
+   &&buf.slice(buf.length-12).equals(Buffer.from([0,0,0,0,0x49,0x45,0x4e,0x44,0xae,0x42,0x60,0x82])),
+  webp:buf.length>=32&&buf.slice(0,4).toString()==='RIFF'
+   &&buf.readUInt32LE(4)===buf.length-8&&buf.slice(8,12).toString()==='WEBP'
+   &&['VP8 ','VP8L','VP8X'].includes(buf.slice(12,16).toString()),
+  gif:buf.length>=32&&['GIF87a','GIF89a'].includes(buf.slice(0,6).toString())
+   &&buf[buf.length-1]===0x3b};
+ if(!sig[m[1]])return res.status(400).json({error:'Arquivo de imagem inválido.'});
  const dir=path.join(uploadDir,String(s.id));fs.mkdirSync(dir,{recursive:true});
  const ext=m[1]==='jpeg'?'jpg':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
  fs.writeFileSync(path.join(dir,name),buf);res.json({url:`/uploads/${s.id}/${name}`});});
@@ -1053,6 +1133,13 @@ app.post('/api/public/appointment/:id/reschedule',(req,res)=>{const a=clientAppt
  res.json({ok:true,date,time});});
 // HTML/JS/CSS sempre revalidam: página velha em cache no celular não pode
 // segurar correção nova (ex.: boas-vindas que não abriam).
+app.use('/api',(req,res)=>res.status(404).json({error:'Não encontrado.'}));
 app.use(express.static(path.join(__dirname,'public'),{
  setHeaders(res,file){if(/\.(html|js|css)$/.test(file))res.setHeader('Cache-Control','no-cache');}}));
+app.use((err,req,res,next)=>{
+ console.error(err);
+ if(res.headersSent)return next(err);
+ if(req.path.startsWith('/api/'))
+  return res.status(500).json({error:'Algo deu errado. Tente de novo.'});
+ res.status(500).send('Algo deu errado.');});
 app.listen(PORT,()=>console.log('Bella Agenda na porta',PORT));

@@ -3,7 +3,7 @@ const db=path.join(os.tmpdir(),'bella-test-'+Date.now()+'.db');const PORT=3479;c
 let pass=0,fail=0;const ok=(c,m)=>{c?pass++:fail++;console.log(c?'PASS':'FAIL',m);};
 async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});return{status:r.status,body:await r.json().catch(()=>({}))};}
 (async()=>{
- const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DB_PATH:db,SESSION_SECRET:'test-secret',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:''},stdio:'ignore'});
+ const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DB_PATH:db,SESSION_SECRET:'test-secret',ADMIN_EMAIL:'dona@teste.com',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:''},stdio:'ignore'});
  try{
   for(let i=0;i<50;i++){try{const r=await fetch(base+'/api/health');if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   let r=await req('/api/public/s/studio-bella');ok(r.status===200&&r.body.services.length>=5,'demo salon with services');
@@ -91,7 +91,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(css.includes('.salon-head-shade')&&css.includes('linear-gradient(180deg,rgba(43,10,16'),'wine/brown gradient over header photo');
   ok(css.includes('--r-xl:38px')&&css.includes('border-radius:var(--r-lg)')&&css.includes('border-radius:32px')&&!css.includes('border-radius:14px')&&!css.includes('border-radius:18px'),'rounded corners everywhere, floating bottom nav');
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona@teste.com',password:'senha12345'})});
-  ok(r.status===200&&r.body.role==='admin','first user is admin');const tok=r.body.token;const H={Authorization:'Bearer '+tok};
+  ok(r.status===200&&r.body.role==='admin','ADMIN_EMAIL account is admin');const tok=r.body.token;const H={Authorization:'Bearer '+tok};
   r=await req('/api/salons',{method:'POST',headers:H,body:JSON.stringify({name:'Studio Teste',slug:'studio-teste'})});ok(r.status===200,'create salon');const sid=r.body.id;
   r=await req(`/api/salons/${sid}/services`,{method:'POST',headers:H,body:JSON.stringify({name:'Manicure',price:45,duration:60,category:'Unhas'})});ok(r.status===200,'create service');const svc=r.body.id;
   r=await req(`/api/salons/${sid}/professionals`,{method:'POST',headers:H,body:JSON.stringify({name:'Ana',specialty:'Unhas'})});const prof=r.body.id;ok(r.status===200,'create professional');
@@ -106,7 +106,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(r.status===200,'10:00 after duration ok');
   r=await req(`/api/salons/${sid}/appointments`,{headers:H});ok(r.body.length===2,'panel sees appointments');
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'outra@teste.com',password:'senha12345'})});
-  const tok2=r.body.token;ok(r.body.role==='owner','second user owner');
+  const tok2=r.body.token;ok(r.body.role==='owner','non-ADMIN_EMAIL user is owner, never admin');
   r=await req(`/api/salons/${sid}/appointments`,{headers:{Authorization:'Bearer '+tok2}});ok(r.status===403,'other owner cannot see appointments');
   r=await req(`/api/public/appointment/${appt.id}?t=${appt.token}`);ok(r.status===200&&!r.body.client_phone,'client link hides phone');
   r=await req(`/api/public/appointment/${appt.id}/reschedule`,{method:'POST',body:JSON.stringify({token:appt.token,date,time:'11:00'})});ok(r.status===200,'client reschedules');
@@ -253,6 +253,51 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(r.status===200,'save without instagram ok');
   r=await req('/api/public/s/studio-teste');
   ok(r.body.instagram==='studio.teste','instagram preserved when field omitted');
+  // logo e foto da profissional: só https ou upload deste salão
+  const pngOk='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+  r=await req(`/api/salons/${sid}/upload`,{method:'POST',headers:H,body:JSON.stringify({data:pngOk})});
+  ok(r.status===200&&r.body.url.startsWith(`/uploads/${sid}/`),'valid png upload accepted');const ownPhoto=r.body.url;
+  const urlsRuins=['javascript:alert(1)','JaVaScRiPt:alert(1)','data:image/svg+xml,<svg onload=alert(1)>',
+   'http://exemplo.com/foto.jpg','//exemplo.com/foto.jpg','https://user:pass@exemplo.com/foto.jpg',
+   '/uploads/999999/abcdef.jpg','/uploads/'+sid+'/../abcdef.jpg','https://exemplo.com/foto com espaco.jpg'];
+  let logoRecusadas=0,profRecusadas=0;
+  for(const u of urlsRuins){
+   r=await req(`/api/salons/${sid}`,{method:'PUT',headers:H,body:JSON.stringify({...salonBody,logo_url:u})});
+   if(r.status===400)logoRecusadas++;
+   r=await req(`/api/salons/${sid}/professionals`,{method:'POST',headers:H,body:JSON.stringify({name:'Ruim',photo_url:u})});
+   if(r.status===400)profRecusadas++;
+   r=await req(`/api/salons/${sid}/professionals/${prof}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Ana',photo_url:u,active:true})});
+   if(r.status===400)profRecusadas++;}
+  ok(logoRecusadas===urlsRuins.length,'dangerous logo urls all refused (javascript/data/http/other upload)');
+  ok(profRecusadas===urlsRuins.length*2,'dangerous professional photo urls refused on create+edit');
+  r=await req(`/api/salons/${sid}`,{method:'PUT',headers:H,body:JSON.stringify({...salonBody,logo_url:ownPhoto})});
+  ok(r.status===200,'own upload accepted as logo');
+  r=await req(`/api/salons/${sid}/professionals/${prof}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Ana',specialty:'Unhas',photo_url:'https://exemplo.com/ana.jpg',active:true})});
+  ok(r.status===200,'https accepted as professional photo');
+  r=await req(`/api/salons/${sid}`,{method:'PUT',headers:H,body:JSON.stringify(salonBody)});
+  ok(r.status===200,'logo cleared back for later tests');
+  // upload: assinatura truncada / só começo / tamanho mínimo recusados
+  const truncados=[
+   'data:image/jpeg;base64,'+Buffer.from([0xff,0xd8]).toString('base64'),
+   'data:image/jpeg;base64,'+Buffer.from([0xff,0xd8,0xff,0xe0,1,2,3,4]).toString('base64'),
+   'data:image/png;base64,'+Buffer.from([0x89,0x50]).toString('base64'),
+   'data:image/png;base64,iVBORw0KGgo=',
+   'data:image/webp;base64,'+Buffer.from('RIFFxxxxWEBP').toString('base64'),
+   'data:image/gif;base64,'+Buffer.from('GIF89a').toString('base64'),
+   'data:image/png;base64,'+Buffer.from('isto nao e png, so texto comprido pra passar do tamanho minimo........').toString('base64')];
+  let truncRecusados=0;
+  for(const d of truncados){
+   r=await req(`/api/salons/${sid}/upload`,{method:'POST',headers:H,body:JSON.stringify({data:d})});
+   if(r.status===400)truncRecusados++;}
+  ok(truncRecusados===truncados.length,'truncated/tiny image signatures all refused');
+  // JSON quebrado: erro JSON limpo, sem HTML/stack
+  const badJson=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:'{quebrado'});
+  const badTxt=await badJson.text();
+  ok(badJson.status===400&&/application\/json/.test(badJson.headers.get('content-type')||'')
+   &&JSON.parse(badTxt).error==='Dados inválidos.'&&!badTxt.includes('<html')&&!badTxt.includes('SyntaxError'),
+   'malformed JSON returns clean JSON error');
+  const nullJson=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:'null'});
+  ok(nullJson.status===400&&(await nullJson.json()).error==='Dados inválidos.','non-object JSON body refused cleanly');
   // pacote cadastrado pela dona, agendado como serviço
   r=await req(`/api/salons/${sid}/services`,{method:'POST',headers:H,body:JSON.stringify({name:'Esmaltação',price:30,duration:30,category:'Unhas'})});
   const svc2=r.body.id;ok(r.status===200,'second service for package');
@@ -575,6 +620,8 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(r.status===200&&r.body.customer.birthday===birth&&r.body.appointments.some(a=>a.id===cliAppt.id&&a.slug==='studio-teste'&&a.token===cliAppt.token),'account profile+appointments on any phone');
   r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Cliente Dois',email:'cliente2@teste.com',password:'senha12345',phone:'41977770009'})});
   const tokCli2=r.body.token;
+  r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'cliente2@teste.com',password:'senha12345'})});
+  ok(r.status===400&&/Não foi possível/.test(r.body.error),'owner signup with client email refused, generic error');
   r=await req('/api/cliente/eu',{headers:{Authorization:'Bearer '+tokCli2}});
   ok(r.status===200&&r.body.appointments.length===0,'other client sees none of her appointments');
   r=await req(`/api/public/appointment/${cliAppt.id}?t=${cliAppt.token}`);
@@ -661,6 +708,23 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(r.body.reviews.count===1&&r.body.reviews.average===5&&r.body.reviews.reviews[0].comment.includes('capricho')&&r.body.reviews.reviews[0].display_name==='Presenteada','public salon shows real review + average');
   r=await req(`/api/salons/${sid}/panel?today=${date3}`,{headers:H});
   ok(r.body.reviews.count===1&&r.body.gift_vouchers.find(v=>v.id===voucher2.id).balance_cents===5500,'panel reviews + voucher balance kept');
+  // apagar conta anonimiza a avaliação dela (nome e comentário somem)
+  r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Avalia Dora',email:'avalia@teste.com',password:'senha12345',phone:'41988884444'})});
+  const HAv={Authorization:'Bearer '+r.body.token};
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',headers:HAv,body:JSON.stringify({service_id:svc,professional_id:prof,date:date3,time:'11:00',client_name:'Avalia Dora',client_phone:'41988884444'})});
+  const avAppt=r.body;ok(r.status===200&&r.body.linked===true,'reviewer booking linked to account');
+  r=await req(`/api/salons/${sid}/appointments/${avAppt.id}/status`,{method:'POST',headers:H,body:JSON.stringify({status:'concluido'})});
+  r=await req(`/api/public/appointment/${avAppt.id}/review`,{method:'POST',body:JSON.stringify({token:avAppt.token,rating:4,comment:'Sou a Avalia, meu whats é 41988884444'})});
+  ok(r.status===200,'linked client reviews with identifying comment');
+  r=await req('/api/public/s/studio-teste');
+  ok(r.body.reviews.reviews.some(x=>x.display_name==='Avalia D.'),'review shows first name before deletion');
+  r=await req('/api/cliente/eu',{method:'DELETE',headers:HAv,body:JSON.stringify({password:'senha12345'})});
+  ok(r.status===200,'reviewer deletes own account');
+  r=await req('/api/public/s/studio-teste');
+  const anonRev=r.body.reviews.reviews.find(x=>x.rating===4);
+  ok(r.body.reviews.count===2&&anonRev&&anonRev.display_name==='Cliente'&&anonRev.comment===''
+   &&!JSON.stringify(r.body.reviews).includes('Avalia')&&!JSON.stringify(r.body.reviews).includes('41988884444'),
+   'review anonymized on account deletion: name+comment gone, rating kept');
   // fila de espera
   r=await req('/api/public/s/studio-teste/waitlist',{method:'POST',body:JSON.stringify({service_id:svc,desired_date:date3,preferred_time:'09:00',client_name:'Esperando Um',client_phone:'41988885555'})});
   ok(r.status===200&&r.body.position===1,'client joins waitlist');
@@ -757,7 +821,9 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    'cliente-existente':{sub:'sub-cli',email:'cliente-google@teste.com',email_verified:true,name:'Cliente Google'},
    'cliente-nova':{sub:'sub-cli2',email:'nova-cliente@teste.com',email_verified:true,name:'Nova Cliente'},
    'cliente-dona':{sub:'sub-dona',email:'dona-google@teste.com',email_verified:true,name:'Dona Google'},
-   'nao-verificado':{sub:'sub-x',email:'x@teste.com',email_verified:false,name:'X'}};
+   'nao-verificado':{sub:'sub-x',email:'x@teste.com',email_verified:false,name:'X'},
+   'dona-email-cliente':{sub:'sub-novo',email:'cliente-google@teste.com',email_verified:true,name:'Cliente Google'},
+   'admin-google':{sub:'sub-admin',email:'dona-google@teste.com',email_verified:true,name:'Dona Google'}};
   let ultimaTroca=null;
   const mockGoogle=http.createServer((rq,rs)=>{
    let corpo='';rq.on('data',c=>corpo+=c);rq.on('end',()=>{
@@ -777,7 +843,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   const db2=path.join(os.tmpdir(),'bella-test-google-'+Date.now()+'.db');
   const PORT2=3480,base2=`http://127.0.0.1:${PORT2}`;
   const srv2=spawn('node',['server.js'],{cwd:__dirname,stdio:'ignore',env:{...process.env,
-   PORT:PORT2,DB_PATH:db2,SESSION_SECRET:'test-secret-2',
+   PORT:PORT2,DB_PATH:db2,SESSION_SECRET:'test-secret-2',ADMIN_EMAIL:'dona-google@teste.com',
    GOOGLE_CLIENT_ID:'cliente-falso.apps.googleusercontent.com',
    GOOGLE_CLIENT_SECRET:'segredo-falso',
    GOOGLE_TOKEN_URL:`http://127.0.0.1:${mockPort}/token`,
@@ -839,6 +905,10 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
     &&!f.destino.includes('segredo-falso'),'google owner existing: token fragment back to entry');
    r=await req2('/api/auth/me',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
    ok(r.body.id===idDonaOrig&&r.body.email==='dona-google@teste.com','google owner existing: same account by verified email');
+   const replay=await fetch(base2+'/api/auth/google/callback?code=dona-existente&state='+encodeURIComponent(f.state),
+    {redirect:'manual',headers:{Cookie:f.cookie}});
+   ok((replay.headers.get('location')||'').includes('google_erro=falhou')
+    &&!(replay.headers.get('location')||'').includes('google_token'),'google state single-use: replay refused');
    ok(ultimaTroca&&ultimaTroca.get('client_secret')==='segredo-falso'
     &&!!ultimaTroca.get('code_verifier')&&ultimaTroca.get('grant_type')==='authorization_code'
     &&ultimaTroca.get('redirect_uri')===base2+'/api/auth/google/callback',
@@ -880,12 +950,51 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    ok(r.status===401,'google owner token cannot open client account');
    r=await req2('/api/auth/me',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
    ok(r.body.id===idDonaOrig,'google owner email in client welcome: same owner id');
+   // dona pelo Google com e-mail que já é de cliente: recusado, sem criar dona
+   f=await fluxoGoogle('dona','dona-email-cliente');
+   ok(f.frag.get('google_erro')==='falhou'&&!f.frag.get('google_token'),'google owner signup with client email refused');
+   r=await req2('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'cliente-google@teste.com',password:'senha12345'})});
+   ok(r.status===400,'owner password signup with client email refused (google instance)');
+   r=await req2('/api/cliente/entrar',{method:'POST',body:JSON.stringify({email:'cliente-google@teste.com',password:'senha12345'})});
+   ok(r.status===200,'client account untouched after refused owner signups');
    // e-mail não verificado: não entra nem cria conta
    f=await fluxoGoogle('cliente','nao-verificado','studio-bella');
    ok(f.frag.get('google_erro')==='falhou'&&!f.frag.get('google_token'),'google unverified email refused');
    r=await req2('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'X',email:'x@teste.com',password:'senha12345',phone:'41977770012'})});
    ok(r.status===200,'unverified google created nothing');
   }finally{srv2.kill();mockGoogle.close();try{fs.unlinkSync(db2);}catch{}}
+
+  // ---- admin só ADMIN_EMAIL: banco antigo com admin indevido ----
+  const {DatabaseSync}=require('node:sqlite');
+  const db3=path.join(os.tmpdir(),'bella-test-admin-'+Date.now()+'.db');
+  const seedDb=new DatabaseSync(db3);
+  seedDb.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,role TEXT DEFAULT 'owner',created TEXT DEFAULT (datetime('now')));
+   INSERT INTO users(id,email,pass,role) VALUES(1,'chefe@teste.com','','owner'),(2,'invasor@teste.com','','admin'),(3,'outra-admin@teste.com','','admin');`);
+  seedDb.close();
+  const PORT3=3481,base3=`http://127.0.0.1:${PORT3}`;
+  const srv3=spawn('node',['server.js'],{cwd:__dirname,stdio:'ignore',env:{...process.env,
+   PORT:PORT3,DB_PATH:db3,SESSION_SECRET:'test-secret-3',ADMIN_EMAIL:'Chefe@Teste.com',
+   GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:''}});
+  const req3=async(p,opt={})=>{const rr=await fetch(base3+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
+   return{status:rr.status,body:await rr.json().catch(()=>({}))};};
+  try{
+   for(let i=0;i<50;i++){try{const rr=await fetch(base3+'/api/health');if(rr.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+   const tokFor=(id)=>{const b=Buffer.from(JSON.stringify({id,exp:Date.now()+864e5})).toString('base64url');
+    return b+'.'+cryptoT.createHmac('sha256','test-secret-3').update(b).digest('base64url');};
+   r=await req3('/api/auth/me',{headers:{Authorization:'Bearer '+tokFor(1)}});
+   ok(r.body.role==='admin','startup promotes ADMIN_EMAIL account to admin');
+   r=await req3('/api/admin/salons',{headers:{Authorization:'Bearer '+tokFor(1)}});
+   ok(r.status===200,'promoted admin opens admin area');
+   for(const id of [2,3]){
+    r=await req3('/api/auth/me',{headers:{Authorization:'Bearer '+tokFor(id)}});
+    const papel=r.body.role;
+    r=await req3('/api/admin/salons',{headers:{Authorization:'Bearer '+tokFor(id)}});
+    ok(papel==='owner'&&r.status===403,'startup demotes improper admin id '+id+', admin area refused');}
+   r=await req3('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'primeiro@teste.com',password:'senha12345'})});
+   ok(r.status===200&&r.body.role==='owner','new signup is owner, never admin by order');
+   r=await req3('/api/admin/salons',{headers:{Authorization:'Bearer '+r.body.token}});
+   ok(r.status===403,'new owner cannot open admin area');
+  }finally{srv3.kill();try{fs.unlinkSync(db3);}catch{}}
 
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}
