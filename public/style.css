@@ -320,24 +320,24 @@ table.appts tbody tr:hover{background:#fdf6ef}
 
 /* ---------- ícones flutuantes na lateral (local, WhatsApp, Instagram) ----------
    Coluna fixa à direita, um em cima do outro, acompanhando a tela e
-   acima da barra de baixo. Creme/vinho/rosa, sombra suave; WhatsApp com
-   verde discreto e Instagram em degradê rosé/dourado, na mesma família. */
+   flutuando POR CIMA do conteúdo: nada de respiro lateral encurtando a
+   página, ela fica na largura normal. Ícones pequenos e delicados,
+   creme/vinho/rosa, sombra suave; WhatsApp com verde discreto e
+   Instagram em degradê rosé/dourado, na mesma família. O respiro só
+   embaixo garante rolar o confirmar para cima da coluna e da barra. */
 body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bottom))}
-@media(max-width:899px){
- /* respiro à direita: a coluna não cobre confirmar nem o conteúdo */
- body.has-side-actions .wrap{padding-right:82px}}
-.side-actions{position:fixed;right:14px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:30;
- display:flex;flex-direction:column;gap:10px;
+.side-actions{position:fixed;right:10px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;
+ display:flex;flex-direction:column;gap:8px;
  animation:rise .6s var(--ease) .35s both}
-.side-action{width:52px;height:52px;border-radius:50%;flex:none;
+.side-action{width:42px;height:42px;border-radius:50%;flex:none;
  display:flex;align-items:center;justify-content:center;text-decoration:none;
- background:rgba(255,248,240,.92);border:1px solid rgba(234,217,206,.95);
- box-shadow:0 14px 32px rgba(109,31,44,.18),0 3px 10px rgba(109,31,44,.10);
+ background:rgba(255,248,240,.88);border:1px solid rgba(234,217,206,.9);
+ box-shadow:0 8px 22px rgba(109,31,44,.16),0 2px 6px rgba(109,31,44,.08);
  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
  transition:transform .3s var(--ease-pop),box-shadow .3s var(--ease),background .3s var(--ease)}
-.side-action svg{width:26px;height:26px;flex:none}
-.side-action:hover{transform:translateY(-3px) scale(1.04);opacity:1;
- box-shadow:0 18px 38px rgba(109,31,44,.22),0 4px 12px rgba(109,31,44,.12)}
+.side-action svg{width:21px;height:21px;flex:none}
+.side-action:hover{transform:translateY(-2px) scale(1.05);opacity:1;
+ box-shadow:0 12px 28px rgba(109,31,44,.20),0 3px 8px rgba(109,31,44,.10)}
 .side-action:active{transform:scale(.92)}
 .side-action.local{background:linear-gradient(160deg,#fdf0e9,var(--rosa))}
 .side-action.local svg{fill:none;stroke:var(--vinho);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}

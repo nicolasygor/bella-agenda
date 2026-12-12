@@ -168,7 +168,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(dash.includes('Instagram do salão')&&dash.includes('sinsta'),'panel visual has instagram field');
   ok(salao.includes('Pacotes em destaque')&&salao.includes('bookPackage')&&salao.includes('package_id'),'packages highlighted + bookable on client page');
   ok(salao.includes('cbirth')&&salao.includes('client_birthday'),'birthday optional in booking');
-  ok(css.includes('.side-actions')&&css.includes('flex-direction:column')&&css.includes('bottom:calc(104px')&&css.includes('body.has-side-actions .wrap{padding-right:82px}')&&!css.includes('.wa-float'),'side column fixed above bottom nav, content/confirm not covered');
+  ok(css.includes('.side-actions')&&css.includes('flex-direction:column')&&css.includes('bottom:calc(96px')&&css.includes('.side-action{width:42px;height:42px')&&!css.includes('padding-right:82px')&&!css.includes('.wa-float'),'side icons small, floating over content, no side padding shrinking page, above bottom nav');
   ok(css.includes('.pack{')&&css.includes('.comanda-row'),'package card + comanda css');
   ok(['Comanda do dia','Fechar o caixa do dia','Aniversariantes do mês','Clientes sumidas','Chamar de volta','Pacotes','Serviços inclusos'].every(t=>dash.includes(t)),'panel comanda/birthdays/missing/packages ui');
   // ícones laterais: endereço/whatsapp/instagram cadastrados pela dona
