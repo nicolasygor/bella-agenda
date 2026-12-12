@@ -199,23 +199,51 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
 .loading .flor{font-size:34px;color:var(--vinho);animation:pulse 1.4s var(--ease) infinite}
 @keyframes pulse{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.18);opacity:1}}
 
-/* barra de baixo flutuante, em pílula, sem ponta quadrada */
+/* barra de baixo flutuante, em pílula, sem ponta quadrada.
+   Vidro tipo Apple (liquid glass) sem biblioteca: fundo creme
+   translúcido com desfoque + saturação do que passa atrás, brilho
+   especular no topo/borda (inset) e sombra suave vinho. A mesma
+   classe serve cliente (salao.html) e painel (dashboard.html).
+   Leitura: texto inativo escurecido e aba ativa em rosa translúcido
+   sobre o vidro. Sem suporte a desfoque (ou com redução de
+   transparência pedida no aparelho), volta ao creme quase opaco. */
 .nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;
- max-width:456px;margin:0 auto;background:rgba(255,250,246,.92);
- backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);
- border:1px solid rgba(234,217,206,.9);border-radius:32px;
+ max-width:456px;margin:0 auto;
+ background:linear-gradient(160deg,rgba(255,252,248,.62),rgba(250,243,236,.48) 55%,rgba(247,217,220,.42));
+ backdrop-filter:blur(22px) saturate(1.7) brightness(1.06);
+ -webkit-backdrop-filter:blur(22px) saturate(1.7) brightness(1.06);
+ border:1px solid rgba(255,255,255,.65);border-radius:32px;
  display:flex;justify-content:space-around;padding:7px;
  font-family:system-ui,sans-serif;font-size:11px;animation:rise .6s var(--ease) .25s both;z-index:20;
- box-shadow:0 18px 44px rgba(92,26,38,.20),0 3px 12px rgba(92,26,38,.10)}
+ box-shadow:0 18px 44px rgba(92,26,38,.22),0 3px 12px rgba(92,26,38,.10),
+  inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(122,36,54,.10),
+  inset 1px 0 0 rgba(255,255,255,.45),inset -1px 0 0 rgba(255,255,255,.45)}
+/* reflexo de vidro: faixa de luz no topo, sem pegar toque nem
+   ficar sobre os ícones */
+.nav::before{content:"";position:absolute;inset:1px;border-radius:inherit;
+ pointer-events:none;
+ background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 45%,transparent 70%)}
+.nav button{position:relative;z-index:1}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .nav{background:rgba(255,250,246,.97)}
+ .nav::before{display:none}
+}
+@media(prefers-reduced-transparency:reduce){
+ .nav{background:rgba(255,250,246,.97);
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+ .nav::before{display:none}
+}
 @media(min-width:900px){.nav{max-width:824px}}
-.nav button{flex:1;max-width:120px;background:none;border:0;color:var(--texto-suave);
+.nav button{flex:1;max-width:120px;background:none;border:0;color:#6b463b;
  text-align:center;padding:7px 4px 5px;border-radius:24px;font-family:inherit;font-size:11px;
  display:flex;flex-direction:column;align-items:center;gap:2px;
  transition:color .3s var(--ease),background .3s var(--ease),transform .35s var(--ease-elastico)}
 .nav .nic{font-size:20px;line-height:1;transition:transform .4s var(--ease-elastico)}
 .nav button:hover{color:var(--vinho)}
 .nav button:active{transform:scale(.92)}
-.nav button.on{color:var(--vinho);font-weight:700;background:var(--rosa);
+.nav button.on{color:var(--vinho-escuro);font-weight:700;
+ background:linear-gradient(160deg,rgba(247,217,220,.92),rgba(247,217,220,.72));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 14px rgba(122,36,54,.14);
  animation:tabOn .5s var(--ease-elastico) both}
 .nav button.on .nic{transform:translateY(-2px) scale(1.12);
  animation:tabIconOn .55s var(--ease-elastico) both}

@@ -47,6 +47,15 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(css.includes('.toast-aviso')&&css.includes('.confirm-modal')&&css.includes('.confirm-flor'),'toast/confirm css cream-wine rounded');
   ok(dash.includes("toastAviso('Visual salvo ✓')")&&dash.includes('pedirConfirmacao')&&paginas['meu-agendamento.html'].includes('confirmarAviso'),'visual salvo toast + delete/cancel confirm modal');
   ok(css.includes('.nav button.on')&&css.includes('safe-area-inset-bottom'),'bottom nav active tab wine + safe area');
+  // vidro tipo Apple na barra (cliente e painel usam a mesma .nav):
+  // translúcido com desfoque, brilho na borda e fallback sem desfoque
+  ok(css.includes('backdrop-filter:blur(22px) saturate(1.7)')
+   &&css.includes('-webkit-backdrop-filter:blur(22px)')
+   &&css.includes('inset 0 1px 0 rgba(255,255,255,.95)')
+   &&css.includes('.nav::before')&&css.includes('@supports not ((backdrop-filter:blur(1px))')
+   &&css.includes('prefers-reduced-transparency')
+   &&salao.includes('class="nav"')&&dash.includes('class="nav"'),
+   'liquid glass bottom nav on client + panel, blur fallback opaque');
   // forma elástica: telinha sobe com impulso e assenta, fecha com molinha no fim
   ok(css.includes('--ease-elastico')&&css.includes('@keyframes sheetIn')&&css.includes('@keyframes sheetOut')
    &&css.includes('.modal-back.saindo')&&css.includes('pointer-events:none')
