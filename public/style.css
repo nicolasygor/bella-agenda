@@ -487,14 +487,49 @@ body.modal-aberto{overflow:hidden}
  box-shadow:0 10px 24px rgba(122,36,54,.38),0 2px 8px rgba(122,36,54,.22)}
 .welcome-modal .welcome-x:hover{background:var(--vinho-escuro)}
 .welcome-modal .welcome-x:focus-visible{outline:3px solid var(--rosa);outline-offset:2px}
-.welcome-tabs{display:flex;background:#fdf6ef;border:1px solid #f0e0d4;
- border-radius:var(--r-pill);padding:5px;margin:16px 0 14px}
-.welcome-tabs button{flex:1;border:0;background:none;padding:11px;border-radius:var(--r-pill);
- font-family:system-ui,sans-serif;font-size:15px;font-weight:600;color:var(--texto-suave);
- transition:background .3s var(--ease),color .3s var(--ease),transform .2s var(--ease)}
-.welcome-tabs button:active{transform:scale(.96)}
-.welcome-tabs button.on{background:var(--vinho);color:#fff;box-shadow:0 6px 16px rgba(122,36,54,.28)}
-.welcome-skip{margin-top:10px}
+/* ---------- entrada limpa (dona e cliente), ideia do reel ----------
+   Arte própria no topo, título curto e botões grandes descidos para
+   o polegar, sem abas: "Continuar com e-mail" abre o formulário de
+   entrar e "Criar conta" o de criar. Sem botão de Google/Apple
+   enquanto isso não estiver ligado de verdade. */
+.entry-screen{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;
+ flex-direction:column;padding:20px 22px calc(18px + env(safe-area-inset-bottom))}
+.entry-screen .logo{margin-top:4px}
+.entry-view{display:flex;flex-direction:column;flex:1;animation:swapIn .4s var(--ease) both}
+.entry-view[hidden]{display:none!important}
+.entry-art{text-align:center;margin:10px 0 4px;animation:rise .6s var(--ease) both}
+.entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
+.welcome-modal .entry-art{margin-top:2px}
+.welcome-modal .entry-art svg{width:min(250px,72vw);max-height:24dvh}
+.entry-title{text-align:center;margin:8px 12px 6px}
+.entry-sub{text-align:center;margin:0 14px}
+.entry-actions{margin-top:auto;padding-top:22px;display:flex;flex-direction:column;gap:12px}
+.entry-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;
+ min-height:60px;font-size:17px;font-family:system-ui,sans-serif;font-weight:700}
+.entry-btn svg{flex:none}
+.last-tag{position:absolute;top:-11px;right:20px;background:var(--rosa);color:var(--vinho);
+ border:1px solid #eec3c9;border-radius:var(--r-pill);padding:3px 11px;
+ font-family:system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.04em;
+ box-shadow:0 4px 12px rgba(122,36,54,.16)}
+.entry-skip{background:none;border:0;color:var(--vinho);font-family:system-ui,sans-serif;
+ font-size:16px;font-weight:600;padding:12px;min-height:52px;border-radius:var(--r-pill);
+ transition:background .3s var(--ease),transform .2s var(--ease)}
+.entry-skip:hover{background:#fdf6ef}
+.entry-skip:active{transform:scale(.97)}
+.entry-legal{text-align:center;color:var(--texto-suave);font-family:system-ui,sans-serif;
+ font-size:12.5px;line-height:1.55;margin:16px 10px 0}
+.entry-back{align-self:flex-start;background:#fff;border:1px solid #e3c8bd;color:var(--vinho);
+ border-radius:var(--r-pill);padding:10px 18px;min-height:44px;margin-bottom:14px;
+ font-family:system-ui,sans-serif;font-size:14px;font-weight:600;box-shadow:var(--sombra);
+ transition:background .3s var(--ease),transform .2s var(--ease)}
+.entry-back:hover{background:#fdf6ef}
+.entry-back:active{transform:scale(.96)}
+.entry-switch{background:none;border:0;color:var(--vinho);font-family:system-ui,sans-serif;
+ font-size:15px;font-weight:600;padding:14px;min-height:52px;border-radius:var(--r-pill)}
+.entry-switch:hover{background:#fdf6ef}
+.entry-form-title{margin:2px 0 4px;font-size:28px}
+.entry-view form{display:flex;flex-direction:column;flex:1}
+.welcome-modal .entry-view h2.center{margin:4px 12px 6px}
 .welcome-privacy{margin:14px 6px 2px;font-size:13px}
 .account-card{display:flex;align-items:center;gap:14px}
 .account-card h3{margin:0 0 2px;color:var(--vinho-escuro)}

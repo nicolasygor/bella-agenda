@@ -91,9 +91,19 @@ npm test           # teste da API
     de dono e o administrador continua vendo todos.
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
   Dona logada vê atalho para o painel no Perfil.
+- **Entrada limpa (ideia do reel, arte própria):** entrada da dona
+  (`/auth.html`) e boas-vindas da cliente sem abas — ilustração própria
+  no topo (flor em arco com calendário, SVG creme/vinho), título curto
+  e botões grandes descidos para o polegar: **"Continuar com e-mail"**
+  abre o formulário de entrar e **"Criar conta"** o de criar, com
+  etiqueta **"Último usado"** no botão que a pessoa usou da última vez
+  naquele aparelho (`ba_ultimo_uso_dona` / `ba_ultimo_uso_cliente`) e
+  **Termos** (`/termos.html`) e **Privacidade** pequenos embaixo. Sem
+  botão de Google/Apple enquanto isso não estiver ligado de verdade —
+  nada de fingir login que não funciona.
 - **Conta da cliente (igual ao Nobre):** ao abrir o link do salão, telinha
-  flutuante de boas-vindas creme/vinho aparece já de cara, com Entrar /
-  Criar conta, **X grande e bem visível** no canto e **"Ver sem entrar"**
+  flutuante de boas-vindas creme/vinho aparece já de cara, com
+  **X grande e bem visível** no canto e **"Ver sem entrar"**
   bem claro — agendar sem login continua funcionando. Quem fechou no X
   ou em "Ver sem entrar" vê a página normalmente naquela abertura;
   recarregar ou abrir o link de novo mostra a telinha de cara outra vez

@@ -372,9 +372,17 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(/no-cache/.test(salaoHead.headers.get('cache-control')||''),'html revalidates, no stale page cache');
   ok(salaoCli.includes('ba_client_token')&&salaoCli.includes('clientLogout')&&salaoCli.includes('deleteCustomerAccount')&&salaoCli.includes('privacidade.html'),'client account ui: token, logout, delete, privacy link');
   const cssCli=await (await fetch(base+'/style.css')).text();
-  ok(cssCli.includes('.welcome-modal')&&cssCli.includes('.welcome-tabs')&&cssCli.includes('.account-card')&&cssCli.includes('.welcome-x')&&cssCli.includes('width:48px;height:48px'),'welcome/account css cream-wine, big visible X');
+  ok(cssCli.includes('.welcome-modal')&&cssCli.includes('.entry-btn')&&cssCli.includes('.entry-art')&&cssCli.includes('.last-tag')&&cssCli.includes('.account-card')&&cssCli.includes('.welcome-x')&&cssCli.includes('width:48px;height:48px'),'welcome/account css cream-wine, big visible X');
+  // entrada limpa (ideia do reel): arte própria, botões grandes sem abas,
+  // etiqueta do último usado, privacidade/termos embaixo, sem fingir Google/Apple
+  const authCli=paginas['auth.html'];
+  ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
+  ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
+  ok(!/Continuar com (Google|Apple)/.test(authCli+salaoCli),'no fake google/apple login button');
   const priv=await (await fetch(base+'/privacidade.html')).text();
   ok(priv.includes('Sua privacidade')&&priv.includes('Apagar sua conta')&&priv.includes('sem conta'),'privacy page simple portuguese');
+  const termos=await (await fetch(base+'/termos.html')).text();
+  ok(termos.includes('Termos de uso')&&termos.includes('não cobra nada online')&&termos.includes('privacidade.html'),'terms page simple portuguese, honest about no online charging');
   const headRes=await fetch(base+'/api/health');
   ok(headRes.headers.get('x-content-type-options')==='nosniff'&&/default-src 'self'/.test(headRes.headers.get('content-security-policy')||'')&&headRes.headers.get('cache-control')==='no-store'&&!headRes.headers.get('x-powered-by'),'security headers + api no-store');
   r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Cliente Um',email:'cliente1@teste.com',password:'curta',phone:'41977770001'})});

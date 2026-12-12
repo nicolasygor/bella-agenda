@@ -109,7 +109,7 @@ async function maybeWelcome(){
  clearOldWelcomeDismissal(); // dispensa antiga guardada não segura mais
  if(customer)return;                              // cliente logada: não vê
  const hasClient=plausibleClientToken(),hasOwner=plausibleOwnerToken();
- if(!hasClient&&!hasOwner){openWelcome('criar');return;} // deslogada: já de cara
+ if(!hasClient&&!hasOwner){openWelcome();return;} // deslogada: já de cara
  welcomeChecking=true;
  let owner=false;
  try{[owner]=await Promise.all([
@@ -119,26 +119,71 @@ async function maybeWelcome(){
  // cliente válida (ou sem rede, token mantido) e dona deste salão não veem;
  // token inválido já foi limpo acima, então a telinha abre
  if(welcomeClosedThisLoad||customer||clientToken()||owner)return;
- openWelcome('criar');}
+ openWelcome();}
 function dismissWelcome(){
  welcomeClosedThisLoad=true;
  clearOldWelcomeDismissal();
  closeWelcome();}
 function closeWelcome(){const b=$('welcomeBack');if(b)b.remove();
  if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');}
-function openWelcome(mode){
+/* Entrada limpa, ideia do reel: arte própria no topo, título curto e
+   botões grandes embaixo, sem abas — "Continuar com e-mail" abre o
+   formulário de entrar e "Criar conta" o de criar. Sem Google/Apple
+   enquanto isso não estiver ligado de verdade. X e "Ver sem entrar"
+   continuam bem visíveis, e agendar sem login continua. */
+const ENTRY_ART=`<div class="entry-art" aria-hidden="true"><svg viewBox="0 0 340 250" role="img" aria-label="Ilustração de flor em arco com calendário">
+<defs><linearGradient id="entryArch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d9dc"/><stop offset="1" stop-color="#fdf0e9"/></linearGradient>
+<linearGradient id="entryWine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93334a"/><stop offset="1" stop-color="#5c1a26"/></linearGradient></defs>
+<path d="M70 250 V125 a100 100 0 0 1 200 0 V250 Z" fill="url(#entryArch)"/>
+<path d="M88 250 V128 a82 82 0 0 1 164 0 V250" fill="none" stroke="#e3b7bd" stroke-width="2" opacity=".7"/>
+<circle cx="225" cy="88" r="36" fill="#f3cdd2"/><circle cx="105" cy="68" r="14" fill="#f7d9dc"/>
+<ellipse cx="170" cy="246" rx="118" ry="6" fill="#ead9ce" opacity=".65"/>
+<path d="M150 250 C150 205 142 175 138 142" fill="none" stroke="#8fa37e" stroke-width="5" stroke-linecap="round"/>
+<path d="M148 205 C120 205 104 190 100 168 C124 168 142 182 148 205Z" fill="#a8b394"/>
+<path d="M150 185 C176 182 192 168 196 146 C172 148 156 162 150 185Z" fill="#97a982"/>
+<path d="M150 210 C172 196 188 172 194 140" fill="none" stroke="#8fa37e" stroke-width="4" stroke-linecap="round"/>
+<circle cx="196" cy="132" r="11" fill="#a8435a"/><circle cx="192" cy="128" r="4" fill="#f7d9dc"/>
+<g fill="#fff8f0" stroke="#eec3c9" stroke-width="2">
+<ellipse cx="138" cy="86" rx="16" ry="27"/>
+<ellipse cx="138" cy="86" rx="16" ry="27" transform="rotate(60 138 112)"/>
+<ellipse cx="138" cy="86" rx="16" ry="27" transform="rotate(120 138 112)"/>
+<ellipse cx="138" cy="86" rx="16" ry="27" transform="rotate(180 138 112)"/>
+<ellipse cx="138" cy="86" rx="16" ry="27" transform="rotate(240 138 112)"/>
+<ellipse cx="138" cy="86" rx="16" ry="27" transform="rotate(300 138 112)"/></g>
+<circle cx="138" cy="112" r="14" fill="#c98a2d"/>
+<circle cx="133" cy="108" r="2.4" fill="#fff3d6"/><circle cx="143" cy="108" r="2.4" fill="#fff3d6"/><circle cx="138" cy="117" r="2.4" fill="#fff3d6"/>
+<path d="M94 104 l3 8 8 3 -8 3 -3 8 -3-8 -8-3 8-3Z" fill="#c98a2d"/>
+<path d="M252 140 l2.4 6.4 6.4 2.4 -6.4 2.4 -2.4 6.4 -2.4-6.4 -6.4-2.4 6.4-2.4Z" fill="#c98a2d"/>
+<g transform="rotate(-4 240 196)">
+<rect x="202" y="162" width="76" height="68" rx="16" fill="#fff" stroke="#ead9ce" stroke-width="2"/>
+<path d="M202 178 a16 16 0 0 1 16-16 h44 a16 16 0 0 1 16 16 v4 h-76Z" fill="url(#entryWine)"/>
+<circle cx="220" cy="158" r="5" fill="#c98a2d"/><circle cx="260" cy="158" r="5" fill="#c98a2d"/>
+<path d="M240 219 c-11-9-17-14-17-21 a8.5 8.5 0 0 1 17-3.4 A8.5 8.5 0 0 1 257 198 c0 7-6 12-17 21Z" fill="#7a2436"/></g>
+</svg></div>`;
+function openWelcome(){
  closeWelcome();
  const prof=getProfile();
+ /* etiqueta do último jeito usado para entrar, neste aparelho */
+ let ultimo='';try{ultimo=localStorage.getItem('ba_ultimo_uso_cliente')||'';}catch{}
  const back=document.createElement('div');
  back.className='modal-back welcome-back';back.id='welcomeBack';
  back.innerHTML=`<div class="modal welcome-modal" role="dialog" aria-modal="true" aria-label="Entrar ou criar conta">
  <button class="x welcome-x" id="welcomeClose" aria-label="Fechar e ver sem entrar" title="Fechar e ver sem entrar" onclick="dismissWelcome()">✕</button>
- <div class="confirm-flor" aria-hidden="true">✿</div>
+ <div class="entry-view" id="wChoice">
+ ${ENTRY_ART}
  <h2 class="center">Que bom te ver aqui ♡</h2>
- <p class="muted center">Crie sua conta no ${esc(salon.name)} para guardar seus agendamentos e agendar mais rápido, em qualquer celular.</p>
- <div class="welcome-tabs" role="tablist">
- <button id="wTabEntrar" onclick="welcomeMode('entrar')">Entrar</button>
- <button id="wTabCriar" onclick="welcomeMode('criar')">Criar conta</button></div>
+ <p class="muted entry-sub">Guarde seus agendamentos no ${esc(salon.name)} e agende mais rápido, em qualquer celular.</p>
+ <div class="entry-actions">
+ <button class="btn entry-btn" onclick="welcomeForm('entrar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>Continuar com e-mail${ultimo==='entrar'?'<span class="last-tag">Último usado</span>':''}</button>
+ <button class="btn ghost entry-btn" onclick="welcomeForm('criar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimo==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
+ <button class="entry-skip" onclick="dismissWelcome()">Ver sem entrar →</button>
+ </div>
+ <p class="entry-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Dá para agendar sem conta também.</p>
+ </div>
+ <div class="entry-view" id="wForm" hidden>
+ <button class="entry-back" onclick="welcomeChoice()">← Voltar</button>
+ <h2 class="entry-form-title" id="wFormTitle">Criar conta</h2>
+ <p class="muted" id="wFormSub"></p>
  <div id="wCriar">
  <label>Nome</label><input id="wName" autocomplete="name" placeholder="Seu nome" value="${esc(prof.name||'')}">
  <label>WhatsApp</label><input id="wPhone" autocomplete="tel" inputmode="tel" placeholder="(41) 99999-9999" value="${esc(prof.phone||'')}">
@@ -146,25 +191,39 @@ function openWelcome(mode){
  <label>E-mail</label><input id="wEmail" type="email" autocomplete="email" placeholder="voce@email.com">
  <label>Senha</label><input id="wPass" type="password" autocomplete="current-password" placeholder="Pelo menos 8 caracteres">
  <p class="err" id="wErr"></p>
- <button class="btn" id="wGo" onclick="welcomeSubmit()">Criar conta</button>
- <button class="btn ghost welcome-skip" onclick="dismissWelcome()">Ver sem entrar →</button>
- <p class="muted center welcome-privacy">Ao continuar, você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">privacidade</a>. Dá para agendar sem conta também.</p>
+ <div class="entry-actions" style="padding-top:10px">
+ <button class="btn entry-btn" id="wGo" onclick="welcomeSubmit()">Criar conta</button>
+ <button class="entry-switch" id="wSwitch" onclick="welcomeForm(welcomeModeAtual==='criar'?'entrar':'criar')"></button>
+ </div>
+ <p class="entry-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>.</p>
+ </div>
  </div>`;
  back.addEventListener('click',e=>{if(e.target===back)dismissWelcome();});
- back.addEventListener('keydown',e=>{if(e.key==='Escape')dismissWelcome();});
+ back.addEventListener('keydown',e=>{if(e.key==='Escape')dismissWelcome();
+  if(e.key==='Enter'&&!$('wForm').hidden&&e.target.tagName==='INPUT')welcomeSubmit();});
  document.body.appendChild(back);document.body.classList.add('modal-aberto');
- welcomeMode(mode||'criar');
+ welcomeModeAtual='criar';
  // foco no X, sem abrir o teclado do celular de cara
  setTimeout(()=>{const el=$('welcomeClose');if(el)el.focus({preventScroll:true});},80);}
 let welcomeModeAtual='criar';
-function welcomeMode(mode){
+function welcomeChoice(){
+ $('wForm').hidden=true;$('wChoice').hidden=false;$('wErr').textContent='';
+ setTimeout(()=>{const el=$('welcomeClose');if(el)el.focus({preventScroll:true});},40);}
+function welcomeForm(mode){
  welcomeModeAtual=mode;
  $('wCriar').style.display=mode==='criar'?'':'none';
- $('wTabEntrar').classList.toggle('on',mode==='entrar');
- $('wTabCriar').classList.toggle('on',mode==='criar');
+ $('wFormTitle').textContent=mode==='criar'?'Criar conta':'Bem-vinda de volta';
+ $('wFormSub').textContent=mode==='criar'
+  ?'Rapidinho: seus horários ficam guardados em qualquer celular.'
+  :'Entre com o e-mail e a senha da sua conta.';
  $('wGo').textContent=mode==='criar'?'Criar conta':'Entrar';
+ $('wSwitch').textContent=mode==='criar'?'Já tem conta? Entrar':'Ainda não tem conta? Criar conta';
  $('wPass').autocomplete=mode==='criar'?'new-password':'current-password';
- $('wErr').textContent='';}
+ $('wPass').placeholder=mode==='criar'?'Pelo menos 8 caracteres':'Sua senha';
+ $('wErr').textContent='';
+ $('wChoice').hidden=true;$('wForm').hidden=false;
+ setTimeout(()=>{const el=$(mode==='criar'&&!$('wName').value?'wName':'wEmail');
+  if(el)el.focus({preventScroll:true});},60);}
 async function welcomeSubmit(){
  const btn=$('wGo');btn.disabled=true;btn.textContent='Aguarde…';
  const body={email:$('wEmail').value,password:$('wPass').value};
@@ -175,6 +234,7 @@ async function welcomeSubmit(){
  btn.disabled=false;btn.textContent=welcomeModeAtual==='criar'?'Criar conta':'Entrar';
  if(!r.ok){$('wErr').textContent=d.error||'Não foi possível continuar.';return;}
  localStorage.setItem('ba_client_token',d.token);
+ try{localStorage.setItem('ba_ultimo_uso_cliente',welcomeModeAtual);}catch{}
  welcomeClosedThisLoad=true;clearOldWelcomeDismissal();
  await loadCustomer();closeWelcome();
  toastAviso('Olá, '+(customer?customer.name.split(' ')[0]:'')+' ♡');
@@ -218,7 +278,7 @@ function showMyAppts(){
  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEUS AGENDAMENTOS</small></div>
  <h1 style="font-size:28px">Meus agendamentos</h1>
  ${customer?`<p class="muted">Conta de ${esc(customer.name)} — seus agendamentos ficam salvos aqui, em qualquer celular.</p>`
-  :'<div class="panel"><h3>Tem conta?</h3><p class="muted">Entre para ver seus agendamentos em qualquer celular.</p><button class="btn" onclick="openWelcome(\'entrar\')">Entrar / Criar conta</button></div>'}
+  :'<div class="panel"><h3>Tem conta?</h3><p class="muted">Entre para ver seus agendamentos em qualquer celular.</p><button class="btn" onclick="openWelcome()">Entrar / Criar conta</button></div>'}
  ${list.length?list.map(card).join(''):'<p class="muted">Você ainda não tem agendamento aqui. Escolha um serviço em Início para agendar.</p>'}
  ${others.length?`<h2>Em outros salões</h2>${others.map(card).join('')}`:''}
  <div class="panel"><h3>Agendou em outro aparelho?</h3>
@@ -248,7 +308,7 @@ async function showProfile(){
  <p class="muted">Seus dados e agendamentos ficam salvos na sua conta, em qualquer celular.</p>`
  :`<p class="muted">Seu nome e WhatsApp ficam salvos só neste aparelho. Com uma conta, seus agendamentos ficam guardados em qualquer celular.</p>
  <div class="panel"><h3>Entrar ou criar conta</h3>
- <button class="btn" onclick="openWelcome('criar')">Entrar / Criar conta</button>
+ <button class="btn" onclick="openWelcome()">Entrar / Criar conta</button>
  <p class="muted center"><a href="privacidade.html">Privacidade</a></p></div>`}
  <div class="panel">
  <label>Nome</label><input id="pname" value="${esc(prof.name||'')}" placeholder="Seu nome" autocomplete="name">
