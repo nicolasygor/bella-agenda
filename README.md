@@ -75,9 +75,12 @@ npm test           # teste da API
   flutuante de boas-vindas creme/vinho aparece já de cara, com Entrar /
   Criar conta, **X grande e bem visível** no canto e **"Ver sem entrar"**
   bem claro — agendar sem login continua funcionando. Quem fechou no X
-  vê a página normalmente e não é incomodada de novo na mesma visita
-  (numa próxima abertura, aparece de novo); cliente logada e dona logada
-  não recebem a telinha. Conta com nome, e-mail, senha,
+  ou em "Ver sem entrar" vê a página normalmente naquela abertura;
+  recarregar ou abrir o link de novo mostra a telinha de cara outra vez
+  (a dispensa não fica guardada). Cliente logada e dona logada neste
+  salão não recebem a telinha; token vencido ou de outro salão não
+  esconde as boas-vindas. HTML/JS/CSS revalidam sempre, para página
+  velha em cache não segurar correção nova. Conta com nome, e-mail, senha,
   WhatsApp e aniversário opcional; agendamento feito logada fica ligado à
   conta e aparece em Agendamentos em qualquer celular (os guardados no
   aparelho entram junto, sem duplicar; agendamento antigo de visita não é

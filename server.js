@@ -700,5 +700,8 @@ app.post('/api/public/appointment/:id/reschedule',(req,res)=>{const a=clientAppt
  if(!ownFree&&!slots.includes(time))return res.status(409).json({error:'Esse horário está ocupado. Escolha outro.'});
  db.prepare("UPDATE appointments SET date=?,time=?,status='pendente',confirmation_sent_at='',reminder_sent_at='' WHERE id=?").run(date,time,a.id);
  res.json({ok:true,date,time});});
-app.use(express.static(path.join(__dirname,'public')));
+// HTML/JS/CSS sempre revalidam: página velha em cache no celular não pode
+// segurar correção nova (ex.: boas-vindas que não abriam).
+app.use(express.static(path.join(__dirname,'public'),{
+ setHeaders(res,file){if(/\.(html|js|css)$/.test(file))res.setHeader('Cache-Control','no-cache');}}));
 app.listen(PORT,()=>console.log('Bella Agenda na porta',PORT));

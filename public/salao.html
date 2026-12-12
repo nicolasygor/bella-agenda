@@ -15,7 +15,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();await loadCustomer();maybeWelcome();}
+async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();}
 function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
  if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
 /* Ícones flutuantes na lateral direita (local, WhatsApp e Instagram),
@@ -70,18 +70,59 @@ async function loadCustomer(){
   const d=await r.json();customer=d.customer;customerAppts=d.appointments||[];
   saveProfile(customer.name,customer.phone,customer.birthday||'');
  }catch{customer=null;}}
-function maybeWelcome(){
- if($('welcomeBack'))return;                        // já está aberta
- if(customer||clientToken())return;                 // cliente logada: não vê
- if(localStorage.getItem('ba_token'))return;        // dona logada: sem boas-vindas de cliente
- try{localStorage.removeItem('ba_welcome_'+slug);}catch{} // regra antiga dos 14 dias não segura mais
- try{if(sessionStorage.getItem('ba_welcome_session_'+slug))return;}catch{}
- // fechou no X/"Ver sem entrar": não incomoda de novo nesta visita;
- // numa próxima abertura do link, aparece já de cara de novo
+/* Fechar no X/"Ver sem entrar" vale SÓ para esta abertura da página:
+   fica na memória, nunca guardado. Recarregar ou abrir o link de novo
+   mostra a telinha de cara outra vez, como o Nicolas pediu. */
+let welcomeClosedThisLoad=false,welcomeChecking=false;
+function clearOldWelcomeDismissal(){
+ try{localStorage.removeItem('ba_welcome_'+slug);
+     sessionStorage.removeItem('ba_welcome_session_'+slug);}catch{}}
+function tokenPayload(t){
+ try{const b=String(t||'').split('.')[0];if(!b)return null;
+  const s=b.replace(/-/g,'+').replace(/_/g,'/');
+  return JSON.parse(atob(s+'='.repeat((4-s.length%4)%4)));}catch{return null;}}
+/* Token guardado vencido/quebrado não pode segurar a telinha: só conta
+   como logada quem tem token válido — cliente, ou dona DESTE salão.
+   Token de dona de outro salão (ou do administrador) não esconde. */
+function plausibleClientToken(){
+ const t=clientToken();if(!t)return false;
+ const p=tokenPayload(t);
+ if(!p||p.kind!=='cliente'||!p.cid||!(p.exp>Date.now())){
+  try{localStorage.removeItem('ba_client_token');}catch{}return false;}
+ return true;}
+function plausibleOwnerToken(){
+ const t=localStorage.getItem('ba_token');if(!t)return false;
+ const p=tokenPayload(t);
+ if(!p||p.kind||!p.id||!(p.exp>Date.now())){
+  try{localStorage.removeItem('ba_token');}catch{}return false;}
+ return true;}
+async function isOwnerOfThisSalon(){
+ const t=localStorage.getItem('ba_token');if(!t)return false;
+ try{const r=await fetch('/api/salons/mine',{headers:{Authorization:'Bearer '+t}});
+  if(r.status===401){try{localStorage.removeItem('ba_token');}catch{}return false;}
+  if(!r.ok)return false;
+  const mine=await r.json();
+  return Array.isArray(mine)&&mine.some(x=>x.slug===slug);
+ }catch{return false;}}
+async function maybeWelcome(){
+ if(welcomeClosedThisLoad||welcomeChecking||$('welcomeBack'))return;
+ clearOldWelcomeDismissal(); // dispensa antiga guardada não segura mais
+ if(customer)return;                              // cliente logada: não vê
+ const hasClient=plausibleClientToken(),hasOwner=plausibleOwnerToken();
+ if(!hasClient&&!hasOwner){openWelcome('criar');return;} // deslogada: já de cara
+ welcomeChecking=true;
+ let owner=false;
+ try{[owner]=await Promise.all([
+   hasOwner?isOwnerOfThisSalon():Promise.resolve(false),
+   hasClient?loadCustomer():Promise.resolve()]);}
+ finally{welcomeChecking=false;}
+ // cliente válida (ou sem rede, token mantido) e dona deste salão não veem;
+ // token inválido já foi limpo acima, então a telinha abre
+ if(welcomeClosedThisLoad||customer||clientToken()||owner)return;
  openWelcome('criar');}
 function dismissWelcome(){
- try{sessionStorage.setItem('ba_welcome_session_'+slug,'1');}catch{}
- try{localStorage.removeItem('ba_welcome_'+slug);}catch{}
+ welcomeClosedThisLoad=true;
+ clearOldWelcomeDismissal();
  closeWelcome();}
 function closeWelcome(){const b=$('welcomeBack');if(b)b.remove();
  if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');}
@@ -134,7 +175,7 @@ async function welcomeSubmit(){
  btn.disabled=false;btn.textContent=welcomeModeAtual==='criar'?'Criar conta':'Entrar';
  if(!r.ok){$('wErr').textContent=d.error||'Não foi possível continuar.';return;}
  localStorage.setItem('ba_client_token',d.token);
- try{localStorage.removeItem('ba_welcome_'+slug);sessionStorage.removeItem('ba_welcome_session_'+slug);}catch{}
+ welcomeClosedThisLoad=true;clearOldWelcomeDismissal();
  await loadCustomer();closeWelcome();
  toastAviso('Olá, '+(customer?customer.name.split(' ')[0]:'')+' ♡');
  if(view==='perfil')showProfile();else if(view==='agendamentos')showMyAppts();

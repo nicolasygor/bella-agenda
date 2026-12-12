@@ -366,8 +366,10 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
 
   // conta da cliente + boas-vindas + segurança (igual ao Nobre)
   const salaoCli=await (await fetch(base+'/salao.html?r=studio-teste')).text();
-  ok(salaoCli.includes('Ver sem entrar')&&salaoCli.includes('showHome();maybeWelcome();await loadCustomer();maybeWelcome();')&&salaoCli.includes('ba_welcome_session_')&&!salaoCli.includes('14*864e5')&&salaoCli.includes('welcome-x')&&salaoCli.includes('Fechar e ver sem entrar'),'welcome opens immediately, big X, dismissed only for this visit');
-  ok(salaoCli.includes("if(customer||clientToken())return")&&salaoCli.includes("localStorage.getItem('ba_token')"),'welcome hidden for logged client and owner');
+  ok(salaoCli.includes('Ver sem entrar')&&salaoCli.includes('showHome();maybeWelcome();')&&salaoCli.includes('welcomeClosedThisLoad')&&!salaoCli.includes('sessionStorage.setItem')&&!salaoCli.includes('localStorage.setItem(\'ba_welcome')&&!salaoCli.includes('14*864e5')&&salaoCli.includes('welcome-x')&&salaoCli.includes('Fechar e ver sem entrar'),'welcome opens on every load, big X, dismissal kept only in memory');
+  ok(salaoCli.includes('plausibleClientToken')&&salaoCli.includes('plausibleOwnerToken')&&salaoCli.includes('isOwnerOfThisSalon')&&salaoCli.includes("mine.some(x=>x.slug===slug)"),'welcome hidden only for valid client or owner of this salon, stale/other tokens do not block');
+  const salaoHead=await fetch(base+'/salao.html?r=studio-teste');
+  ok(/no-cache/.test(salaoHead.headers.get('cache-control')||''),'html revalidates, no stale page cache');
   ok(salaoCli.includes('ba_client_token')&&salaoCli.includes('clientLogout')&&salaoCli.includes('deleteCustomerAccount')&&salaoCli.includes('privacidade.html'),'client account ui: token, logout, delete, privacy link');
   const cssCli=await (await fetch(base+'/style.css')).text();
   ok(cssCli.includes('.welcome-modal')&&cssCli.includes('.welcome-tabs')&&cssCli.includes('.account-card')&&cssCli.includes('.welcome-x')&&cssCli.includes('width:48px;height:48px'),'welcome/account css cream-wine, big visible X');
