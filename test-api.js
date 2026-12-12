@@ -229,6 +229,58 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(!r.body.packages.some(pk=>pk.id===packId),'paused package hidden from clients');
   r=await req('/api/public/s/studio-teste/book',{method:'POST',body:JSON.stringify({package_id:packId,date:date2,time:'13:00',client_name:'X',client_phone:'41999990000'})});
   ok(r.status===400,'paused package cannot be booked');
+
+  // vídeos de fundo tipo story: vários, sequência, reordenar, excluir
+  const salaoHtml=await (await fetch(base+'/salao.html?r=studio-teste')).text();
+  ok(salaoHtml.includes('heroVideo')&&salaoHtml.includes('startHeroVideos')&&salaoHtml.includes('story-bars'),'salon header story video sequence');
+  ok(salaoHtml.includes('prefers-reduced-motion')&&salaoHtml.includes('saveData'),'hero video respects reduced motion + data saver');
+  const dashHtml=await (await fetch(base+'/dashboard.html')).text();
+  ok(dashHtml.includes('Vídeos de fundo (tipo story)')&&dashHtml.includes('multiple')&&dashHtml.includes('addHeroVideos')&&dashHtml.includes('moveHeroVideo'),'panel adds several hero videos at once, reorder');
+  const css2=await (await fetch(base+'/style.css')).text();
+  ok(css2.includes('.salon-head-video')&&css2.includes('.story-bars')&&css2.includes('.hero-video-card'),'hero video css behind gradient');
+  r=await req('/api/public/s/sa-natural-beauty');
+  ok(Array.isArray(r.body.hero_videos)&&r.body.hero_videos.length===0,'sara demo no hero video yet, cover photo fallback');
+  const fakeMp4=Buffer.concat([Buffer.from([0,0,0,24]),Buffer.from('ftypisom'),Buffer.alloc(2048,7)]);
+  const mp4Data='data:video/mp4;base64,'+fakeMp4.toString('base64');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',body:JSON.stringify({data:mp4Data})});
+  ok(r.status===401,'hero video upload without login refused');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({data:mp4Data})});
+  ok(r.status===403,'other owner cannot add hero video');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({data:'data:video/mp4;base64,'+Buffer.from('isto nao e video de verdade, so texto comprido pra passar do tamanho minimo................................').toString('base64')})});
+  ok(r.status===400,'fake mp4 bytes refused');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({data:'data:image/png;base64,iVBORw0KGgo='})});
+  ok(r.status===400,'image as hero video refused');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({url:'javascript:alert(1).mp4'})});
+  ok(r.status===400,'javascript hero video url refused');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({url:'https://exemplo.com/video.txt'})});
+  ok(r.status===400,'non-video url refused');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({data:mp4Data})});
+  ok(r.status===200&&/\.mp4$/.test(r.body.url),'owner uploads hero mp4');const hero1=r.body;
+  const vf=await fetch(base+hero1.url);
+  ok(vf.status===200&&/video\/mp4/.test(vf.headers.get('content-type')||''),'hero video file served as video/mp4');
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({url:'https://exemplo.com/make.mp4'})});
+  ok(r.status===200,'owner adds hero video by url');const hero2=r.body;
+  r=await req('/api/public/s/studio-teste');
+  ok(r.body.hero_videos.length===2&&r.body.hero_videos[0].id===hero1.id&&!('owner_id' in r.body),'public hero videos in order, no owner leak');
+  r=await req(`/api/salons/${sid}/hero-videos/order`,{method:'PUT',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({ids:[hero2.id,hero1.id]})});
+  ok(r.status===403,'other owner cannot reorder hero videos');
+  r=await req(`/api/salons/${sid}/hero-videos/order`,{method:'PUT',headers:H,body:JSON.stringify({ids:[hero2.id,hero1.id]})});
+  ok(r.status===200&&r.body.hero_videos[0].id===hero2.id,'owner reorders hero videos');
+  r=await req(`/api/salons/${sid}/hero-videos/order`,{method:'PUT',headers:H,body:JSON.stringify({ids:[hero1.id]})});
+  ok(r.status===400,'incomplete hero order refused');
+  // teto de 6 vídeos
+  for(let i=0;i<4;i++){r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({url:`https://exemplo.com/v${i}.webm`})});
+   ok(r.status===200,'hero video up to limit '+(i+3));}
+  r=await req(`/api/salons/${sid}/hero-videos`,{method:'POST',headers:H,body:JSON.stringify({url:'https://exemplo.com/extra.mp4'})});
+  ok(r.status===400,'seventh hero video refused');
+  r=await req(`/api/salons/${sid}/hero-videos/${hero1.id}`,{method:'DELETE',headers:{Authorization:'Bearer '+tok2}});
+  ok(r.status===403,'other owner cannot delete hero video');
+  r=await req(`/api/salons/${sid}/hero-videos/${hero1.id}`,{method:'DELETE',headers:H});
+  ok(r.status===200&&r.body.hero_videos.length===5,'owner deletes hero video');
+  const vf2=await fetch(base+hero1.url);
+  ok(vf2.status===404,'deleted hero video file gone from volume');
+  r=await req('/api/salons/mine',{headers:H});
+  ok(r.body.find(x=>x.id===sid).hero_videos.length===5,'panel mine lists hero videos');
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}
 })();

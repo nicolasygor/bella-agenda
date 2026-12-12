@@ -387,6 +387,25 @@ function perfilHtml(){
  <label>Descrição</label><textarea id="sdesc" rows="3">${esc(salon.description)}</textarea>
  <label>Foto de capa (galeria/pasta)</label><input type="file" accept="image/*" id="scover">
  <label>ou URL da foto de capa</label><input id="scoverurl" value="${esc(salon.logo_url)}" placeholder="https://...">
+ <h3>🎬 Vídeos de fundo (tipo story)</h3>
+ <p class="muted">Vídeos curtos das suas maquiagens/trabalhos passando em sequência atrás do degradê, no topo da página da cliente. Pode adicionar <b>vários de uma vez</b> (até 6 vídeos, até 15 MB cada — prefira MP4 curto, tipo story). Sem vídeo, fica a foto de capa.</p>
+ ${(salon.hero_videos||[]).length?`<div class="hero-videos">${salon.hero_videos.map((v,i)=>`
+  <div class="hero-video-card">
+   <video src="${esc(v.url)}" muted playsinline preload="metadata"></video>
+   <span class="badge">${i+1}º vídeo</span>
+   <div class="appt-actions">
+    <button class="btn small ghost" ${i===0?'disabled':''} onclick="moveHeroVideo(${v.id},-1)" aria-label="Mover para antes">↑ Antes</button>
+    <button class="btn small ghost" ${i===salon.hero_videos.length-1?'disabled':''} onclick="moveHeroVideo(${v.id},1)" aria-label="Mover para depois">↓ Depois</button>
+    <button class="btn small ghost" onclick="if(confirm('Excluir este vídeo de fundo?'))delHeroVideo(${v.id})">Excluir</button>
+   </div></div>`).join('')}</div>`
+ :'<p class="muted">Nenhum vídeo ainda. Adicione os primeiros aqui embaixo.</p>'}
+ <label>Vídeos da galeria/pasta (pode escolher vários)</label>
+ <input type="file" id="svideos" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" multiple>
+ <button class="btn ghost" id="svideosBtn" onclick="addHeroVideos()">Adicionar vídeos selecionados</button>
+ <label>ou URL de um vídeo (.mp4, .webm ou .mov)</label>
+ <input id="svideourl" placeholder="https://.../video.mp4">
+ <button class="btn ghost" onclick="addHeroVideoUrl()">Adicionar vídeo por URL</button>
+ <p class="ok" id="svideoOk"></p><p class="err" id="svideoErr"></p>
  <label>Endereço</label><input id="saddr" value="${esc(salon.address)}">
  <label>WhatsApp do salão</label><input id="sphone" value="${esc(salon.phone)}" placeholder="41 99999-9999">
  <button class="btn" onclick="saveVisual()">Salvar visual</button><p class="err" id="serr"></p></div>
@@ -426,6 +445,52 @@ async function saveHours(){try{const days=[...document.querySelectorAll('#weekda
   phone:salon.phone,address:salon.address,logo_url:salon.logo_url,open_time:$('open').value,close_time:$('close').value,
   work_days:days,slot_minutes:+$('slot').value})});alert('Horários salvos ✓');await load(true);}
  catch(e){$('herr').textContent=e.message;}}
+
+/* vídeos de fundo tipo story: vários de uma vez, reordenar e excluir */
+function fileToDataUrl(file){return new Promise((res,rej)=>{const r=new FileReader();
+ r.onload=()=>res(r.result);r.onerror=()=>rej(new Error('Não consegui ler o arquivo '+file.name));r.readAsDataURL(file);});}
+async function addHeroVideos(){
+ const files=[...$('svideos').files];
+ const err=$('svideoErr'),okEl=$('svideoOk'),btn=$('svideosBtn');
+ err.textContent='';okEl.textContent='';
+ if(!files.length){err.textContent='Escolha pelo menos um vídeo da galeria/pasta.';return;}
+ const room=6-((salon.hero_videos||[]).length);
+ if(room<=0){err.textContent='Já tem 6 vídeos de fundo. Exclua um para adicionar outro.';return;}
+ const chosen=files.slice(0,room);
+ const skipped=files.length-chosen.length;
+ btn.disabled=true;const failures=[];
+ for(let i=0;i<chosen.length;i++){
+  const f=chosen[i];
+  btn.textContent=`Enviando vídeo ${i+1} de ${chosen.length}…`;
+  if(f.size>15*1024*1024){failures.push(`${f.name}: maior que 15 MB, use um vídeo curto tipo story.`);continue;}
+  try{const data=await fileToDataUrl(f);
+   await api(`/api/salons/${salon.id}/hero-videos`,{method:'POST',body:JSON.stringify({data})});
+  }catch(e){failures.push(`${f.name}: ${e.message}`);}}
+ btn.disabled=false;btn.textContent='Adicionar vídeos selecionados';
+ const added=chosen.length-failures.length;
+ if(added)okEl.textContent=`${added} vídeo(s) adicionado(s) ✓ Eles já passam em sequência no topo da sua página.`;
+ const notes=[...failures];
+ if(skipped>0)notes.push(`${skipped} vídeo(s) ficaram de fora: o máximo é 6 no total.`);
+ if(notes.length)err.textContent=notes.join(' ');
+ if(added)await load(true);
+ // load() redesenha a tela; repete o recado para a dona não perder
+ const err2=$('svideoErr'),ok2=$('svideoOk');
+ if(ok2&&added)ok2.textContent=`${added} vídeo(s) adicionado(s) ✓ Eles já passam em sequência no topo da sua página.`;
+ if(err2&&notes.length)err2.textContent=notes.join(' ');}
+async function addHeroVideoUrl(){const err=$('svideoErr'),okEl=$('svideoOk');
+ err.textContent='';okEl.textContent='';
+ try{await api(`/api/salons/${salon.id}/hero-videos`,{method:'POST',body:JSON.stringify({url:$('svideourl').value.trim()})});
+  await load(true);
+  const ok2=$('svideoOk');if(ok2)ok2.textContent='Vídeo adicionado ✓';
+ }catch(e){err.textContent=e.message;}}
+async function delHeroVideo(vid){try{await api(`/api/salons/${salon.id}/hero-videos/${vid}`,{method:'DELETE'});await load(true);}
+ catch(e){alert(e.message);}}
+async function moveHeroVideo(vid,dir){
+ const ids=(salon.hero_videos||[]).map(v=>v.id);const i=ids.indexOf(vid),j=i+dir;
+ if(i<0||j<0||j>=ids.length)return;
+ [ids[i],ids[j]]=[ids[j],ids[i]];
+ try{await api(`/api/salons/${salon.id}/hero-videos/order`,{method:'PUT',body:JSON.stringify({ids})});await load(true);}
+ catch(e){alert(e.message);}}
 async function saveVisual(){try{let cover=$('scoverurl').value;const f=$('scover').files[0];
  if(f)cover=await uploadPhoto(f);
  await api(`/api/salons/${salon.id}`,{method:'PUT',body:JSON.stringify({name:$('sname2').value,description:$('sdesc').value,

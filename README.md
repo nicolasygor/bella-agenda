@@ -64,6 +64,18 @@ npm test           # teste da API
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
   Perfil (nome/WhatsApp) e agendamentos da cliente ficam salvos só no aparelho
   dela; dona logada vê atalho para o painel no Perfil.
+- **Vídeos de fundo tipo story:** no Perfil → Visual do salão, a dona
+  adiciona vários vídeos de uma vez da galeria/pasta (ou um por URL
+  .mp4/.webm/.mov), até 6 vídeos de até 15 MB cada, com reordenar
+  (↑ Antes / ↓ Depois) e excluir. No topo da página da cliente eles
+  passam em sequência (mudo, sem controles, barrinhas de story, troca
+  em até 12s por vídeo) atrás do degradê vinho, com nome/saudação/busca
+  legíveis por cima. Sem vídeo, continua a foto de capa; quem prefere
+  menos movimento (`prefers-reduced-motion`) ou economiza dados também
+  fica na foto. Upload validado pelos bytes reais (MP4/MOV `ftyp`, WebM
+  EBML), salvo em `uploads/<salon_id>` no volume; excluir apaga o
+  arquivo. Na demonstração da Sara nenhum vídeo foi baixado do Instagram:
+  fica a foto até ela subir os dela.
 - **WhatsApp flutuante** na página da cliente: botão verde acima da barra de
   baixo, abre o WhatsApp do salão com mensagem pronta. Sem WhatsApp
   cadastrado no salão, o botão nem aparece (nada quebrado).

@@ -94,6 +94,49 @@ async function showProfile(){
 function saveProfileUI(){saveProfile($('pname').value.trim(),$('pphone').value.trim(),$('pbirth').value);
  $('profOk').textContent='Perfil salvo neste aparelho ✓';}
 
+
+/* Vídeos de fundo tipo story: vários, mudando em sequência atrás do
+   degradê. Mudo, sem controles, foto de capa de reserva embaixo.
+   Quem prefere menos movimento ou está economizando dados fica na foto. */
+let heroIdx=0,heroTimer=null,heroObserver=null;
+function heroVideosAllowed(){
+ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
+ const c=navigator.connection;
+ if(c&&(c.saveData||/^(slow-)?2g$/.test(c.effectiveType||'')))return false;
+ return true;}
+function startHeroVideos(){
+ clearTimeout(heroTimer);if(heroObserver){heroObserver.disconnect();heroObserver=null;}
+ const vid=$('heroVideo'),vids=(salon&&salon.hero_videos)||[];
+ if(!vid||!vids.length)return;
+ if(!heroVideosAllowed()){vid.remove();const bars=document.querySelector('.story-bars');if(bars)bars.remove();return;}
+ heroIdx=0;let errors=0;
+ const bars=[...document.querySelectorAll('.story-bars i')];
+ const mark=()=>bars.forEach((b,i)=>b.classList.toggle('on',i===heroIdx));
+ const advance=()=>{if(!document.body.contains(vid))return;
+  if(vids.length===1){vid.currentTime=0;vid.play().catch(()=>{});return;}
+  heroIdx=(heroIdx+1)%vids.length;play();};
+ const play=()=>{if(!document.body.contains(vid))return;
+  clearTimeout(heroTimer);mark();
+  vid.classList.remove('on');
+  vid.loop=vids.length===1;vid.src=vids[heroIdx].url;vid.load();
+  const p=vid.play();if(p&&p.catch)p.catch(()=>{});
+  // story: mesmo vídeo longo troca em até 12s, pra sequência andar
+  heroTimer=setTimeout(advance,12000);};
+ vid.addEventListener('canplay',()=>{errors=0;vid.classList.add('on');});
+ vid.addEventListener('ended',advance);
+ vid.addEventListener('error',()=>{errors++;
+  if(errors>=vids.length){vid.classList.remove('on');vid.remove();return;} // fica a foto
+  heroIdx=(heroIdx+1)%vids.length;play();},true);
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.body.contains(vid))return;
+  if(document.hidden)vid.pause();else vid.play().catch(()=>{});});
+ if(window.IntersectionObserver){ // fora da tela, pausa (bateria/dados)
+  heroObserver=new IntersectionObserver(es=>{es.forEach(e=>{
+   if(!document.body.contains(vid))return;
+   if(e.isIntersecting&&!document.hidden)vid.play().catch(()=>{});else vid.pause();});},{threshold:.15});
+  const head=$('salonHead');if(head)heroObserver.observe(head);}
+ play();
+}
 function cats(){return['Todos',...new Set(salon.services.map(s=>s.category))];}
 function filtered(){return salon.services.filter(s=>(cat==='Todos'||s.category===cat)&&(s.name+' '+s.description).toLowerCase().includes(query.toLowerCase()));}
 /* Tela inicial: monta uma vez; buscar/trocar categoria só troca as listas,
@@ -101,9 +144,12 @@ function filtered(){return salon.services.filter(s=>(cat==='Todos'||s.category==
 function showHome(back){
  view='home';if(tab!=='servicos')setTab('inicio');
  const cover=salon.logo_url||'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1000&q=80';
+ const heroVids=salon.hero_videos||[];
  $('app').innerHTML=`<div class="screen${back?' back':''}">
- <header class="salon-head">
+ <header class="salon-head" id="salonHead">
   <img class="salon-head-bg" src="${esc(cover)}" alt="">
+  ${heroVids.length?`<video class="salon-head-video" id="heroVideo" muted playsinline autoplay loop preload="auto" poster="${esc(cover)}" aria-hidden="true" tabindex="-1"></video>
+  ${heroVids.length>1?`<div class="story-bars" aria-hidden="true">${heroVids.map((v,i)=>`<i data-i="${i}"></i>`).join('')}</div>`:''}`:''}
   <div class="salon-head-shade"></div>
   <div class="salon-head-in">
    <div class="logo light">✿ ${esc(salon.name.toUpperCase())}<small>BELEZA QUE TE CONECTA</small></div>
@@ -122,6 +168,7 @@ function showHome(back){
  <p class="muted center">${esc(salon.address||'')}</p></div>`;
  $('q').oninput=e=>{query=e.target.value;renderLists();};
  renderLists();
+ startHeroVideos();
  window.scrollTo(0,0);
 }
 function pickCat(btn){

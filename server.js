@@ -5,7 +5,7 @@ const SECRET=process.env.SESSION_SECRET||crypto.randomBytes(32).toString('hex');
 if(process.env.RAILWAY_ENVIRONMENT)app.set('trust proxy',1);
 app.disable('x-powered-by');
 app.use((req,res,next)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','SAMEORIGIN');res.setHeader('Referrer-Policy','same-origin');next();});
-app.use(express.json({limit:'9mb'}));
+app.use(express.json({limit:'22mb'})); // vídeo de fundo de até 15 MB em base64
 const dbPath=process.env.DB_PATH||(process.env.RAILWAY_VOLUME_MOUNT_PATH?path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH,'bella.db'):path.join(__dirname,'bella.db'));
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
 const uploadDir=process.env.UPLOAD_DIR||path.join(path.dirname(dbPath),'uploads');fs.mkdirSync(uploadDir,{recursive:true});
@@ -34,6 +34,9 @@ for(const col of ["payment_method TEXT DEFAULT ''","payment_status TEXT DEFAULT 
 try{db.exec('ALTER TABLE appointments ADD COLUMN paid_cents INTEGER')}catch(e){}
 db.exec(`CREATE TABLE IF NOT EXISTS time_off(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,professional_id INTEGER,date TEXT NOT NULL,reason TEXT DEFAULT '',created TEXT DEFAULT (datetime('now')))`);
 db.exec(`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT)`);
+// vídeos de fundo do topo (tipo story): vários por salão, em sequência,
+// com o degradê vinho por cima. Sem vídeo, vale a foto de capa.
+db.exec(`CREATE TABLE IF NOT EXISTS hero_videos(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,url TEXT NOT NULL,sort_order INTEGER DEFAULT 0,created TEXT DEFAULT (datetime('now')))`);
 // pacotes: conjunto de serviços vendido/agendado como um item só, com preço
 // e duração próprios. service_ids guarda os serviços inclusos (JSON).
 db.exec(`CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,name TEXT NOT NULL,description TEXT DEFAULT '',price_cents INTEGER NOT NULL,duration INTEGER DEFAULT 60,photo_url TEXT DEFAULT '',service_ids TEXT DEFAULT '[]',active INTEGER DEFAULT 1)`);
@@ -116,6 +119,8 @@ function packageOut(pk,salonId){
  let ids=[];try{ids=JSON.parse(pk.service_ids||'[]');}catch{}
  const names=ids.map(id=>{const sv=db.prepare('SELECT name FROM services WHERE id=? AND salon_id=?').get(id,salonId);return sv?sv.name:null;}).filter(Boolean);
  return {...pk,service_ids:ids,service_names:names};}
+const HERO_VIDEO_MAX=6,HERO_VIDEO_MAX_BYTES=15*1024*1024;
+function heroVideos(salonId){return db.prepare('SELECT id,url,sort_order FROM hero_videos WHERE salon_id=? ORDER BY sort_order,id').all(salonId);}
 // item agendável: serviço OU pacote (preço/duração próprios, nome gravado)
 function bookableItem(salonId,body,activeOnly){
  if(body&&body.package_id){
@@ -143,7 +148,7 @@ app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toL
  res.json({token:sign({id:u.id}),email:u.email,role:u.role});});
 app.get('/api/auth/me',auth,(req,res)=>res.json(req.user));
 app.get('/api/salons/mine',auth,(req,res)=>{const salons=db.prepare('SELECT * FROM salons WHERE owner_id=?').all(req.user.id);
- res.json(salons.map(s=>({...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id))})));});
+ res.json(salons.map(s=>({...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)})));});
 app.post('/api/salons',auth,(req,res)=>{const name=clean(req.body.name,100),slug=slugify(req.body.slug||name);
  if(!name||!slug)return res.status(400).json({error:'Informe o nome do salão.'});
  if(db.prepare('SELECT id FROM salons WHERE slug=?').get(slug))return res.status(400).json({error:'Esse endereço já está em uso, escolha outro.'});
@@ -242,7 +247,53 @@ app.post('/api/salons/:id/upload',auth,(req,res)=>{const s=ownSalon(req,res);if(
  const dir=path.join(uploadDir,String(s.id));fs.mkdirSync(dir,{recursive:true});
  const ext=m[1]==='jpeg'?'jpg':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
  fs.writeFileSync(path.join(dir,name),buf);res.json({url:`/uploads/${s.id}/${name}`});});
-app.get('/uploads/:sid/:file',(req,res)=>{if(!/^\d+$/.test(req.params.sid)||!/^[a-f0-9]+\.(jpg|png|webp|gif)$/.test(req.params.file))return res.sendStatus(404);
+
+// vídeos de fundo tipo story: a dona sobe vários (galeria/pasta ou URL),
+// reordena e exclui. Só a dona daquele salão (ou admin) mexe.
+app.post('/api/salons/:id/hero-videos',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ if(!rate('hero-video:'+req.ip+':'+s.id,60,15*60e3))return res.status(429).json({error:'Muitos envios seguidos. Aguarde um pouco.'});
+ const count=db.prepare('SELECT COUNT(*) c FROM hero_videos WHERE salon_id=?').get(s.id).c;
+ if(count>=HERO_VIDEO_MAX)return res.status(400).json({error:`Máximo de ${HERO_VIDEO_MAX} vídeos de fundo. Exclua um para adicionar outro.`});
+ const nextOrder=(db.prepare('SELECT COALESCE(MAX(sort_order),-1) m FROM hero_videos WHERE salon_id=?').get(s.id).m)+1;
+ const url=clean(req.body.url,500);
+ if(url&&!req.body.data){
+  if(!/^https?:\/\//.test(url)||!/\.(mp4|webm|mov)(\?[^#]*)?$/i.test(url))
+   return res.status(400).json({error:'URL de vídeo inválida. Use um link direto .mp4, .webm ou .mov (de preferência MP4).'});
+  const r=db.prepare('INSERT INTO hero_videos(salon_id,url,sort_order) VALUES(?,?,?)').run(s.id,url,nextOrder);
+  return res.json({id:Number(r.lastInsertRowid),url,hero_videos:heroVideos(s.id)});}
+ const m=String(req.body.data||'').match(/^data:video\/(mp4|webm|quicktime);base64,(.+)$/);
+ if(!m)return res.status(400).json({error:'Envie um vídeo MP4, WebM ou MOV (de preferência MP4, que toca em todo celular).'});
+ const buf=Buffer.from(m[2],'base64');
+ if(buf.length>HERO_VIDEO_MAX_BYTES)return res.status(400).json({error:'Vídeo muito grande, máximo 15 MB. Use um vídeo curto, tipo story (uns 5 a 15 segundos).'});
+ if(buf.length<1024)return res.status(400).json({error:'Arquivo de vídeo inválido ou vazio.'});
+ // confere o tipo real pelos bytes, não só pelo nome/declarado
+ const isFtyp=buf.length>12&&buf.slice(4,8).toString()==='ftyp'; // MP4/MOV
+ const isWebm=buf[0]===0x1a&&buf[1]===0x45&&buf[2]===0xdf&&buf[3]===0xa3;
+ if(m[1]==='webm'?!isWebm:!isFtyp)return res.status(400).json({error:'Arquivo de vídeo inválido. Envie MP4, WebM ou MOV de verdade.'});
+ const dir=path.join(uploadDir,String(s.id));fs.mkdirSync(dir,{recursive:true});
+ const ext=m[1]==='quicktime'?'mov':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
+ fs.writeFileSync(path.join(dir,name),buf);
+ const fileUrl=`/uploads/${s.id}/${name}`;
+ const r=db.prepare('INSERT INTO hero_videos(salon_id,url,sort_order) VALUES(?,?,?)').run(s.id,fileUrl,nextOrder);
+ res.json({id:Number(r.lastInsertRowid),url:fileUrl,hero_videos:heroVideos(s.id)});});
+app.put('/api/salons/:id/hero-videos/order',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const ids=Array.isArray(req.body.ids)?req.body.ids.map(Number):[];
+ const current=heroVideos(s.id).map(v=>v.id);
+ if(ids.length!==current.length||![...ids].sort((a,b)=>a-b).every((id,i)=>id===[...current].sort((a,b)=>a-b)[i]))
+  return res.status(400).json({error:'Ordem inválida.'});
+ ids.forEach((id,i)=>db.prepare('UPDATE hero_videos SET sort_order=? WHERE id=? AND salon_id=?').run(i,id,s.id));
+ res.json({ok:true,hero_videos:heroVideos(s.id)});});
+app.delete('/api/salons/:id/hero-videos/:vid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const v=db.prepare('SELECT * FROM hero_videos WHERE id=? AND salon_id=?').get(req.params.vid,s.id);
+ if(!v)return res.status(404).json({error:'Vídeo não encontrado.'});
+ db.prepare('DELETE FROM hero_videos WHERE id=?').run(v.id);
+ // apaga o arquivo do volume se era upload deste salão e ninguém mais usa
+ const m=String(v.url).match(new RegExp('^/uploads/'+s.id+'/([a-f0-9]+\\.(?:mp4|webm|mov))$'));
+ if(m&&!db.prepare('SELECT id FROM hero_videos WHERE url=?').get(v.url)){
+  try{fs.unlinkSync(path.join(uploadDir,String(s.id),m[1]));}catch(e){}}
+ heroVideos(s.id).forEach((x,i)=>db.prepare('UPDATE hero_videos SET sort_order=? WHERE id=?').run(i,x.id));
+ res.json({ok:true,hero_videos:heroVideos(s.id)});});
+app.get('/uploads/:sid/:file',(req,res)=>{if(!/^\d+$/.test(req.params.sid)||!/^[a-f0-9]+\.(jpg|png|webp|gif|mp4|webm|mov)$/.test(req.params.file))return res.sendStatus(404);
  const f=path.join(uploadDir,req.params.sid,req.params.file);if(!fs.existsSync(f))return res.sendStatus(404);res.sendFile(f);});
 const APPT_SQL=`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id WHERE a.salon_id=?`;
 app.get('/api/salons/:id/appointments',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
@@ -403,7 +454,7 @@ app.post('/api/admin/salons/:id/transfer',admin,(req,res)=>{
 // public
 function pubSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE slug=?').get(req.params.slug);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;return s;}
 app.get('/api/public/s/:slug',(req,res)=>{const s=pubSalon(req,res);if(!s)return;
- const{owner_id,...pub}=s;res.json({...pub,services:db.prepare('SELECT * FROM services WHERE salon_id=? AND active=1 ORDER BY category,name').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? AND active=1').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? AND active=1 ORDER BY price_cents').all(s.id).map(pk=>packageOut(pk,s.id))});});
+ const{owner_id,...pub}=s;res.json({...pub,services:db.prepare('SELECT * FROM services WHERE salon_id=? AND active=1 ORDER BY category,name').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? AND active=1').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? AND active=1 ORDER BY price_cents').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)});});
 function busy(salonId,date,profId){let q=`SELECT * FROM appointments WHERE salon_id=? AND date=? AND status!='cancelado'`;const args=[salonId,date];
  if(profId){q+=' AND professional_id=?';args.push(profId);}return db.prepare(q).all(...args);}
 function overlaps(list,start,dur){return list.some(a=>start<toMin(a.time)+a.duration&&toMin(a.time)<start+dur);}
