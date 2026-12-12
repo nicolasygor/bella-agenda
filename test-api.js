@@ -418,10 +418,11 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&!authCli.includes('Continuar com Apple')&&!salaoCli.includes('Continuar com Apple'),
    'google button above email both entries, last-used tag, no apple');
   const perfilCli=salaoCli.slice(salaoCli.indexOf('async function showProfile'));
-  ok(perfilCli.includes('id="pGoogleBtn"')&&perfilCli.includes("ultimoPerfil==='google'")
-   &&perfilCli.indexOf('pGoogleBtn')<perfilCli.indexOf('Entrar / Criar conta')
+  ok(perfilCli.includes('class="btn entry-btn google" id="pGoogleBtn"')
+   &&perfilCli.includes("ultimoPerfil==='google'")
+   &&perfilCli.indexOf('pGoogleBtn')<perfilCli.indexOf('Continuar com e-mail')
    &&salaoCli.includes('#wGoogleBtn,#pGoogleBtn'),
-   'google button also in client profile card, above login, last-used tag');
+   'google big button in logged-out profile entry, above email, last-used tag');
   // cartão da dona no perfil: cliente logada nunca vê (mesmo com token
   // antigo de dona no aparelho); sem cliente, só com o servidor
   // confirmando que a conta logada é dona deste salão
@@ -433,6 +434,53 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&perfilFn.includes('if(isOwner)b.innerHTML')
    &&!perfilFn.includes('Área do salão'),
    'owner card in profile: hidden for logged client, only server-confirmed owner of this salon');
+  // perfil em grupos (ideia da referência) é SÓ da cliente logada:
+  // cartão com inicial/nome/e-mail, Conta/Preferências/Suporte, itens
+  // com ícone+seta e só funções reais — nada de idioma, tema ou
+  // notificações fingidas. Sem logar, entrada limpa igual à geral:
+  // arte, título curto, botões grandes e legal embaixo, sem lista
+  // de itens nem formulário solto.
+  const perfilDeslogada=perfilFn.slice(perfilFn.indexOf('if(!customer){'),
+   perfilFn.indexOf('const prof='));
+  const perfilLogada=perfilFn.slice(perfilFn.indexOf('const prof='));
+  ok(perfilDeslogada.includes('profile-entry-screen')
+   &&perfilDeslogada.includes('${ENTRY_ART}')
+   &&perfilDeslogada.includes('entry-title')
+   &&perfilDeslogada.includes('Continuar com Google')
+   &&perfilDeslogada.includes('Continuar com e-mail')
+   &&perfilDeslogada.includes('>Criar conta')
+   &&perfilDeslogada.includes("welcomeForm('entrar')")
+   &&perfilDeslogada.includes("welcomeForm('criar')")
+   &&perfilDeslogada.includes('entry-legal')
+   &&perfilDeslogada.includes('href="termos.html"')
+   &&perfilDeslogada.includes('href="privacidade.html"')
+   &&!perfilDeslogada.includes('profile-group')
+   &&!perfilDeslogada.includes('profile-list')
+   &&!perfilDeslogada.includes('profile-item')
+   &&!perfilDeslogada.includes('profileDataForm')
+   &&!perfilDeslogada.includes('id="pname"'),
+   'logged-out profile: clean entry only, no item list, no loose form');
+  ok(perfilLogada.includes('profile-head')&&perfilLogada.includes('profile-avatar')
+   &&perfilLogada.includes('profileName')&&perfilLogada.includes('customer.email')
+   &&perfilLogada.includes('>Conta<')&&perfilLogada.includes('>Preferências<')
+   &&perfilLogada.includes('>Suporte<')&&perfilLogada.includes('profile-item-icon')
+   &&perfilLogada.includes('profile-arrow')&&perfilLogada.includes('→')
+   &&perfilLogada.includes('Meus dados')&&perfilLogada.includes('Meus agendamentos')
+   &&perfilLogada.includes('href="privacidade.html"')&&perfilLogada.includes('href="termos.html"')
+   &&perfilLogada.includes('Sair da minha conta')&&perfilLogada.includes('Apagar minha conta')
+   &&perfilLogada.includes("toggleProfileSection('profileDataForm',this)")
+   &&perfilLogada.includes('id="pname"')&&perfilLogada.includes('id="pphone"')
+   &&perfilLogada.includes('id="pbirth"')&&perfilLogada.includes('saveProfileUI()')
+   &&!perfilLogada.includes('pGoogleBtn')
+   &&!perfilLogada.includes('Continuar com e-mail')
+   &&!perfilFn.includes('>Idioma<')&&!perfilFn.includes('>Tema<')
+   &&!perfilFn.includes('>Notificações<'),
+   'logged client profile groups: head card, conta/preferencias/suporte, real items only');
+  ok(cssCli.includes('.profile-entry-screen')&&cssCli.includes('.profile-head')
+   &&cssCli.includes('.profile-group-title')
+   &&cssCli.includes('.profile-list')&&cssCli.includes('.profile-item:active')
+   &&cssCli.includes('.profile-expand.open')&&cssCli.includes('--ease-elastico-suave'),
+   'client profile css: clean entry + rounded group cards, elastic expand, soft touch');
   ok(authCli.includes('google_token')&&salaoCli.includes('google_token')
    &&salaoCli.includes('google_tipo')&&salaoCli.includes('ba_client_token')
    &&authCli.includes('history.replaceState')&&salaoCli.includes('history.replaceState'),

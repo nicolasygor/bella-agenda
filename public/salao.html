@@ -339,57 +339,150 @@ async function showProfile(){
  if(clientToken()&&!customer){
   $('app').innerHTML='<div class="screen" aria-busy="true"><span class="sr-only">Carregando seu perfil…</span><div class="skel skel-line curta"></div><div class="skel skel-panel"></div><div class="skel skel-panel"></div></div>';
   await loadCustomer();if(view!=='perfil')return;}
- const prof=customer?{name:customer.name,phone:customer.phone,birthday:customer.birthday||''}:getProfile();
  let ultimoPerfil='';try{ultimoPerfil=localStorage.getItem('ba_ultimo_uso_cliente')||'';}catch{}
- $('app').innerHTML=`<div class="screen">
- <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
- <h1 style="font-size:28px">Meu perfil</h1>
- ${customer?`<div class="panel account-card"><span class="av">${esc((customer.name||'♡')[0].toUpperCase())}</span>
- <span><h3>${esc(customer.name)}</h3><span class="muted">${esc(customer.email)}</span></span>
- <span class="badge">Conta ativa</span></div>
- <p class="muted">Seus dados e agendamentos ficam salvos na sua conta, em qualquer celular.</p>`
- :`<p class="muted">Seu nome e WhatsApp ficam salvos só neste aparelho. Com uma conta, seus agendamentos ficam guardados em qualquer celular.</p>
- <div class="panel"><h3>Entrar ou criar conta</h3>
- <a class="btn entry-btn google" id="pGoogleBtn" style="margin:14px 0 12px" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimoPerfil==='google'?'<span class="last-tag">Último usado</span>':''}</a>
- <button class="btn" onclick="openWelcome()">Entrar / Criar conta</button>
- <p class="muted center"><a href="privacidade.html">Privacidade</a></p></div>`}
- <div class="panel">
- <label>Nome</label><input id="pname" value="${esc(prof.name||'')}" placeholder="Seu nome" autocomplete="name">
- <label>WhatsApp</label><input id="pphone" value="${esc(prof.phone||'')}" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel">
- <label>Data de nascimento (opcional, pra gente lembrar do seu dia 🎂)</label>
- <input id="pbirth" type="date" value="${esc(prof.birthday||'')}" autocomplete="bday">
- <button class="btn" onclick="saveProfileUI()">Salvar perfil</button>
- <p class="ok" id="profOk"></p></div>
- ${customer?`<div class="panel">
- <button class="btn ghost" onclick="clientLogout()">Sair da minha conta</button>
- <h3>Apagar minha conta</h3>
- ${customer.has_password===false
-  ?'<p class="muted">Some seu e-mail e dados pessoais dos agendamentos antigos. Sua conta é pelo Google, sem senha aqui: é só confirmar no botão.</p>'
-  :`<p class="muted">Some seu e-mail, senha e dados pessoais dos agendamentos antigos. Para confirmar, digite sua senha.</p>
- <label>Senha</label><input id="delPass" type="password" autocomplete="current-password" placeholder="Sua senha">`}
- <button class="btn ghost danger" onclick="deleteCustomerAccount()">Apagar minha conta</button>
- <p class="muted center"><a href="privacidade.html">Privacidade</a></p></div>`:''}
- <div id="ownerBox"></div>
- <button class="btn ghost" onclick="goTab('agendamentos')">Ver meus agendamentos</button></div>`;
- window.scrollTo(0,0);
  /* Cartão da dona: cliente logada (inclusive pelo Google) nunca vê,
     mesmo se sobrou um token antigo de dona neste aparelho. Sem cliente
     logada, só aparece se o servidor confirmar (isOwnerOfThisSalon) que
     a conta de dona logada é dona DESTE salão; dona de outro salão,
     token vencido/inválido ou sem rede não mostram cartão nenhum. */
- if(customer||plausibleClientToken())return;
- if(!plausibleOwnerToken()){
-  const b=$('ownerBox');
-  if(b)b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';
+ const mostrarDona=async()=>{
+  if(customer||plausibleClientToken())return;
+  if(!plausibleOwnerToken()){
+   const b=$('ownerBox');
+   if(b)b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';
+   return;}
+  const isOwner=await isOwnerOfThisSalon();
+  if(view!=='perfil'||customer)return;
+  const b=$('ownerBox');if(!b)return;
+  if(isOwner)b.innerHTML=`<div class="panel"><h3>Você é a dona deste salão ♡</h3>
+   <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;
+  else if(!localStorage.getItem('ba_token'))
+   /* token inválido foi limpo na conferência: volta o convite discreto */
+   b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';};
+ /* Sem logar, o perfil é a entrada limpa geral: arte, título curto e
+    botões grandes, privacidade e termos embaixo. Nada de lista de
+    itens nem formulário solto — isso é só da cliente logada. */
+ if(!customer){
+  $('app').innerHTML=`<div class="screen profile-entry-screen">
+  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
+  <section class="entry-view" aria-label="Entrar ou criar conta">
+  ${ENTRY_ART}
+  <h1 class="entry-title">Que bom te ver aqui ♡</h1>
+  <p class="muted entry-sub">Guarde seus agendamentos no ${esc(salon.name)} e agende mais rápido, em qualquer celular.</p>
+  <div class="entry-actions">
+  <a class="btn entry-btn google" id="pGoogleBtn" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimoPerfil==='google'?'<span class="last-tag">Último usado</span>':''}</a>
+  <button class="btn entry-btn" onclick="openWelcome();welcomeForm('entrar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>Continuar com e-mail${ultimoPerfil==='entrar'?'<span class="last-tag">Último usado</span>':''}</button>
+  <button class="btn ghost entry-btn" onclick="openWelcome();welcomeForm('criar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimoPerfil==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
+  </div>
+  <p class="entry-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Dá para agendar sem conta também.</p>
+  </section>
+  <div id="ownerBox"></div></div>`;
+  window.scrollTo(0,0);
+  await mostrarDona();
   return;}
- const isOwner=await isOwnerOfThisSalon();
- if(view!=='perfil'||customer)return;
- const b=$('ownerBox');if(!b)return;
- if(isOwner)b.innerHTML=`<div class="panel"><h3>Você é a dona deste salão ♡</h3>
-  <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;
- else if(!localStorage.getItem('ba_token'))
-  /* token inválido foi limpo na conferência: volta o convite discreto */
-  b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';
+ const prof={name:customer.name,phone:customer.phone,birthday:customer.birthday||''};
+ const displayName=String(customer.name||'').trim()||'Olá ♡';
+ const initial=displayName[0].toUpperCase();
+ const subtitle=customer.email;
+ /* Cliente logada: perfil em grupos, ideia da referência, com tudo
+    dela ali — cartão com inicial, nome e e-mail no topo; abaixo
+    listas com ícone, texto e seta. Só itens reais do Bella, nada de
+    idioma, tema ou notificações fingidas. */
+ const icon=paths=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+ const icons={
+  calendar:icon('<rect x="4" y="6" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 11h16"/>'),
+  user:icon('<circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/>'),
+  shield:icon('<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+  doc:icon('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 13h5M10 17h5"/>'),
+  logout:icon('<path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="m14 8 4 4-4 4M18 12H9"/>'),
+  trash:icon('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>')};
+ const appointmentsItem=`<button type="button" class="profile-item" onclick="goTab('agendamentos')">
+  <span class="profile-item-icon">${icons.calendar}</span>
+  <span class="profile-item-text"><strong>Meus agendamentos</strong><small>Ver, remarcar ou cancelar</small></span>
+  <span class="profile-arrow" aria-hidden="true">→</span></button>`;
+ const logoutItem=`<button type="button" class="profile-item" onclick="clientLogout()">
+  <span class="profile-item-icon">${icons.logout}</span>
+  <span class="profile-item-text"><strong>Sair da minha conta</strong><small>Encerrar neste aparelho</small></span>
+  <span class="profile-arrow" aria-hidden="true">→</span></button>`;
+ const deleteItem=`<button type="button" class="profile-item danger" aria-expanded="false" aria-controls="profileDeleteForm" onclick="toggleProfileSection('profileDeleteForm',this)">
+  <span class="profile-item-icon">${icons.trash}</span>
+  <span class="profile-item-text"><strong>Apagar minha conta</strong><small>Excluir conta e dados pessoais</small></span>
+  <span class="profile-arrow" aria-hidden="true">→</span></button>
+ <div class="profile-expand" id="profileDeleteForm" inert><div class="profile-expand-inner">
+  ${customer.has_password===false
+   ?'<p class="muted">Some seu e-mail e dados pessoais dos agendamentos antigos. Sua conta é pelo Google, sem senha aqui: é só confirmar no botão.</p>'
+   :`<p class="muted">Some seu e-mail, senha e dados pessoais dos agendamentos antigos. Para confirmar, digite sua senha.</p>
+  <label>Senha</label><input id="delPass" type="password" autocomplete="current-password" placeholder="Sua senha">`}
+  <button class="btn ghost danger" onclick="deleteCustomerAccount()">Apagar minha conta</button>
+ </div></div>`;
+ $('app').innerHTML=`<div class="screen profile-screen">
+ <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
+ <h1 style="font-size:28px">Meu perfil</h1>
+ <section class="panel account-card profile-head" style="--i:0" aria-label="Resumo do perfil">
+  <span class="profile-avatar" id="profileInitial" aria-hidden="true">${esc(initial)}</span>
+  <span class="profile-head-text"><h2 id="profileName">${esc(displayName)}</h2>
+  <span class="profile-head-sub" id="profileSub">${esc(subtitle)}</span>
+  <span class="badge profile-status">Conta ativa</span></span>
+ </section>
+ <section class="profile-group" style="--i:1" aria-labelledby="profileGroupConta">
+  <h2 class="profile-group-title" id="profileGroupConta">Conta</h2>
+  <div class="profile-list">
+   ${appointmentsItem+logoutItem+deleteItem}
+  </div>
+ </section>
+ <section class="profile-group" style="--i:2" aria-labelledby="profileGroupPreferencias">
+  <h2 class="profile-group-title" id="profileGroupPreferencias">Preferências</h2>
+  <div class="profile-list">
+   <button type="button" class="profile-item" aria-expanded="false" aria-controls="profileDataForm" onclick="toggleProfileSection('profileDataForm',this)">
+    <span class="profile-item-icon">${icons.user}</span>
+    <span class="profile-item-text"><strong>Meus dados</strong><small>Nome, WhatsApp e aniversário</small></span>
+    <span class="profile-arrow" aria-hidden="true">→</span></button>
+   <div class="profile-expand" id="profileDataForm" inert><div class="profile-expand-inner">
+    <p class="muted">Esses dados ficam salvos na sua conta.</p>
+    <label>Nome</label><input id="pname" value="${esc(prof.name||'')}" placeholder="Seu nome" autocomplete="name">
+    <label>WhatsApp</label><input id="pphone" value="${esc(prof.phone||'')}" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel">
+    <label>Data de nascimento (opcional, pra gente lembrar do seu dia 🎂)</label>
+    <input id="pbirth" type="date" value="${esc(prof.birthday||'')}" autocomplete="bday">
+    <button class="btn" onclick="saveProfileUI()">Salvar perfil</button>
+    <p class="ok" id="profOk"></p>
+   </div></div>
+  </div>
+ </section>
+ <section class="profile-group" style="--i:3" aria-labelledby="profileGroupSuporte">
+  <h2 class="profile-group-title" id="profileGroupSuporte">Suporte</h2>
+  <div class="profile-list">
+   <a class="profile-item" href="privacidade.html">
+    <span class="profile-item-icon">${icons.shield}</span>
+    <span class="profile-item-text"><strong>Privacidade</strong><small>Como cuidamos dos seus dados</small></span>
+    <span class="profile-arrow" aria-hidden="true">→</span></a>
+   <a class="profile-item" href="termos.html">
+    <span class="profile-item-icon">${icons.doc}</span>
+    <span class="profile-item-text"><strong>Termos</strong><small>Regras de uso do Bella Agenda</small></span>
+    <span class="profile-arrow" aria-hidden="true">→</span></a>
+  </div>
+ </section>
+ <div id="ownerBox"></div></div>`;
+ window.scrollTo(0,0);
+ await mostrarDona(); /* logada: volta na hora, sem cartão da dona */
+}
+/* Meus dados e Apagar conta abrem no lugar, deslizando com a mesma
+   molinha dos blocos do painel; fechado, o formulário não recebe toque
+   nem foco (inert). */
+function toggleProfileSection(id,btn){
+ const box=$(id);if(!box)return;
+ const open=box.classList.toggle('open');
+ box.inert=!open;
+ btn.setAttribute('aria-expanded',String(open));
+ btn.classList.toggle('open',open);
+ if(open){const menos=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(()=>box.scrollIntoView({behavior:menos?'auto':'smooth',block:'nearest'}),menos?0:90);}
+}
+function updateProfileHead(name){
+ const clean=String(name||'').trim();
+ const title=$('profileName'),initial=$('profileInitial'),sub=$('profileSub');
+ if(title)title.textContent=clean||'Olá ♡';
+ if(initial)initial.textContent=clean?clean[0].toUpperCase():'♡';
+ if(sub&&!customer)sub.textContent=clean?'Dados salvos neste aparelho':'Entre para guardar seus agendamentos';
 }
 async function saveProfileUI(){
  const name=$('pname').value.trim(),phone=$('pphone').value.trim(),birthday=$('pbirth').value;
@@ -399,7 +492,9 @@ async function saveProfileUI(){
    body:JSON.stringify({name,phone,birthday})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok){$('profOk').textContent='';toastAviso(d.error||'Não foi possível salvar.','erro');return;}
-  customer=d.customer;$('profOk').textContent='Perfil salvo na sua conta ✓';return;}
+  customer=d.customer;updateProfileHead(customer.name);
+  $('profOk').textContent='Perfil salvo na sua conta ✓';return;}
+ updateProfileHead(name);
  $('profOk').textContent='Perfil salvo neste aparelho ✓';}
 
 

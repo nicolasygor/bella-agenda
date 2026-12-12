@@ -588,11 +588,89 @@ a.entry-btn{text-decoration:none}
 .entry-view form{display:flex;flex-direction:column;flex:1}
 .welcome-modal .entry-view h2.center{margin:4px 12px 6px}
 .welcome-privacy{margin:14px 6px 2px;font-size:13px}
+/* perfil sem logar: mesma entrada limpa geral, dentro da aba Perfil —
+   arte, título curto, botões grandes descidos e legal embaixo, sem
+   lista de itens nem formulário solto */
+.profile-entry-screen{max-width:480px;margin:0 auto;display:flex;flex-direction:column;
+ min-height:calc(100dvh - 138px - env(safe-area-inset-bottom))}
+.profile-entry-screen .entry-art svg{width:min(300px,80vw);max-height:30dvh}
+.profile-entry-screen #ownerBox{margin-top:18px}
 .account-card{display:flex;align-items:center;gap:14px}
 .account-card h3{margin:0 0 2px;color:var(--vinho-escuro)}
 .account-card .badge{margin-left:auto;flex:none}
 .btn.danger{color:#b00020;border-color:#f0c9c4}
 .btn.danger:hover{background:#fdecec}
+
+/* ---------- Meu perfil da cliente LOGADA: grupos com lista ----------
+   Ideia da referência, nas cores do Bella: cartão com inicial, nome e
+   e-mail no topo; grupos Conta, Preferências e Suporte com título
+   pequeno e itens de ícone + texto + seta, separados por linha fina,
+   dentro de cartões arredondados. Só itens reais, tudo dela ali.
+   Sem logar, o perfil é a entrada limpa (.profile-entry-screen). */
+.profile-head,.profile-group{animation:rise .55s var(--ease-elastico-suave) both;
+ animation-delay:calc(var(--i,0)*70ms)}
+.profile-head{padding:22px;background:linear-gradient(145deg,#fff 45%,#fdf1e7);
+ border-color:#ecd7c8}
+.profile-avatar{width:64px;height:64px;border-radius:50%;flex:none;
+ display:flex;align-items:center;justify-content:center;
+ background:linear-gradient(150deg,#a8435a,var(--vinho) 62%,var(--vinho-escuro));
+ color:#fff8f0;font-size:27px;font-weight:600;
+ box-shadow:0 12px 26px rgba(92,26,38,.28),inset 0 1px 0 rgba(255,248,240,.45)}
+.profile-head-text{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.profile-head-text h2{margin:0;font-size:24px;line-height:1.15;overflow-wrap:anywhere}
+.profile-head-sub{font-family:system-ui,sans-serif;font-size:14px;color:var(--texto-suave);
+ line-height:1.4;overflow-wrap:anywhere}
+.profile-status{margin-top:5px}
+.profile-group{margin:22px 0 0}
+.profile-group-title{margin:0 4px 9px;font-family:system-ui,sans-serif;
+ font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+ color:#a06a5a}
+.profile-list{background:#fff;border:1px solid #f0e0d4;border-radius:var(--r-xl);
+ box-shadow:var(--sombra);overflow:hidden}
+.profile-item{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;
+ padding:13px 18px;background:#fff;border:0;color:var(--vinho-escuro);
+ font-family:system-ui,sans-serif;text-align:left;text-decoration:none;
+ transition:background .3s var(--ease),transform .25s var(--ease-elastico-suave)}
+.profile-list>.profile-item:not([hidden])~.profile-item{border-top:1px solid #f3e4d8}
+.profile-item[hidden]{display:none!important}
+.profile-item:hover{background:#fdf6ef;opacity:1}
+.profile-item:active{transform:scale(.99,.965);background:#fdf1e7}
+.profile-item:focus-visible{outline-offset:-3px}
+.profile-item-icon{width:44px;height:44px;border-radius:50%;flex:none;
+ display:flex;align-items:center;justify-content:center;
+ background:#fdf1e7;border:1px solid #f0ddd0;color:var(--vinho);
+ transition:background .3s var(--ease),transform .35s var(--ease-pop)}
+.profile-item:hover .profile-item-icon{background:var(--rosa);transform:scale(1.06)}
+.profile-item-icon svg{width:22px;height:22px}
+.profile-item-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.profile-item-text strong{font-size:16px;font-weight:650;line-height:1.25}
+.profile-item-text small{font-size:13px;line-height:1.35;color:var(--texto-suave)}
+.profile-arrow{flex:none;width:34px;height:34px;border-radius:50%;
+ display:flex;align-items:center;justify-content:center;
+ background:#fdf6ef;border:1px solid #f0ddd0;color:var(--vinho);
+ font-size:17px;line-height:1;
+ transition:transform .45s var(--ease-pop),background .3s var(--ease)}
+.profile-item:hover .profile-arrow{background:var(--rosa);transform:translateX(2px)}
+.profile-item.open .profile-arrow{transform:rotate(90deg);background:var(--rosa)}
+.profile-item.danger{color:#b00020}
+.profile-item.danger .profile-item-icon{color:#b00020;background:#fdecec;border-color:#f0c9c4}
+.profile-item.danger:hover{background:#fff7f7}
+/* formulário que abre no lugar (Meus dados / Apagar conta), com a
+   mesma molinha dos blocos minimizáveis do painel */
+.profile-expand{display:grid;grid-template-rows:0fr;opacity:0;
+ transition:grid-template-rows .55s var(--ease-elastico-suave),opacity .35s var(--ease)}
+.profile-expand.open{grid-template-rows:1fr;opacity:1;border-top:1px solid #f3e4d8}
+.profile-expand-inner{min-height:0;overflow:hidden;padding:0 18px;
+ transition:padding .45s var(--ease-elastico-suave)}
+.profile-expand.open .profile-expand-inner{padding:16px 18px 20px}
+.profile-expand-inner .muted{margin-top:0}
+.profile-expand-inner .btn{margin-top:6px}
+@media(max-width:380px){
+ .profile-head{padding:19px}
+ .profile-avatar{width:56px;height:56px;font-size:24px}
+ .profile-item{padding:12px 15px;gap:12px}
+ .profile-expand-inner{padding-left:15px;padding-right:15px}
+ .profile-expand.open .profile-expand-inner{padding-left:15px;padding-right:15px}}
 /* avaliações, cupom/vale e fila de espera */
 .stars{color:#c98a2d;letter-spacing:2px;font-size:17px}
 .stars.big{font-size:30px}
