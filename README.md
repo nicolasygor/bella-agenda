@@ -152,6 +152,27 @@ npm test           # teste da API
   O envio fica registrado (`confirmation_sent_at`/`reminder_sent_at`), pronto
   para automação futura via API oficial do WhatsApp.
 
+- **Avaliações:** depois do atendimento concluído, a cliente avalia de 1 a 5
+  estrelas com comentário opcional pelo link do agendamento, uma vez por
+  agendamento. Nota média e avaliações aparecem na página do salão e no
+  painel. Nunca são inventadas.
+- **Cupons (Serviços):** a dona cria cupom com código, desconto em % ou R$,
+  validade, limite de uso e ativo/pausado. A cliente digita ao agendar (dá
+  para conferir o valor antes), o desconto fica gravado no agendamento e cai
+  no fluxo/relatório. Vencido, esgotado, pausado ou de outro salão é
+  recusado com aviso claro. Cancelar devolve o uso do cupom.
+- **Vale-presente (Serviços):** a dona cria vales com valor, código (ou gera
+  um), para quem, quem comprou e validade; a cliente usa o código ao
+  agendar como desconto até o saldo, e o que sobrar fica guardado. Painel
+  mostra criados, usos e saldo. Sem cobrança online por enquanto — a dona
+  vende e registra, estrutura pronta para pagamento futuro. Cancelar
+  devolve o saldo.
+- **Fila de espera:** sem horário bom, a cliente entra na fila na tela de
+  reserva com nome, WhatsApp, serviço/pacote e dia que quer. No painel
+  (Início), a dona vê a fila na ordem e chama pelo WhatsApp com mensagem
+  pronta, um toque; fica registrado quem já foi chamada. Estrutura pronta
+  para aviso automático futuro, sem fingir envio automático.
+
 ## Colocar no ar (quando o Nicolas aprovar)
 
 1. Criar repositório no GitHub e subir o código.

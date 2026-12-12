@@ -13,7 +13,7 @@
 const token=localStorage.getItem('ba_token');
 let me=null,salons=[],salon=null,panel=null,adminSalons=null;
 let tab='inicio',agendaFilter='hoje',agendaMode='lista',tableStatus='todos',tableQuery='',clientQuery='',reportPeriod='month',editingService=null,editingProf=null,editingPackage=null;
-let transferSalon=null,flashMsg='';
+let transferSalon=null,flashMsg='',editingCoupon=null,editingVoucher=null;
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -36,7 +36,7 @@ async function load(keepTab){
   render();
  }catch(e){location.href='auth.html';}}
 function setTab(t){tab=t;render();window.scrollTo({top:0,behavior:'smooth'});}
-async function pickSalon(id){salon=salons.find(s=>s.id===id);editingService=editingProf=null;
+async function pickSalon(id){salon=salons.find(s=>s.id===id);editingService=editingProf=editingCoupon=editingVoucher=null;
  panel=await api(`/api/salons/${salon.id}/panel?today=${todayIso()}`);editingPackage=null;render();}
 function render(){
  $('bottomNav').hidden=false;
@@ -79,7 +79,8 @@ function apptCard(a,actions=true){
  return `<div class="row" style="cursor:default"><span style="flex:1">
  <h3>${fmtDate(a.date)} · ${a.time} — ${esc(a.service_name)}</h3>
  <span class="muted">${esc(a.client_name)} · ${esc(a.client_phone)}${a.professional_name?' · '+esc(a.professional_name):''} · ${a.duration} min</span><br>
- <span class="badge st-${esc(a.status)}">${esc(a.status)}</span> ${payBadge(a)} <span class="price">${money(a.price_cents||0)}</span></span></div>
+ <span class="badge st-${esc(a.status)}">${esc(a.status)}</span> ${payBadge(a)} <span class="price">${money(a.price_cents||0)}</span>
+ ${a.discount_cents?`<span class="muted">de <s>${money(a.original_price_cents||a.price_cents)}</s>${a.coupon_code?' · cupom '+esc(a.coupon_code):''}${a.voucher_cents?' · vale '+money(a.voucher_cents):''}</span>`:''}</span></div>
  ${actions?`<div class="appt-actions">
  <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${phone}?text=${msg}">💬 WhatsApp</a>
  ${a.status==='pendente'?`<button class="btn small ghost" onclick="setStatus(${a.id},'confirmado')">Confirmar</button>`:''}
@@ -127,6 +128,33 @@ async function closeCash(){try{await api(`/api/salons/${salon.id}/cash-close`,
 async function reopenCash(){try{await api(`/api/salons/${salon.id}/cash-close?date=${todayIso()}`,
  {method:'DELETE'});await load(true);}
  catch(e){const el=$('cashErr');if(el)el.textContent=e.message;}}
+const starsDash=n=>'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
+function waitlistHtml(){const list=panel.waitlist||[];if(!list.length)return '';
+ return `<div class="panel"><h2>◷ Fila de espera (${list.length})</h2>
+ <p class="muted">Quando abrir vaga ou cancelar um horário, chame a primeira da fila — um toque abre o WhatsApp com a mensagem pronta.</p>
+ ${list.map((w,i)=>{const phone=w.client_phone.replace(/\D/g,'');
+  const msg=encodeURIComponent(`Olá ${w.client_name}! Aqui é do ${salon.name}. Abriu uma vaga para ${w.item_name} no dia ${w.desired_date.split('-').reverse().join('/')}${w.preferred_time?' perto das '+w.preferred_time:''}. Quer garantir esse horário? 💅`);
+  return `<div class="row" style="cursor:default"><span style="flex:1">
+  <h3>${i+1}ª · ${esc(w.client_name)} — ${esc(w.item_name)}</h3>
+  <span class="muted">quer ${fmtDate(w.desired_date)}${w.preferred_time?' · prefere '+esc(w.preferred_time):''} · ${esc(w.client_phone)}</span>
+  ${w.status==='chamada'?' <span class="badge st-confirmado">já chamada</span>':''}</span></div>
+  <div class="appt-actions">
+  <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${phone}?text=${msg}" onclick="waitlistStatus(${w.id},'chamada')">💬 Chamar no WhatsApp</a>
+  <button class="btn small ghost" onclick="waitlistStatus(${w.id},'agendou')">Já agendou</button>
+  <button class="btn small ghost" onclick="pedirConfirmacao('Remover da fila?','Ela sai da fila de espera.','Remover',()=>waitlistStatus(${w.id},'removida'))">Remover</button>
+  </div>`;}).join('')}</div>`;}
+async function waitlistStatus(id,status){try{await api(`/api/salons/${salon.id}/waitlist/${id}/status`,
+ {method:'POST',body:JSON.stringify({status})});if(status!=='chamada')await load(true);}
+ catch(e){toastAviso(e.message,'erro');}}
+function reviewsDashHtml(){const r=panel.reviews;if(!r)return '';
+ return `<div class="panel"><h2>♡ Avaliações das clientes</h2>
+ ${r.count?`<p class="reviews-avg"><span class="stars">${starsDash(r.average)}</span> <b>${String(r.average).replace('.',',')}</b>
+ <span class="muted">· ${r.count} avaliação(ões)</span></p>
+ ${r.reviews.slice(0,8).map(x=>`<div class="review"><span class="stars">${starsDash(x.rating)}</span>
+ <b>${esc(x.display_name)}</b> <span class="muted">${esc(x.service_name||'')}</span>
+ ${x.comment?`<p>${esc(x.comment)}</p>`:''}</div>`).join('')}`
+ :'<p class="muted">Ainda sem avaliações. Depois do atendimento concluído, a cliente avalia pelo link do agendamento dela.</p>'}
+ </div>`;}
 function inicioHtml(){const s=panel.summary,f=panel.cashflow;
  const maxDay=Math.max(1,...f.days.map(d=>d.paid_cents));
  return `<div class="stats">
@@ -148,7 +176,9 @@ function inicioHtml(){const s=panel.summary,f=panel.cashflow;
  <small>${d.date.slice(8)}/${d.date.slice(5,7)}</small></div>`).join('')}</div>
  <p class="muted">Pix ${money(f.by_method.pix)} · Cartão ${money(f.by_method.cartao)} · Dinheiro ${money(f.by_method.dinheiro)}</p>
  <p class="muted">O pagamento é registrado por você ao marcar “pago” no agendamento. Cobrança online da cliente fica para depois, com a sua conta.</p></div>
+ ${waitlistHtml()}
  ${comandaHtml()}
+ ${reviewsDashHtml()}
  <div class="panel"><h2>🔔 Lembretes de hoje/amanhã (${panel.reminders.length})</h2>
  <p class="muted">Um toque abre o WhatsApp da cliente com a mensagem pronta — o envio é seu, não automático.</p>
  ${panel.reminders.map(a=>apptCard(a,false)+`<div class="appt-actions">${waBtn(a,'confirmation','💬 Enviar confirmação')}${waBtn(a,'reminder','💬 Enviar lembrete')}</div>`).join('')
@@ -195,6 +225,8 @@ function agendaHtml(){
  <label>Profissional</label><select id="mprof"><option value="">Qualquer uma</option>${salon.professionals.filter(p=>p.active).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
  <div class="grid2"><span><label>Data</label><input type="date" id="mdate" value="${todayIso()}"></span>
  <span><label>Horário</label><input type="time" id="mtime" value="09:00"></span></div>
+ <div class="grid2"><span><label>Cupom (opcional)</label><input id="mcoupon" placeholder="BELLA10" style="text-transform:uppercase"></span>
+ <span><label>Vale-presente (opcional)</label><input id="mvoucher" placeholder="VALE-XXXXXX" style="text-transform:uppercase"></span></div>
  <button class="btn" onclick="manualBook()">Agendar</button><p class="err" id="merr"></p></details>`;}
 function tableHtml(rows){
  if(!rows.length)return '<div class="panel"><p class="muted">Nenhum agendamento encontrado.</p></div>';
@@ -396,7 +428,73 @@ function servicosHtml(){
  <label>Quem folga</label><select id="fprof"><option value="">Salão inteiro</option>
  ${salon.professionals.map(pr=>`<option value="${pr.id}">${esc(pr.name)}</option>`).join('')}</select>
  <label>Motivo (opcional)</label><input id="freason" placeholder="Ex.: feriado, férias">
- <button class="btn ghost" onclick="addTimeOff()">Marcar folga</button><p class="err" id="ferr"></p></div>`;}
+ <button class="btn ghost" onclick="addTimeOff()">Marcar folga</button><p class="err" id="ferr"></p></div>${couponsHtml()}${vouchersHtml()}`;}
+function couponsHtml(){const list=panel.coupons||[];const c=editingCoupon?list.find(x=>x.id===editingCoupon):null;
+ return `<div class="panel"><h2>🎟️ Cupons de desconto</h2>
+ <p class="muted">A cliente digita o código ao agendar e o desconto já entra no valor.</p>
+ ${list.map(x=>`<p><b>${esc(x.code)}</b> <span class="badge">${x.kind==='percent'?x.value+'%':'R$ '+(x.value/100).toFixed(2).replace('.',',')}</span>
+ <span class="muted">usado ${x.used_count}${x.max_uses!=null?' de '+x.max_uses:''} vez(es)${x.expires_date?' · vale até '+x.expires_date.split('-').reverse().join('/'):''}${x.active?'':' · pausado'}</span><br>
+ <button class="btn small ghost" onclick="editingCoupon=${x.id};render()">Editar</button>
+ <button class="btn small ghost" onclick="toggleCoupon(${x.id},${x.active?0:1})">${x.active?'Pausar':'Ativar'}</button>
+ <button class="btn small ghost" onclick="pedirConfirmacao('Excluir este cupom?','Ele para de funcionar para as clientes.','Excluir cupom',()=>delCoupon(${x.id}))">Excluir</button></p>`).join('')
+ ||'<p class="muted">Nenhum cupom ainda. Crie o primeiro aqui embaixo.</p>'}
+ <h3>${c?'Editar cupom':'Novo cupom'}</h3>
+ <div class="grid2"><span><label>Código</label><input id="cpcode" value="${c?esc(c.code):''}" placeholder="Ex.: BELLA10 (vazio gera um)" style="text-transform:uppercase"></span>
+ <span><label>Tipo</label><select id="cpkind"><option value="percent" ${c&&c.kind==='percent'?'selected':''}>Porcentagem (%)</option>
+ <option value="fixed" ${c&&c.kind==='fixed'?'selected':''}>Valor em R$</option></select></span></div>
+ <div class="grid2"><span><label>Desconto</label><input id="cpvalue" type="number" step="0.01" value="${c?(c.kind==='percent'?c.value:c.value/100):''}" placeholder="10"></span>
+ <span><label>Limite de uso (vazio = ilimitado)</label><input id="cpmax" type="number" value="${c&&c.max_uses!=null?c.max_uses:''}" placeholder="Ex.: 20"></span></div>
+ <label>Validade (opcional)</label><input id="cpexp" type="date" value="${c?esc(c.expires_date||''):''}">
+ ${c?`<label><input type="checkbox" id="cpactive" style="width:auto" ${c.active?'checked':''}> Cupom ativo</label><br>`:''}
+ <button class="btn" onclick="saveCoupon()">${c?'Salvar cupom':'Criar cupom'}</button>
+ ${c?'<button class="btn ghost" onclick="editingCoupon=null;render()">Cancelar edição</button>':''}
+ <p class="err" id="cperr"></p></div>`;}
+async function saveCoupon(){try{const body={code:$('cpcode').value,kind:$('cpkind').value,
+ value:+$('cpvalue').value,max_uses:$('cpmax').value,expires_date:$('cpexp').value,
+ active:editingCoupon?($('cpactive').checked?1:0):1};
+ const d=await api(`/api/salons/${salon.id}/coupons${editingCoupon?'/'+editingCoupon:''}`,
+ {method:editingCoupon?'PUT':'POST',body:JSON.stringify(body)});
+ editingCoupon=null;await load(true);toastAviso('Cupom '+d.code+' salvo ✓');}
+ catch(e){$('cperr').textContent=e.message;}}
+async function toggleCoupon(id,active){const c=(panel.coupons||[]).find(x=>x.id===id);if(!c)return;
+ try{await api(`/api/salons/${salon.id}/coupons/${id}`,{method:'PUT',body:JSON.stringify(
+ {code:c.code,kind:c.kind,value:c.kind==='percent'?c.value:c.value/100,max_uses:c.max_uses,expires_date:c.expires_date,active})});
+ await load(true);}catch(e){toastAviso(e.message,'erro');}}
+async function delCoupon(id){await api(`/api/salons/${salon.id}/coupons/${id}`,{method:'DELETE'});editingCoupon=null;load(true);}
+function vouchersHtml(){const list=panel.gift_vouchers||[];const v=editingVoucher?list.find(x=>x.id===editingVoucher):null;
+ return `<div class="panel"><h2>🎁 Vale-presente</h2>
+ <p class="muted">Você vende e registra aqui; a cliente usa o código ao agendar e o saldo que sobrar fica guardado. Cobrança online fica para depois.</p>
+ ${list.map(x=>`<p><b>${esc(x.code)}</b> <span class="price">${money(x.balance_cents)}</span>
+ <span class="muted">de ${money(x.amount_cents)}${x.recipient_name?' · para '+esc(x.recipient_name):''}${x.buyer_name?' · comprado por '+esc(x.buyer_name):''}${x.expires_date?' · vale até '+x.expires_date.split('-').reverse().join('/'):''}${x.active?'':' · pausado'}</span>
+ ${x.uses&&x.uses.length?`<br><span class="muted">Usos: ${x.uses.map(u=>money(u.amount_cents)+(u.reversed?' (devolvido)':'')).join(' · ')}</span>`:''}<br>
+ <button class="btn small ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(x.code)}');toastAviso('Código copiado ✓')">Copiar código</button>
+ <button class="btn small ghost" onclick="editingVoucher=${x.id};render()">Editar</button>
+ <button class="btn small ghost" onclick="toggleVoucher(${x.id},${x.active?0:1})">${x.active?'Pausar':'Ativar'}</button>
+ ${x.balance_cents===x.amount_cents?`<button class="btn small ghost" onclick="pedirConfirmacao('Excluir este vale?','O código para de funcionar.','Excluir vale',()=>delVoucher(${x.id}))">Excluir</button>`:''}</p>`).join('')
+ ||'<p class="muted">Nenhum vale-presente ainda. Crie o primeiro aqui embaixo.</p>'}
+ <h3>${v?'Editar vale':'Novo vale-presente'}</h3>
+ ${v?'':`<div class="grid2"><span><label>Valor (R$)</label><input id="gvamount" type="number" step="0.01" placeholder="100,00"></span>
+ <span><label>Código</label><input id="gvcode" placeholder="Vazio gera um código" style="text-transform:uppercase"></span></div>`}
+ <div class="grid2"><span><label>Para quem</label><input id="gvto" value="${v?esc(v.recipient_name):''}" placeholder="Nome de quem ganhou"></span>
+ <span><label>Quem comprou</label><input id="gvfrom" value="${v?esc(v.buyer_name):''}" placeholder="Nome de quem pagou"></span></div>
+ <label>Validade (opcional)</label><input id="gvexp" type="date" value="${v?esc(v.expires_date||''):''}">
+ ${v?`<label><input type="checkbox" id="gvactive" style="width:auto" ${v.active?'checked':''}> Vale ativo</label><br>`:''}
+ <button class="btn" onclick="saveVoucher()">${v?'Salvar vale':'Criar vale-presente'}</button>
+ ${v?'<button class="btn ghost" onclick="editingVoucher=null;render()">Cancelar edição</button>':''}
+ <p class="err" id="gverr"></p></div>`;}
+async function saveVoucher(){try{let d;
+ if(editingVoucher){d=await api(`/api/salons/${salon.id}/gift-vouchers/${editingVoucher}`,
+  {method:'PUT',body:JSON.stringify({recipient_name:$('gvto').value,buyer_name:$('gvfrom').value,
+   expires_date:$('gvexp').value,active:$('gvactive').checked?1:0})});}
+ else{d=await api(`/api/salons/${salon.id}/gift-vouchers`,{method:'POST',body:JSON.stringify(
+  {amount:+$('gvamount').value,code:$('gvcode').value,recipient_name:$('gvto').value,
+   buyer_name:$('gvfrom').value,expires_date:$('gvexp').value})});}
+ editingVoucher=null;await load(true);toastAviso('Vale '+d.code+' salvo ✓');}
+ catch(e){$('gverr').textContent=e.message;}}
+async function toggleVoucher(id,active){try{await api(`/api/salons/${salon.id}/gift-vouchers/${id}`,
+ {method:'PUT',body:JSON.stringify({active})});await load(true);}catch(e){toastAviso(e.message,'erro');}}
+async function delVoucher(id){try{await api(`/api/salons/${salon.id}/gift-vouchers/${id}`,{method:'DELETE'});
+ editingVoucher=null;load(true);}catch(e){toastAviso(e.message,'erro');}}
 function reportsHtml(){const r=panel.reports[reportPeriod];
  const labels={week:'Últimos 7 dias',month:'Este mês',next7:'Próximos 7 dias'};
  const maxS=Math.max(1,...r.by_service.map(x=>x.count)),maxP=Math.max(1,...r.by_professional.map(x=>x.count));
@@ -411,6 +509,8 @@ function reportsHtml(){const r=panel.reports[reportPeriod];
  <div class="stat"><small>Previsto</small><b>${money(r.total_cents)}</b></div>
  <div class="stat"><small>Recebido</small><b>${money(r.paid_cents)}</b></div>
  <div class="stat"><small>A receber</small><b>${money(r.pending_cents)}</b><span class="sub">${r.cancelled} cancelado(s)</span></div></div>
+ ${r.discount_cents?`<p class="muted">Descontos no período: <b>${money(r.discount_cents)}</b>
+ (cupons ${money(r.coupon_discount_cents||0)} · vale-presente ${money(r.voucher_cents||0)}) sobre ${money(r.original_cents||r.total_cents)} sem desconto.</p>`:''}
  <h3>Por serviço</h3>${bars(r.by_service,maxS)}
  <h3>Por profissional</h3>${bars(r.by_professional,maxP)}</div>`;}
 function perfilHtml(){

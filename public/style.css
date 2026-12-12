@@ -488,3 +488,17 @@ body.modal-aberto{overflow:hidden}
 .account-card .badge{margin-left:auto;flex:none}
 .btn.danger{color:#b00020;border-color:#f0c9c4}
 .btn.danger:hover{background:#fdecec}
+/* avaliações, cupom/vale e fila de espera */
+.stars{color:#c98a2d;letter-spacing:2px;font-size:17px}
+.stars.big{font-size:30px}
+.rating-badge{background:rgba(255,248,238,.92);color:#7a1f2b}
+.reviews-avg{font-size:17px;margin:4px 0 10px}
+.review{border-top:1px solid rgba(122,31,43,.12);padding:10px 0}
+.review p{margin:4px 0 0;color:#5b4a42}
+.discount-line{display:block;background:#fdf1e7;border:1px solid rgba(201,138,45,.35);
+ border-radius:24px;padding:12px 16px;margin:10px 0}
+.star-pick{display:flex;gap:6px;margin:8px 0}
+.star-pick button{width:52px;height:52px;border-radius:50%;border:1px solid rgba(122,31,43,.25);
+ background:#fff8ee;color:#c98a2d;font-size:28px;cursor:pointer;transition:transform .15s}
+.star-pick button:hover{transform:scale(1.12)}
+.waitlist-fold{margin-top:14px}

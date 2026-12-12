@@ -353,6 +353,14 @@ function startHeroVideos(){
   const head=$('salonHead');if(head)heroObserver.observe(head);}
  play();
 }
+const stars=n=>'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
+function reviewsHtml(){const r=salon.reviews;if(!r||!r.count)return '';
+ return `<h2>♡ O que as clientes dizem</h2><div class="panel reviews-box">
+ <p class="reviews-avg"><span class="stars">${stars(r.average)}</span> <b>${String(r.average).replace('.',',')}</b>
+ <span class="muted">· ${r.count} avaliação(ões)</span></p>
+ ${r.reviews.slice(0,6).map(x=>`<div class="review"><span class="stars">${stars(x.rating)}</span>
+ <b>${esc(x.display_name)}</b> <span class="muted">${esc(x.service_name||'')}</span>
+ ${x.comment?`<p>${esc(x.comment)}</p>`:''}</div>`).join('')}</div>`;}
 function cats(){return['Todos',...new Set(salon.services.map(s=>s.category))];}
 function filtered(){return salon.services.filter(s=>(cat==='Todos'||s.category===cat)&&(s.name+' '+s.description).toLowerCase().includes(query.toLowerCase()));}
 /* Tela inicial: monta uma vez; buscar/trocar categoria só troca as listas,
@@ -371,6 +379,7 @@ function showHome(back){
    <div class="logo light">✿ ${esc(salon.name.toUpperCase())}<small>BELEZA QUE TE CONECTA</small></div>
    <h1 class="light">Olá,<br>que bom te ver aqui</h1>
    <p class="salon-head-sub">${esc(salon.description||'Reserve seus serviços de beleza de forma fácil e rápida.')}</p>
+   ${salon.reviews&&salon.reviews.count?`<p><span class="badge rating-badge">★ ${String(salon.reviews.average).replace('.',',')} · ${salon.reviews.count} avaliação(ões)</span></p>`:''}
    ${isDemo()?'<p><span class="badge demo">Demonstração — preços de exemplo</span></p>':''}
    <input class="search" id="q" placeholder="⌕  Qual serviço você gostaria hoje?" value="${esc(query)}">
   </div>
@@ -381,6 +390,7 @@ function showHome(back){
  <div class="rec" id="rec"></div>
  <h2 id="servicos">Serviços</h2>
  <div id="list"></div>
+ <div id="reviews">${reviewsHtml()}</div>
  <p class="muted center">${esc(salon.address||'')}</p></div>`;
  $('q').oninput=e=>{query=e.target.value;renderLists();};
  renderLists();
@@ -444,6 +454,16 @@ function renderBook(){
  <label>Nome</label><input id="cname" placeholder="Seu nome" autocomplete="name" value="${esc(prof.name||'')}">
  <label>WhatsApp</label><input id="cphone" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel" value="${esc(prof.phone||'')}">
  <label>Data de nascimento (opcional 🎂)</label><input id="cbirth" type="date" autocomplete="bday" value="${esc(prof.birthday||'')}">
+ <h2>Cupom ou vale-presente</h2>
+ <div class="grid2"><span><label>Cupom de desconto</label><input id="couponCode" placeholder="Ex.: BELLA10" autocomplete="off" style="text-transform:uppercase"></span>
+ <span><label>Vale-presente</label><input id="voucherCode" placeholder="Ex.: VALE-XXXXXX" autocomplete="off" style="text-transform:uppercase"></span></div>
+ <button class="btn ghost" type="button" onclick="checkDiscount()">Aplicar e ver o valor</button>
+ <p id="discountBox"></p>
+ <details class="fold waitlist-fold"><summary>◷ Não achou um horário bom? Entre na fila de espera</summary>
+ <p class="muted">A gente te chama no WhatsApp se abrir uma vaga para <b>${esc(sel.name)}</b> no dia escolhido acima.</p>
+ <label>Horário que prefere (opcional)</label><input id="waitTime" type="time">
+ <button class="btn ghost" type="button" onclick="joinWaitlist()">Entrar na fila de espera</button>
+ <p class="ok" id="waitOk"></p></details>
  <p class="err" id="err"></p>
  <button class="btn" id="confirmBtn" onclick="confirmBook()">Continuar ›</button></div>`;
  window.scrollTo(0,0);
@@ -478,11 +498,34 @@ function pickProf(btn){
  document.querySelectorAll('#profs .prof').forEach(b=>b.classList.toggle('on',b===btn));
  loadSlots();
 }
+async function checkDiscount(){
+ const box=$('discountBox');box.innerHTML='<span class="muted">Conferindo…</span>';
+ const r=await fetch(`/api/public/s/${slug}/validate-discount`,{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,date:selDate,
+   coupon_code:$('couponCode').value,voucher_code:$('voucherCode').value})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){box.innerHTML='';toastAviso(d.error||'Código inválido.','erro');$('err').textContent=d.error||'';return;}
+ $('err').textContent='';
+ box.innerHTML=d.discount_cents?`<span class="discount-line">De <s>${money(d.original_price_cents)}</s> por <b>${money(d.final_cents)}</b>
+  <span class="muted">(desconto de ${money(d.discount_cents)}${d.voucher_balance_after!=null&&d.voucher_cents?` · sobra ${money(d.voucher_balance_after)} no vale`:''})</span></span>`
+  :'<span class="muted">Digite um cupom ou vale-presente para aplicar.</span>';}
+async function joinWaitlist(){
+ const name=$('cname').value.trim(),phone=$('cphone').value.trim();
+ if(!name||phone.replace(/\D/g,'').length<8){$('err').textContent='Para entrar na fila, preencha seu nome e WhatsApp aqui em cima.';
+  $('cname').scrollIntoView({behavior:'smooth',block:'center'});return;}
+ const r=await fetch(`/api/public/s/${slug}/waitlist`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},
+  body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,
+   desired_date:selDate,preferred_time:$('waitTime')?$('waitTime').value:'',client_name:name,client_phone:phone})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){toastAviso(d.error||'Não foi possível entrar na fila.','erro');return;}
+ saveProfile(name,phone,$('cbirth')?$('cbirth').value:'');
+ $('waitOk').textContent=d.already?'Você já está na fila desse dia ✓':'Pronto! Você entrou na fila de espera ✓ Se abrir vaga, te chamamos no WhatsApp.';
+ toastAviso('Você entrou na fila de espera ✓');}
 async function confirmBook(){
  if(!selTime){$('err').textContent='Escolha um horário livre.';
   $('times').scrollIntoView({behavior:'smooth',block:'center'});return;}
  const btn=$('confirmBtn');btn.disabled=true;btn.style.opacity='.6';btn.textContent='Confirmando…';
- const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:''})});
+ const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:'',coupon_code:$('couponCode')?$('couponCode').value:'',voucher_code:$('voucherCode')?$('voucherCode').value:''})});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){btn.disabled=false;btn.style.opacity='';btn.textContent='Continuar ›';
   $('err').textContent=d.error||'Não foi possível agendar.';
@@ -503,6 +546,7 @@ async function confirmBook(){
  <p class="muted rise" style="--d:.35s">Te esperamos no ${esc(d.salon)}.</p></div>
  <div class="panel rise" style="--d:.45s">
  <p>📅 ${esc(dateBR)}</p><p>◷ ${esc(d.time)}</p><p>✿ ${esc(d.service)}</p>
+ ${d.discount_cents?`<p>🎟️ De <s>${money(d.original_price_cents)}</s> por <b>${money(d.price_cents)}</b> <span class="muted">(desconto de ${money(d.discount_cents)}${d.voucher_balance_after!=null&&d.voucher_cents?` · sobra ${money(d.voucher_balance_after)} no vale-presente`:''})</span></p>`:`<p>💰 ${money(d.price_cents)}</p>`}
  ${d.professional?`<p>♡ ${esc(d.professional)}</p>`:''}${d.address?`<p>⌖ ${esc(d.address)}</p>`:''}</div>
  <a class="btn rise" style="--d:.55s;background:#25d366;box-shadow:0 8px 22px rgba(37,211,102,.3)" target="_blank" rel="noopener" href="${waUrl}" onclick="recordNotice(${d.id},'${d.token}','confirmation')">💬 Receber aviso no WhatsApp</a>
  <p class="muted center rise" style="--d:.6s">Um toque abre o WhatsApp com a confirmação pronta para enviar${salonPhone?' ao salão':' e guardar'}.</p>

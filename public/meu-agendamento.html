@@ -12,7 +12,13 @@ ${a.professional_name?`<p>♡ ${esc(a.professional_name)}</p>`:''}<p>⌖ ${esc(a
 <p><span class="badge">${esc(a.status)}</span></p></div>
 ${msg?`<p class="ok">${esc(msg)}</p>`:''}<p class="err" id="err"></p>
 ${a.status!=='cancelado'?`<p><a class="btn" style="background:#25d366" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent('Meu horário no '+a.salon_name+': '+a.service_name+' em '+a.date.split('-').reverse().join('/')+' às '+a.time+'. Link: '+location.href)}" onclick="recordNotice()">💬 Receber aviso no WhatsApp</a></p>`:''}
-${a.status!=='cancelado'?`<h2>Remarcar</h2><label>Nova data</label><input type="date" id="nd" value="${a.date}">
+${a.review?`<div class="panel center"><h2>Obrigada pela avaliação!</h2><p class="stars big">${'★'.repeat(a.review.rating)}${'☆'.repeat(5-a.review.rating)}</p>${a.review.comment?`<p>${esc(a.review.comment)}</p>`:''}</div>`:''}
+${a.can_review?`<div class="panel"><h2>Como foi seu atendimento?</h2>
+<p class="muted">Toque nas estrelas e, se quiser, deixe um comentário.</p>
+<div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" onclick="pickStars(${n})" aria-label="${n} estrela(s)">☆</button>`).join('')}</div>
+<label>Comentário (opcional)</label><textarea id="revComment" rows="3" maxlength="400" placeholder="Conte como foi 💅"></textarea>
+<button class="btn" onclick="sendReview()">Enviar avaliação</button></div>`:''}
+${a.status!=='cancelado'&&a.status!=='concluido'?`<h2>Remarcar</h2><label>Nova data</label><input type="date" id="nd" value="${a.date}">
 <label>Novo horário</label><input type="time" id="nt" value="${a.time}">
 <button class="btn" onclick="resched()">Remarcar</button><p></p>
 <button class="btn ghost" onclick="cancelAppt()">Cancelar meu horário</button>`:''}
@@ -22,6 +28,14 @@ const d=await r.json();if(!r.ok){$('err').textContent=d.error;return;}a.date=d.d
 async function cancelAppt(){if(!await confirmarAviso({titulo:'Cancelar seu horário?',mensagem:'Esse horário vai ser cancelado e fica livre para outra cliente.',acao:'Cancelar horário'}))return;
 const r=await fetch(`/api/public/appointment/${id}/cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});
 if(r.ok){a.status='cancelado';render('Horário cancelado.');}}
+let revStars=0;
+function pickStars(n){revStars=n;document.querySelectorAll('#starPick button').forEach(b=>b.textContent=+b.dataset.n<=n?'★':'☆');}
+async function sendReview(){if(!revStars){$('err').textContent='Escolha de 1 a 5 estrelas.';return;}
+const r=await fetch(`/api/public/appointment/${id}/review`,{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({token:t,rating:revStars,comment:$('revComment').value})});
+const d=await r.json().catch(()=>({}));
+if(!r.ok){$('err').textContent=d.error||'Não foi possível avaliar.';return;}
+toastAviso('Avaliação enviada, obrigada! ✓');load();}
 function recordNotice(){fetch(`/api/public/appointment/${id}/notice`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,kind:'confirmation'})}).catch(()=>{});}
 load();
 </script></body></html>
