@@ -128,6 +128,31 @@ function heroVideosAllowed(){
  const c=navigator.connection;
  if(c&&(c.saveData||/^(slow-)?2g$/.test(c.effectiveType||'')))return false;
  return true;}
+/* Vídeo do produto (serviço/pacote): toca mudo em loop no cartão, com a
+   foto embaixo de reserva — se o vídeo falhar, ele some e fica a foto.
+   Quem prefere menos movimento ou economiza dados fica só na foto.
+   Tocar no cartão continua abrindo o agendamento. */
+function itemMedia(x,cls){
+ const photo=x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:'';
+ if(!x.video_url||!heroVideosAllowed())
+  return `<span class="item-media ${cls}">${photo}</span>`;
+ return `<span class="item-media ${cls}">${photo}<video class="item-video" src="${esc(x.video_url)}"${x.photo_url?` poster="${esc(x.photo_url)}"`:''} muted playsinline loop autoplay preload="metadata" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;}
+let itemVideoObserver=null;
+function observeItemVideos(){
+ const vids=[...document.querySelectorAll('.item-video')];
+ if(!vids.length)return;
+ if(itemVideoObserver)itemVideoObserver.disconnect();
+ if(!window.IntersectionObserver){vids.forEach(v=>v.play().catch(()=>{}));return;}
+ // fora da tela, pausa (bateria/dados); na tela, toca
+ itemVideoObserver=new IntersectionObserver(es=>{es.forEach(e=>{
+  if(e.isIntersecting&&!document.hidden)e.target.play().catch(()=>{});
+  else e.target.pause();});},{threshold:.2});
+ vids.forEach(v=>itemVideoObserver.observe(v));}
+document.addEventListener('visibilitychange',()=>{
+ document.querySelectorAll('.item-video').forEach(v=>{
+  if(document.hidden)v.pause();
+  else{const r=v.getBoundingClientRect();
+   if(r.bottom>0&&r.top<innerHeight)v.play().catch(()=>{});}});});
 function startHeroVideos(){
  clearTimeout(heroTimer);if(heroObserver){heroObserver.disconnect();heroObserver=null;}
  const vid=$('heroVideo'),vids=(salon&&salon.hero_videos)||[];
@@ -205,7 +230,7 @@ function renderPacks(){
  const packs=(salon.packages||[]).filter(pk=>!query||(pk.name+' '+pk.description+' '+(pk.service_names||[]).join(' ')).toLowerCase().includes(query.toLowerCase()));
  box.innerHTML=packs.length?`<h2>✿ Pacotes em destaque</h2>
  <div class="packs">${packs.map((pk,i)=>`<button class="pack" style="--i:${i}" onclick="bookPackage(${pk.id})">
- ${pk.photo_url?`<img src="${esc(pk.photo_url)}" alt="">`:''}
+ ${itemMedia(pk,'pack-media')}
  <span class="pack-b"><span class="badge">Pacote</span>
  <h3>${esc(pk.name)}</h3>
  <span class="muted">${esc(pk.description)}</span>
@@ -217,9 +242,10 @@ function renderLists(){
  renderPacks();
  const list=filtered();
  const rec=$('rec'),box=$('list');if(!rec||!box)return;
- rec.innerHTML=list.slice(0,4).map((s,i)=>`<button class="card" style="--i:${i}" onclick="book(${s.id})">${s.photo_url?`<img src="${esc(s.photo_url)}" alt="">`:''}<div class="b"><h3>${esc(s.name)}</h3><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></div></button>`).join('')||'<p class="muted">Nenhum serviço encontrado.</p>';
- box.innerHTML=list.map((s,i)=>`<button class="row" style="--i:${i}" onclick="book(${s.id})">${s.photo_url?`<img src="${esc(s.photo_url)}" alt="">`:'<img alt="">'}<span><h3>${esc(s.name)}</h3><span class="muted">${esc(s.description)}</span><br><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></span><span class="plus">+</span></button>`).join('');
+ rec.innerHTML=list.slice(0,4).map((s,i)=>`<button class="card" style="--i:${i}" onclick="book(${s.id})">${itemMedia(s,'card-media')}<div class="b"><h3>${esc(s.name)}</h3><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></div></button>`).join('')||'<p class="muted">Nenhum serviço encontrado.</p>';
+ box.innerHTML=list.map((s,i)=>`<button class="row" style="--i:${i}" onclick="book(${s.id})">${itemMedia(s,'row-media')}<span><h3>${esc(s.name)}</h3><span class="muted">${esc(s.description)}</span><br><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></span><span class="plus">+</span></button>`).join('');
  [rec,box].forEach(el=>{el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap');});
+ observeItemVideos();
 }
 function days(){const out=[],names=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],months=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
  for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=d.toISOString().slice(0,10);
@@ -237,7 +263,7 @@ function renderBook(){
  $('app').innerHTML=`<div class="screen">
  <p><a href="#" onclick="showHome(true);return false">← Voltar</a></p>
  <h1 style="font-size:28px">Reservar horário</h1>
- <div class="row">${sel.photo_url?`<img src="${esc(sel.photo_url)}" alt="">`:'<img alt="">'}<span><h3>${esc(sel.name)}${sel.isPackage?' <span class="badge">Pacote</span>':''}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span>${sel.isPackage&&(sel.service_names||[]).length?`<br><span class="muted">Inclui: ${sel.service_names.map(esc).join(' + ')}</span>`:''}</span></div>
+ <div class="row">${itemMedia(sel,'row-media')}<span><h3>${esc(sel.name)}${sel.isPackage?' <span class="badge">Pacote</span>':''}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span>${sel.isPackage&&(sel.service_names||[]).length?`<br><span class="muted">Inclui: ${sel.service_names.map(esc).join(' + ')}</span>`:''}</span></div>
  <h2>Escolha a data</h2>
  <div class="days" id="days">${days().map(d=>`<button class="day ${d.iso===selDate?'on':''}" data-date="${d.iso}" ${d.open?'':'disabled'} onclick="pickDay(this)">${d.dow}<b>${d.day}</b>${d.mon}</button>`).join('')}</div>
  <h2>Escolha o horário</h2>
@@ -256,6 +282,7 @@ function renderBook(){
  window.scrollTo(0,0);
  const on=document.querySelector('#days .day.on');
  if(on)on.scrollIntoView({block:'nearest',inline:'center'});
+ observeItemVideos();
  loadSlots();
 }
 async function loadSlots(){

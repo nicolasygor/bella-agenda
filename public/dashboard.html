@@ -256,14 +256,50 @@ async function saveBirthday(phone){const c=(panel.clients||[]).find(x=>x.phone==
  catch(e){alert(e.message);}}
 function renderClients(){const el=$('clientsBody');if(!el)return;
  el.innerHTML=clientsListHtml(panel.clients.filter(c=>!clientQuery||(c.name+' '+c.phone).toLowerCase().includes(clientQuery.toLowerCase())));}
+/* vídeo do produto (serviço/pacote): sobe da galeria/pasta ou por URL,
+   com prévia e excluir. A foto continua sendo a reserva na página. */
+function itemVideoFields(prefix,item){
+ const url=item&&item.video_url?item.video_url:'';
+ return `<label>🎬 Vídeo do produto (galeria/pasta, curto tipo story, até 15 MB)</label>
+ <input type="file" id="${prefix}video" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+  onchange="previewItemVideo('${prefix}')">
+ <label>ou URL do vídeo (.mp4, .webm ou .mov)</label>
+ <input id="${prefix}videourl" value="${esc(url)}" placeholder="https://.../video.mp4"
+  oninput="previewItemVideo('${prefix}')">
+ <div id="${prefix}videobox">${url?itemVideoPreviewHtml(url):''}</div>
+ <p class="muted">Com vídeo, ele toca mudo em loop no cartão da cliente; a foto fica de reserva. Sem vídeo, fica só a foto.</p>`;}
+function itemVideoPreviewHtml(url){
+ return `<div class="item-video-prev"><video src="${esc(url)}" muted playsinline loop autoplay preload="metadata"></video>
+ <span class="badge">🎬 vídeo do produto</span></div>`;}
+function previewItemVideo(prefix){
+ const box=$(prefix+'videobox'),file=$(prefix+'video').files[0],url=$(prefix+'videourl').value.trim();
+ if(file){box.innerHTML=itemVideoPreviewHtml(URL.createObjectURL(file))
+  +'<button type="button" class="btn small ghost" onclick="clearItemVideo(\''+prefix+'\')">Excluir vídeo</button>';return;}
+ box.innerHTML=url?itemVideoPreviewHtml(url)
+  +'<button type="button" class="btn small ghost" onclick="clearItemVideo(\''+prefix+'\')">Excluir vídeo</button>':'';}
+function clearItemVideo(prefix){
+ $(prefix+'video').value='';$(prefix+'videourl').value='';
+ $(prefix+'videobox').innerHTML='<p class="muted">Vídeo excluído — salve para confirmar. A foto continua.</p>';}
+async function uploadItemVideo(file){
+ if(file.size>15*1024*1024)throw new Error('Vídeo muito grande, máximo 15 MB. Use um vídeo curto, tipo story (uns 5 a 15 segundos).');
+ const data=await fileToDataUrl(file);
+ const d=await api(`/api/salons/${salon.id}/item-video`,{method:'POST',body:JSON.stringify({data})});
+ return d.url;}
+async function itemVideoValue(prefix){
+ let video=$(prefix+'videourl').value.trim();const f=$(prefix+'video').files[0];
+ if(f)video=await uploadItemVideo(f);
+ return video;}
+function itemThumb(x){
+ if(x.video_url)return `<span class="item-media row-media"><video src="${esc(x.video_url)}" ${x.photo_url?`poster="${esc(x.photo_url)}"`:''} muted playsinline loop autoplay preload="metadata" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;
+ return x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:'';}
 function packagesHtml(){
  const pk=editingPackage?(salon.packages||[]).find(x=>x.id===editingPackage):null;
  const chosen=new Set(pk?pk.service_ids:[]);
  return `<h2>✿ Pacotes</h2>
  <p class="muted">Pacote aparece em destaque na página da cliente e ela agenda como um serviço, com preço e duração próprios.</p>
  ${(salon.packages||[]).map(x=>`<div class="row" style="cursor:default">
- ${x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:''}
- <span style="flex:1"><h3>${esc(x.name)} ${x.active?'':'<span class="badge off">pausado</span>'}</h3>
+ ${itemThumb(x)}
+ <span style="flex:1"><h3>${esc(x.name)} ${x.active?'':'<span class="badge off">pausado</span>'} ${x.video_url?'<span class="badge">🎬 vídeo</span>':''}</h3>
  <span class="muted">Inclui: ${esc((x.service_names||[]).join(' + ')||'—')} · ${x.duration} min</span><br>
  <span class="price">${money(x.price_cents)}</span></span>
  <span><button class="btn small ghost" onclick="editingPackage=${x.id};render()">Editar</button>
@@ -281,6 +317,7 @@ function packagesHtml(){
  <span><label>Duração total (min)</label><input id="kdur" type="number" value="${pk?pk.duration:''}" placeholder="soma dos serviços"></span></div>
  <label>Foto (galeria/pasta do aparelho)</label><input type="file" accept="image/*" id="kphoto">
  <label>ou URL da foto</label><input id="kurl" value="${pk?esc(pk.photo_url):''}" placeholder="https://...">
+ ${itemVideoFields('k',pk)}
  ${pk?`<label><input type="checkbox" id="kactive" style="width:auto" ${pk.active?'checked':''}> Pacote ativo (aparece para as clientes)</label><br>`:''}
  <button class="btn" onclick="savePackage()">${pk?'Salvar alterações':'Adicionar pacote'}</button>
  ${pk?'<button class="btn ghost" onclick="editingPackage=null;render()">Cancelar</button>':''}
@@ -290,8 +327,9 @@ function suggestPackDuration(){
  if(total&&$('kdur'))$('kdur').value=total;}
 async function savePackage(){try{let photo=$('kurl').value;const f=$('kphoto').files[0];
  if(f)photo=await uploadPhoto(f);
+ const video=await itemVideoValue('k');
  const body={name:$('kname').value,description:$('kdesc').value,price:+$('kprice').value,
-  duration:+$('kdur').value,photo_url:photo,
+  duration:+$('kdur').value,photo_url:photo,video_url:video,
   service_ids:[...document.querySelectorAll('.ksvc:checked')].map(x=>+x.value),
   active:$('kactive')?$('kactive').checked:true};
  if(editingPackage)await api(`/api/salons/${salon.id}/packages/${editingPackage}`,{method:'PUT',body:JSON.stringify(body)});
@@ -305,8 +343,8 @@ function servicosHtml(){
  const work=salon.work_days.split(',').map(Number);
  return `<h2>Serviços</h2>
  ${salon.services.map(sv=>`<div class="row" style="cursor:default">
- ${sv.photo_url?`<img src="${esc(sv.photo_url)}" alt="">`:''}
- <span style="flex:1"><h3>${esc(sv.name)} ${sv.active?'':'<span class="badge off">pausado</span>'}</h3>
+ ${itemThumb(sv)}
+ <span style="flex:1"><h3>${esc(sv.name)} ${sv.active?'':'<span class="badge off">pausado</span>'} ${sv.video_url?'<span class="badge">🎬 vídeo</span>':''}</h3>
  <span class="muted">${esc(sv.category)} · ${sv.duration} min</span><br><span class="price">${money(sv.price_cents)}</span></span>
  <span><button class="btn small ghost" onclick="editingService=${sv.id};render()">Editar</button>
  <button class="btn small ghost" onclick="if(confirm('Excluir este serviço?'))delService(${sv.id})">Excluir</button></span></div>`).join('')
@@ -319,6 +357,7 @@ function servicosHtml(){
  <label>Descrição</label><input id="vdesc" value="${v?esc(v.description):''}">
  <label>Foto (galeria/pasta do aparelho)</label><input type="file" accept="image/*" id="vphoto">
  <label>ou URL da foto</label><input id="vurl" value="${v?esc(v.photo_url):''}" placeholder="https://...">
+ ${itemVideoFields('v',v)}
  ${v?`<label><input type="checkbox" id="vactive" style="width:auto" ${v.active?'checked':''}> Serviço ativo (aparece para as clientes)</label><br>`:''}
  <button class="btn" onclick="saveService()">${v?'Salvar alterações':'Adicionar serviço'}</button>
  ${v?'<button class="btn ghost" onclick="editingService=null;render()">Cancelar</button>':''}
@@ -428,8 +467,9 @@ async function uploadPhoto(file){return new Promise((res,rej)=>{const img=new Im
  img.onerror=rej;img.src=url;});}
 async function saveService(){try{let photo=$('vurl').value;const f=$('vphoto').files[0];
  if(f)photo=await uploadPhoto(f);
+ const video=await itemVideoValue('v');
  const body={name:$('vn').value,category:$('vc').value,price:+$('vp').value,duration:+$('vd').value,
-  description:$('vdesc').value,photo_url:photo,active:$('vactive')?$('vactive').checked:true};
+  description:$('vdesc').value,photo_url:photo,video_url:video,active:$('vactive')?$('vactive').checked:true};
  if(editingService)await api(`/api/salons/${salon.id}/services/${editingService}`,{method:'PUT',body:JSON.stringify(body)});
  else await api(`/api/salons/${salon.id}/services`,{method:'POST',body:JSON.stringify(body)});
  editingService=null;await load(true);}catch(e){$('verr').textContent=e.message;}}

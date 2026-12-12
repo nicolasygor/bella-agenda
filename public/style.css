@@ -322,7 +322,8 @@ table.appts tbody tr:hover{background:#fdf6ef}
    Coluna fixa à direita, um em cima do outro, acompanhando a tela e
    flutuando POR CIMA do conteúdo: nada de respiro lateral encurtando a
    página, ela fica na largura normal. Ícones pequenos e delicados,
-   creme/vinho/rosa, sombra suave; WhatsApp com verde discreto e
+   creme/vinho/rosa, sombra suave; WhatsApp nas cores certas dele
+   (verde vivo #25D366 com o desenho em branco, reconhecível de cara) e
    Instagram em degradê rosé/dourado, na mesma família. O respiro só
    embaixo garante rolar o confirmar para cima da coluna e da barra. */
 body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bottom))}
@@ -342,8 +343,9 @@ body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bott
 .side-action.local{background:linear-gradient(160deg,#fdf0e9,var(--rosa))}
 .side-action.local svg{fill:none;stroke:var(--vinho);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .side-action.local svg circle{fill:var(--vinho);stroke:none}
-.side-action.whats{background:linear-gradient(160deg,#f4fbf2,#dff0df)}
-.side-action.whats svg{fill:#2e8b57}
+.side-action.whats{background:#25d366;border-color:rgba(18,140,126,.35);
+ box-shadow:0 8px 22px rgba(37,211,102,.35),0 2px 6px rgba(18,140,126,.22)}
+.side-action.whats svg{fill:#fff}
 .side-action.insta{background:linear-gradient(160deg,#fdf3ec,#f7d9dc)}
 .side-action.insta svg{fill:none;stroke:url(#instaGrad);stroke-width:1.9;stroke-linecap:round}
 .side-action.insta svg .dot{fill:#c75b7a;stroke:none}
@@ -404,3 +406,29 @@ body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bott
 .hero-video-card .appt-actions{margin-top:8px}
 .hero-video-card button[disabled]{opacity:.4}
 .salon-head:has(.story-bars) .salon-head-in{padding-top:44px}
+
+/* ---------- vídeo do produto (serviço/pacote) no cartão ----------
+   Vídeo mudo em loop por cima da foto, que fica de reserva embaixo.
+   Pontas arredondadas acompanhando cada cartão, creme/vinho. */
+.item-media{position:relative;display:block;overflow:hidden;background:#e8d5c8;flex:none}
+.item-media img,.item-media video{position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;display:block;border-radius:0;animation:fadeIn .7s var(--ease) both}
+.item-media video{pointer-events:none}
+.card-media{height:130px;border-radius:var(--r-lg) var(--r-lg) 0 0}
+.card:hover .card-media video{transform:scale(1.05)}
+.card-media video{transition:transform .6s var(--ease)}
+.row-media{width:74px;height:74px;border-radius:var(--r-md)}
+.pack-media{width:38%;max-width:190px;align-self:stretch;min-height:150px}
+.pack:hover .pack-media video{transform:scale(1.05)}
+.pack-media video{transition:transform .6s var(--ease)}
+.video-badge{position:absolute;right:8px;bottom:8px;z-index:2;width:26px;height:26px;
+ border-radius:50%;background:rgba(92,26,38,.55);color:#fff8f0;font-size:12px;
+ display:flex;align-items:center;justify-content:center;pointer-events:none;
+ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.row-media .video-badge{right:5px;bottom:5px;width:20px;height:20px;font-size:10px}
+/* painel: prévia do vídeo do produto no formulário */
+.item-video-prev{position:relative;border-radius:var(--r-lg);overflow:hidden;
+ box-shadow:var(--sombra);margin:6px 0 10px;background:#2b0a10}
+.item-video-prev video{width:100%;height:190px;object-fit:cover;display:block}
+.item-video-prev .badge{position:absolute;left:12px;bottom:12px;
+ background:rgba(255,248,240,.92)}

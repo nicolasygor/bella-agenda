@@ -42,6 +42,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS hero_videos(id INTEGER PRIMARY KEY,salon_id 
 // pacotes: conjunto de serviços vendido/agendado como um item só, com preço
 // e duração próprios. service_ids guarda os serviços inclusos (JSON).
 db.exec(`CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,name TEXT NOT NULL,description TEXT DEFAULT '',price_cents INTEGER NOT NULL,duration INTEGER DEFAULT 60,photo_url TEXT DEFAULT '',service_ids TEXT DEFAULT '[]',active INTEGER DEFAULT 1)`);
+// vídeo curto do produto (serviço/pacote): toca mudo em loop no cartão,
+// com a foto de reserva. Vazio = só foto, como antes.
+for(const tbl of ['services','packages']){
+ try{db.exec(`ALTER TABLE ${tbl} ADD COLUMN video_url TEXT DEFAULT ''`)}catch(e){}}
 for(const col of ['package_id INTEGER',"item_name TEXT DEFAULT ''","client_birthday TEXT DEFAULT ''"]){
  try{db.exec(`ALTER TABLE appointments ADD COLUMN ${col}`)}catch(e){}}
 // perfil da cliente por salão (aniversário), ligado pelo WhatsApp (só dígitos)
@@ -138,7 +142,40 @@ function packageOut(pk,salonId){
  const names=ids.map(id=>{const sv=db.prepare('SELECT name FROM services WHERE id=? AND salon_id=?').get(id,salonId);return sv?sv.name:null;}).filter(Boolean);
  return {...pk,service_ids:ids,service_names:names};}
 const HERO_VIDEO_MAX=6,HERO_VIDEO_MAX_BYTES=15*1024*1024;
+const ITEM_VIDEO_MAX_BYTES=15*1024*1024;
 function heroVideos(salonId){return db.prepare('SELECT id,url,sort_order FROM hero_videos WHERE salon_id=? ORDER BY sort_order,id').all(salonId);}
+// vídeo de produto: vazio, link direto .mp4/.webm/.mov ou upload deste salão.
+// Qualquer outra coisa (javascript:, outro domínio disfarçado, upload de
+// outro salão) é recusado.
+function validVideoUrl(url,salonId){
+ if(!url)return true;
+ if(new RegExp('^/uploads/'+salonId+'/[a-f0-9]+\\.(?:mp4|webm|mov)$').test(url))return true;
+ return /^https?:\/\//.test(url)&&/\.(mp4|webm|mov)(\?[^#]*)?$/i.test(url);}
+const VIDEO_URL_ERROR='Vídeo inválido. Suba um vídeo curto da galeria/pasta ou use um link direto .mp4, .webm ou .mov (de preferência MP4).';
+// valida os bytes reais do vídeo (MP4/MOV ftyp, WebM EBML) e salva no
+// volume, em uploads/<salon_id>, igual aos vídeos de fundo.
+function saveVideoUpload(salonId,data,maxBytes){
+ const m=String(data||'').match(/^data:video\/(mp4|webm|quicktime);base64,(.+)$/);
+ if(!m)return {error:'Envie um vídeo MP4, WebM ou MOV (de preferência MP4, que toca em todo celular).'};
+ const buf=Buffer.from(m[2],'base64');
+ if(buf.length>maxBytes)return {error:`Vídeo muito grande, máximo ${Math.round(maxBytes/1024/1024)} MB. Use um vídeo curto, tipo story (uns 5 a 15 segundos).`};
+ if(buf.length<1024)return {error:'Arquivo de vídeo inválido ou vazio.'};
+ const isFtyp=buf.length>12&&buf.slice(4,8).toString()==='ftyp';
+ const isWebm=buf[0]===0x1a&&buf[1]===0x45&&buf[2]===0xdf&&buf[3]===0xa3;
+ if(m[1]==='webm'?!isWebm:!isFtyp)return {error:'Arquivo de vídeo inválido. Envie MP4, WebM ou MOV de verdade.'};
+ const dir=path.join(uploadDir,String(salonId));fs.mkdirSync(dir,{recursive:true});
+ const ext=m[1]==='quicktime'?'mov':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
+ fs.writeFileSync(path.join(dir,name),buf);
+ return {url:`/uploads/${salonId}/${name}`};}
+// apaga o arquivo do volume se era upload deste salão e ninguém mais usa
+// (vídeo de fundo, serviço ou pacote)
+function cleanupUploadedVideo(salonId,url){
+ const m=String(url||'').match(new RegExp('^/uploads/'+salonId+'/([a-f0-9]+\\.(?:mp4|webm|mov))$'));
+ if(!m)return;
+ const used=db.prepare('SELECT id FROM hero_videos WHERE url=?').get(url)
+  ||db.prepare('SELECT id FROM services WHERE video_url=?').get(url)
+  ||db.prepare('SELECT id FROM packages WHERE video_url=?').get(url);
+ if(!used){try{fs.unlinkSync(path.join(uploadDir,String(salonId),m[1]));}catch(e){}}}
 // item agendável: serviço OU pacote (preço/duração próprios, nome gravado)
 function bookableItem(salonId,body,activeOnly){
  if(body&&body.package_id){
@@ -188,13 +225,26 @@ app.post('/api/salons/:id/services',auth,(req,res)=>{const s=ownSalon(req,res);i
  const name=clean(req.body.name,100),price=Math.round(+req.body.price*100),dur=Math.min(480,Math.max(5,+req.body.duration||60));
  if(!name||!(price>0))return res.status(400).json({error:'Informe nome e preço do serviço.'});
  if(!validUrl(clean(req.body.photo_url,500)))return res.status(400).json({error:'Foto inválida.'});
- const r=db.prepare('INSERT INTO services(salon_id,name,description,price_cents,duration,category,photo_url) VALUES(?,?,?,?,?,?,?)').run(s.id,name,clean(req.body.description,300),price,dur,clean(req.body.category,40)||'Outros',clean(req.body.photo_url,500));
- res.json({id:Number(r.lastInsertRowid)});});
+ const videoUrl=clean(req.body.video_url,500);
+ if(!validVideoUrl(videoUrl,s.id))return res.status(400).json({error:VIDEO_URL_ERROR});
+ const r=db.prepare('INSERT INTO services(salon_id,name,description,price_cents,duration,category,photo_url,video_url) VALUES(?,?,?,?,?,?,?,?)').run(s.id,name,clean(req.body.description,300),price,dur,clean(req.body.category,40)||'Outros',clean(req.body.photo_url,500),videoUrl);
+ res.json({id:Number(r.lastInsertRowid),video_url:videoUrl});});
 app.put('/api/salons/:id/services/:sid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const cur=db.prepare('SELECT * FROM services WHERE id=? AND salon_id=?').get(req.params.sid,s.id);
+ if(!cur)return res.status(404).json({error:'Serviço não encontrado.'});
  const price=Math.round(+req.body.price*100);if(!clean(req.body.name,100)||!(price>0))return res.status(400).json({error:'Informe nome e preço.'});
- const r=db.prepare('UPDATE services SET name=?,description=?,price_cents=?,duration=?,category=?,photo_url=?,active=? WHERE id=? AND salon_id=?').run(clean(req.body.name,100),clean(req.body.description,300),price,Math.min(480,Math.max(5,+req.body.duration||60)),clean(req.body.category,40)||'Outros',clean(req.body.photo_url,500),req.body.active===0||req.body.active===false?0:1,req.params.sid,s.id);
- if(!r.changes)return res.status(404).json({error:'Serviço não encontrado.'});res.json({ok:true});});
-app.delete('/api/salons/:id/services/:sid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;db.prepare('DELETE FROM services WHERE id=? AND salon_id=?').run(req.params.sid,s.id);res.json({ok:true});});
+ if(!validUrl(clean(req.body.photo_url,500)))return res.status(400).json({error:'Foto inválida.'});
+ // sem mandar video_url, mantém o atual; mandar vazio exclui o vídeo
+ const videoUrl=req.body.video_url===undefined?(cur.video_url||''):clean(req.body.video_url,500);
+ if(!validVideoUrl(videoUrl,s.id))return res.status(400).json({error:VIDEO_URL_ERROR});
+ db.prepare('UPDATE services SET name=?,description=?,price_cents=?,duration=?,category=?,photo_url=?,video_url=?,active=? WHERE id=? AND salon_id=?').run(clean(req.body.name,100),clean(req.body.description,300),price,Math.min(480,Math.max(5,+req.body.duration||60)),clean(req.body.category,40)||'Outros',clean(req.body.photo_url,500),videoUrl,req.body.active===0||req.body.active===false?0:1,req.params.sid,s.id);
+ if(cur.video_url&&cur.video_url!==videoUrl)cleanupUploadedVideo(s.id,cur.video_url);
+ res.json({ok:true,video_url:videoUrl});});
+app.delete('/api/salons/:id/services/:sid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const cur=db.prepare('SELECT video_url FROM services WHERE id=? AND salon_id=?').get(req.params.sid,s.id);
+ db.prepare('DELETE FROM services WHERE id=? AND salon_id=?').run(req.params.sid,s.id);
+ if(cur&&cur.video_url)cleanupUploadedVideo(s.id,cur.video_url);
+ res.json({ok:true});});
 app.post('/api/salons/:id/professionals',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  if(!clean(req.body.name,100))return res.status(400).json({error:'Informe o nome da profissional.'});
  const r=db.prepare('INSERT INTO professionals(salon_id,name,specialty,photo_url) VALUES(?,?,?,?)').run(s.id,clean(req.body.name,100),clean(req.body.specialty,100),clean(req.body.photo_url,500));
@@ -212,20 +262,30 @@ function packageBody(s,req){
  if(!name||!(price>0))return {error:'Informe nome e preço do pacote.'};
  if(!valid.length)return {error:'Escolha pelo menos um serviço incluso no pacote.'};
  if(!validUrl(clean(req.body.photo_url,500)))return {error:'Foto inválida.'};
+ const video_url=req.body.video_url===undefined?undefined:clean(req.body.video_url,500);
+ if(video_url!==undefined&&!validVideoUrl(video_url,s.id))return {error:VIDEO_URL_ERROR};
  return {name,price,dur,ids:valid,description:clean(req.body.description,300),photo_url:clean(req.body.photo_url,500),
-  active:req.body.active===0||req.body.active===false?0:1};}
+  video_url,active:req.body.active===0||req.body.active===false?0:1};}
 app.post('/api/salons/:id/packages',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  const b=packageBody(s,req);if(b.error)return res.status(400).json({error:b.error});
- const r=db.prepare('INSERT INTO packages(salon_id,name,description,price_cents,duration,photo_url,service_ids,active) VALUES(?,?,?,?,?,?,?,?)')
- .run(s.id,b.name,b.description,b.price,b.dur,b.photo_url,JSON.stringify(b.ids),b.active);
- res.json({id:Number(r.lastInsertRowid)});});
+ const r=db.prepare('INSERT INTO packages(salon_id,name,description,price_cents,duration,photo_url,video_url,service_ids,active) VALUES(?,?,?,?,?,?,?,?,?)')
+ .run(s.id,b.name,b.description,b.price,b.dur,b.photo_url,b.video_url||'',JSON.stringify(b.ids),b.active);
+ res.json({id:Number(r.lastInsertRowid),video_url:b.video_url||''});});
 app.put('/api/salons/:id/packages/:pid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ const cur=db.prepare('SELECT * FROM packages WHERE id=? AND salon_id=?').get(req.params.pid,s.id);
+ if(!cur)return res.status(404).json({error:'Pacote não encontrado.'});
  const b=packageBody(s,req);if(b.error)return res.status(400).json({error:b.error});
- const r=db.prepare('UPDATE packages SET name=?,description=?,price_cents=?,duration=?,photo_url=?,service_ids=?,active=? WHERE id=? AND salon_id=?')
- .run(b.name,b.description,b.price,b.dur,b.photo_url,JSON.stringify(b.ids),b.active,req.params.pid,s.id);
- if(!r.changes)return res.status(404).json({error:'Pacote não encontrado.'});res.json({ok:true});});
+ // sem mandar video_url, mantém o atual; mandar vazio exclui o vídeo
+ const videoUrl=b.video_url===undefined?(cur.video_url||''):b.video_url;
+ db.prepare('UPDATE packages SET name=?,description=?,price_cents=?,duration=?,photo_url=?,video_url=?,service_ids=?,active=? WHERE id=? AND salon_id=?')
+ .run(b.name,b.description,b.price,b.dur,b.photo_url,videoUrl,JSON.stringify(b.ids),b.active,req.params.pid,s.id);
+ if(cur.video_url&&cur.video_url!==videoUrl)cleanupUploadedVideo(s.id,cur.video_url);
+ res.json({ok:true,video_url:videoUrl});});
 app.delete('/api/salons/:id/packages/:pid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
- db.prepare('DELETE FROM packages WHERE id=? AND salon_id=?').run(req.params.pid,s.id);res.json({ok:true});});
+ const cur=db.prepare('SELECT video_url FROM packages WHERE id=? AND salon_id=?').get(req.params.pid,s.id);
+ db.prepare('DELETE FROM packages WHERE id=? AND salon_id=?').run(req.params.pid,s.id);
+ if(cur&&cur.video_url)cleanupUploadedVideo(s.id,cur.video_url);
+ res.json({ok:true});});
 // aniversário da cliente editado no painel (por WhatsApp)
 app.put('/api/salons/:id/clients/:phone',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  const phone=String(req.params.phone||'').replace(/\D/g,'');
@@ -270,6 +330,14 @@ app.post('/api/salons/:id/upload',auth,(req,res)=>{const s=ownSalon(req,res);if(
  const ext=m[1]==='jpeg'?'jpg':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
  fs.writeFileSync(path.join(dir,name),buf);res.json({url:`/uploads/${s.id}/${name}`});});
 
+// vídeo do produto (serviço/pacote): a dona sobe um vídeo curto da
+// galeria/pasta e recebe a URL para gravar no serviço/pacote ao salvar.
+// Só a dona daquele salão (ou admin) sobe.
+app.post('/api/salons/:id/item-video',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ if(!rate('item-video:'+req.ip+':'+s.id,60,15*60e3))return res.status(429).json({error:'Muitos envios seguidos. Aguarde um pouco.'});
+ const out=saveVideoUpload(s.id,req.body.data,ITEM_VIDEO_MAX_BYTES);
+ if(out.error)return res.status(400).json({error:out.error});
+ res.json({url:out.url});});
 // vídeos de fundo tipo story: a dona sobe vários (galeria/pasta ou URL),
 // reordena e exclui. Só a dona daquele salão (ou admin) mexe.
 app.post('/api/salons/:id/hero-videos',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
@@ -283,19 +351,9 @@ app.post('/api/salons/:id/hero-videos',auth,(req,res)=>{const s=ownSalon(req,res
    return res.status(400).json({error:'URL de vídeo inválida. Use um link direto .mp4, .webm ou .mov (de preferência MP4).'});
   const r=db.prepare('INSERT INTO hero_videos(salon_id,url,sort_order) VALUES(?,?,?)').run(s.id,url,nextOrder);
   return res.json({id:Number(r.lastInsertRowid),url,hero_videos:heroVideos(s.id)});}
- const m=String(req.body.data||'').match(/^data:video\/(mp4|webm|quicktime);base64,(.+)$/);
- if(!m)return res.status(400).json({error:'Envie um vídeo MP4, WebM ou MOV (de preferência MP4, que toca em todo celular).'});
- const buf=Buffer.from(m[2],'base64');
- if(buf.length>HERO_VIDEO_MAX_BYTES)return res.status(400).json({error:'Vídeo muito grande, máximo 15 MB. Use um vídeo curto, tipo story (uns 5 a 15 segundos).'});
- if(buf.length<1024)return res.status(400).json({error:'Arquivo de vídeo inválido ou vazio.'});
- // confere o tipo real pelos bytes, não só pelo nome/declarado
- const isFtyp=buf.length>12&&buf.slice(4,8).toString()==='ftyp'; // MP4/MOV
- const isWebm=buf[0]===0x1a&&buf[1]===0x45&&buf[2]===0xdf&&buf[3]===0xa3;
- if(m[1]==='webm'?!isWebm:!isFtyp)return res.status(400).json({error:'Arquivo de vídeo inválido. Envie MP4, WebM ou MOV de verdade.'});
- const dir=path.join(uploadDir,String(s.id));fs.mkdirSync(dir,{recursive:true});
- const ext=m[1]==='quicktime'?'mov':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
- fs.writeFileSync(path.join(dir,name),buf);
- const fileUrl=`/uploads/${s.id}/${name}`;
+ const out=saveVideoUpload(s.id,req.body.data,HERO_VIDEO_MAX_BYTES);
+ if(out.error)return res.status(400).json({error:out.error});
+ const fileUrl=out.url;
  const r=db.prepare('INSERT INTO hero_videos(salon_id,url,sort_order) VALUES(?,?,?)').run(s.id,fileUrl,nextOrder);
  res.json({id:Number(r.lastInsertRowid),url:fileUrl,hero_videos:heroVideos(s.id)});});
 app.put('/api/salons/:id/hero-videos/order',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
@@ -309,10 +367,7 @@ app.delete('/api/salons/:id/hero-videos/:vid',auth,(req,res)=>{const s=ownSalon(
  const v=db.prepare('SELECT * FROM hero_videos WHERE id=? AND salon_id=?').get(req.params.vid,s.id);
  if(!v)return res.status(404).json({error:'Vídeo não encontrado.'});
  db.prepare('DELETE FROM hero_videos WHERE id=?').run(v.id);
- // apaga o arquivo do volume se era upload deste salão e ninguém mais usa
- const m=String(v.url).match(new RegExp('^/uploads/'+s.id+'/([a-f0-9]+\\.(?:mp4|webm|mov))$'));
- if(m&&!db.prepare('SELECT id FROM hero_videos WHERE url=?').get(v.url)){
-  try{fs.unlinkSync(path.join(uploadDir,String(s.id),m[1]));}catch(e){}}
+ cleanupUploadedVideo(s.id,v.url);
  heroVideos(s.id).forEach((x,i)=>db.prepare('UPDATE hero_videos SET sort_order=? WHERE id=?').run(i,x.id));
  res.json({ok:true,hero_videos:heroVideos(s.id)});});
 app.get('/uploads/:sid/:file',(req,res)=>{if(!/^\d+$/.test(req.params.sid)||!/^[a-f0-9]+\.(jpg|png|webp|gif|mp4|webm|mov)$/.test(req.params.file))return res.sendStatus(404);

@@ -169,6 +169,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(salao.includes('Pacotes em destaque')&&salao.includes('bookPackage')&&salao.includes('package_id'),'packages highlighted + bookable on client page');
   ok(salao.includes('cbirth')&&salao.includes('client_birthday'),'birthday optional in booking');
   ok(css.includes('.side-actions')&&css.includes('flex-direction:column')&&css.includes('bottom:calc(96px')&&css.includes('.side-action{width:42px;height:42px')&&!css.includes('padding-right:82px')&&!css.includes('.wa-float'),'side icons small, floating over content, no side padding shrinking page, above bottom nav');
+  ok(css.includes('.side-action.whats{background:#25d366')&&css.includes('.side-action.whats svg{fill:#fff}')&&!css.includes('#2e8b57'),'whatsapp side icon in true whatsapp colors: vivid green, white glyph');
   ok(css.includes('.pack{')&&css.includes('.comanda-row'),'package card + comanda css');
   ok(['Comanda do dia','Fechar o caixa do dia','Aniversariantes do mês','Clientes sumidas','Chamar de volta','Pacotes','Serviços inclusos'].every(t=>dash.includes(t)),'panel comanda/birthdays/missing/packages ui');
   // ícones laterais: endereço/whatsapp/instagram cadastrados pela dona
@@ -301,6 +302,57 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(vf2.status===404,'deleted hero video file gone from volume');
   r=await req('/api/salons/mine',{headers:H});
   ok(r.body.find(x=>x.id===sid).hero_videos.length===5,'panel mine lists hero videos');
+  // vídeo do produto (serviço/pacote): subir, URL, excluir, isolamento
+  ok(salaoHtml.includes('itemMedia')&&salaoHtml.includes('item-video')&&salaoHtml.includes('observeItemVideos'),'client page item video in cards, pauses offscreen');
+  ok(dashHtml.includes('Vídeo do produto')&&dashHtml.includes('itemVideoFields')&&dashHtml.includes('clearItemVideo')&&dashHtml.includes('uploadItemVideo'),'panel item video fields + delete');
+  const css3=await (await fetch(base+'/style.css')).text();
+  ok(css3.includes('.item-media')&&css3.includes('.card-media')&&css3.includes('.pack-media')&&css3.includes('.item-video-prev'),'item video css rounded cards + panel preview');
+  r=await req(`/api/salons/${sid}/item-video`,{method:'POST',body:JSON.stringify({data:mp4Data})});
+  ok(r.status===401,'item video upload without login refused');
+  r=await req(`/api/salons/${sid}/item-video`,{method:'POST',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({data:mp4Data})});
+  ok(r.status===403,'other owner cannot upload item video');
+  r=await req(`/api/salons/${sid}/item-video`,{method:'POST',headers:H,body:JSON.stringify({data:'data:video/mp4;base64,'+Buffer.from('isto nao e video de verdade, so texto comprido pra passar do tamanho minimo................................').toString('base64')})});
+  ok(r.status===400,'fake item mp4 bytes refused');
+  r=await req(`/api/salons/${sid}/item-video`,{method:'POST',headers:H,body:JSON.stringify({data:'data:image/png;base64,iVBORw0KGgo='})});
+  ok(r.status===400,'image as item video refused');
+  r=await req(`/api/salons/${sid}/item-video`,{method:'POST',headers:H,body:JSON.stringify({data:mp4Data})});
+  ok(r.status===200&&/\.mp4$/.test(r.body.url),'owner uploads item mp4');const itemVid=r.body.url;
+  const ivf=await fetch(base+itemVid);
+  ok(ivf.status===200&&/video\/mp4/.test(ivf.headers.get('content-type')||''),'item video file served as video/mp4');
+  // serviço com vídeo enviado + foto de reserva, público sem dono
+  r=await req(`/api/salons/${sid}/services/${svc2}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Esmaltação',price:30,duration:30,category:'Unhas',photo_url:'https://exemplo.com/foto.jpg',video_url:itemVid,active:true})});
+  ok(r.status===200&&r.body.video_url===itemVid,'service saved with uploaded video');
+  r=await req('/api/public/s/studio-teste');
+  const pubSvc=r.body.services.find(v=>v.id===svc2);
+  ok(pubSvc&&pubSvc.video_url===itemVid&&pubSvc.photo_url.includes('foto.jpg')&&!('owner_id' in r.body),'public service video + photo fallback, no owner leak');
+  // editar sem mandar video_url mantém; URL inválida recusada
+  r=await req(`/api/salons/${sid}/services/${svc2}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Esmaltação',price:32,duration:30,category:'Unhas',photo_url:'https://exemplo.com/foto.jpg',active:true})});
+  ok(r.status===200&&r.body.video_url===itemVid,'edit without video_url keeps video');
+  r=await req(`/api/salons/${sid}/services/${svc2}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Esmaltação',price:32,duration:30,category:'Unhas',video_url:'javascript:alert(1).mp4',active:true})});
+  ok(r.status===400,'javascript service video url refused');
+  r=await req(`/api/salons/${sid}/services/${svc2}`,{method:'PUT',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify({name:'X',price:1,duration:30,video_url:''})});
+  ok(r.status===403,'other owner cannot edit service video');
+  // pacote com vídeo por URL
+  r=await req(`/api/salons/${sid}/packages`,{method:'POST',headers:H,body:JSON.stringify({name:'Pacote Vídeo',description:'Com vídeo',price:120,duration:90,photo_url:'https://exemplo.com/pack.jpg',video_url:'https://exemplo.com/pacote.mp4',service_ids:[svc,svc2]})});
+  ok(r.status===200&&r.body.video_url==='https://exemplo.com/pacote.mp4','package created with video url');const packVid=r.body.id;
+  r=await req(`/api/salons/${sid}/packages`,{method:'POST',headers:H,body:JSON.stringify({name:'Pacote Ruim',price:10,duration:30,video_url:'https://exemplo.com/video.txt',service_ids:[svc]})});
+  ok(r.status===400,'package non-video url refused');
+  r=await req('/api/public/s/studio-teste');
+  ok(r.body.packages.some(pk=>pk.id===packVid&&pk.video_url==='https://exemplo.com/pacote.mp4'),'public package video');
+  // excluir vídeo do serviço apaga o arquivo do volume
+  r=await req(`/api/salons/${sid}/services/${svc2}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Esmaltação',price:32,duration:30,category:'Unhas',photo_url:'https://exemplo.com/foto.jpg',video_url:'',active:true})});
+  ok(r.status===200&&r.body.video_url==='','delete service video by clearing');
+  const ivf2=await fetch(base+itemVid);
+  ok(ivf2.status===404,'deleted item video file gone from volume');
+  // excluir pacote com vídeo enviado também apaga o arquivo
+  r=await req(`/api/salons/${sid}/item-video`,{method:'POST',headers:H,body:JSON.stringify({data:mp4Data})});
+  const packVidUrl=r.body.url;
+  r=await req(`/api/salons/${sid}/packages/${packVid}`,{method:'PUT',headers:H,body:JSON.stringify({name:'Pacote Vídeo',description:'Com vídeo',price:120,duration:90,photo_url:'https://exemplo.com/pack.jpg',video_url:packVidUrl,service_ids:[svc,svc2],active:true})});
+  ok(r.status===200&&r.body.video_url===packVidUrl,'package saved with uploaded video');
+  r=await req(`/api/salons/${sid}/packages/${packVid}`,{method:'DELETE',headers:H});
+  ok(r.status===200,'delete package with video');
+  const ivf3=await fetch(base+packVidUrl);
+  ok(ivf3.status===404,'deleted package video file gone from volume');
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}
 })();

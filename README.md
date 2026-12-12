@@ -46,7 +46,11 @@ npm test           # teste da API
   - **Clientes:** quem já agendou, WhatsApp, visitas, último serviço e
     próximo horário; tocar abre o WhatsApp.
   - **Serviços:** cadastrar/editar/excluir/pausar, foto da galeria ou URL,
-    preço, duração, categoria; profissionais (editar/pausar), horários de
+    **vídeo curto do produto** (galeria/pasta ou URL .mp4/.webm/.mov, até
+    15 MB, com prévia e excluir; toca mudo em loop no cartão da cliente,
+    com a foto de reserva se falhar ou se ela economizar dados/prefere
+    menos movimento), preço, duração, categoria; profissionais
+    (editar/pausar), horários de
     funcionamento com dias da semana e **folgas** (salão inteiro ou por
     profissional — bloqueia a disponibilidade).
   - **Perfil:** visual do salão (nome, descrição, foto de capa, endereço,
@@ -76,6 +80,14 @@ npm test           # teste da API
   EBML), salvo em `uploads/<salon_id>` no volume; excluir apaga o
   arquivo. Na demonstração da Sara nenhum vídeo foi baixado do Instagram:
   fica a foto até ela subir os dela.
+- **Vídeo nos produtos:** serviço e pacote têm `video_url` (migração
+  automática). Upload em `POST /api/salons/:id/item-video`, só a dona
+  daquele salão, validado pelos bytes reais e salvo em
+  `uploads/<salon_id>` no volume; trocar/excluir o vídeo (ou excluir o
+  serviço/pacote) apaga o arquivo se ninguém mais usa. Na página da
+  cliente o vídeo aparece no pacote em destaque, nos recomendados, na
+  lista de serviços e na tela de reserva, pausando fora da tela; tocar
+  continua abrindo o agendamento.
 - **Ícones flutuantes na lateral** da página da cliente: coluna fixa à
   direita, acima da barra de baixo, acompanhando a tela, um em cima do
   outro — 📍 local (abre o mapa com o endereço), WhatsApp (mensagem pronta)
@@ -87,7 +99,8 @@ npm test           # teste da API
   @sa.naturalbeauty já vem preenchido uma vez; local/WhatsApp aparecem
   quando forem cadastrados.
 - **Pacotes:** a dona cadastra em Serviços → Pacotes (nome, descrição, foto
-  da galeria ou URL, preço, serviços inclusos com caixinhas, duração total
+  da galeria ou URL, **vídeo curto do pacote** igual ao do serviço, preço,
+  serviços inclusos com caixinhas, duração total
   sugerida pela soma e editável, pausar). Na página da cliente, "Pacotes em
   destaque"; agenda como um serviço, com conflito pela duração total e preço
   do pacote gravado no agendamento (relatório/comanda usam esse preço).
