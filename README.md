@@ -22,6 +22,10 @@ npm test           # teste da API
   suaves (tela desliza/desvanece, cartões sobem em cascata, seleção com
   leve mola, check da confirmação desenhado), respeitando
   `prefers-reduced-motion`.
+- Avisos bonitos (`public/avisos.js`, em todas as páginas): nada de
+  caixinha branca do navegador. Sucesso/erro vira recado creme/vinho que
+  aparece e some sozinho; excluir/cancelar abre modal próprio arredondado,
+  com Cancelar e o botão da ação (Esc/clique fora cancela).
 - Painel da dona: `/auth.html` → criar conta → `/dashboard.html`
   - A **primeira conta criada vira administradora** (vê todos os salões).
   - Para travar o admin num e-mail: variável `ADMIN_EMAIL`.

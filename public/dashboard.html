@@ -8,6 +8,7 @@
 <button data-tab="perfil" onclick="setTab('perfil')"><span class="nic">✿</span>Perfil</button>
 </nav>
 <div id="modalRoot"></div>
+<script src="avisos.js"></script>
 <script>
 const token=localStorage.getItem('ba_token');
 let me=null,salons=[],salon=null,panel=null,adminSalons=null;
@@ -20,6 +21,8 @@ const todayIso=()=>isoLocal(new Date());
 const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return isoLocal(d);};
 const fmtDate=iso=>iso===todayIso()?'Hoje':iso===addDays(todayIso(),1)?'Amanhã':iso.split('-').reverse().join('/');
 const PAY={pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'};
+/* confirmação bonita, sem caixinha branca do navegador */
+async function pedirConfirmacao(titulo,mensagem,acao,fn){if(await confirmarAviso({titulo,mensagem,acao}))await fn();}
 async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Erro');return d;}
 async function load(keepTab){
@@ -59,7 +62,7 @@ function linkHtml(){const link=location.origin+'/salao.html?r='+salon.slug;
  <button class="btn small" onclick="shareLink('${link}')">Compartilhar</button>
  <a class="btn small ghost" href="${link}" target="_blank" rel="noopener">Ver como cliente</a></p></div>`;}
 function shareLink(link){if(navigator.share)navigator.share({title:salon.name,text:'Agende seu horário 💅',url:link}).catch(()=>{});
- else{navigator.clipboard&&navigator.clipboard.writeText(link);alert('Link copiado ✓');}}
+ else{navigator.clipboard&&navigator.clipboard.writeText(link);toastAviso('Link copiado ✓');}}
 function waBtn(a,kind,label){const phone=a.client_phone.replace(/\D/g,'');
  const when=a.date===todayIso()?'hoje':'amanhã';
  const msg=kind==='confirmation'
@@ -82,7 +85,7 @@ function apptCard(a,actions=true){
  ${a.status==='pendente'?`<button class="btn small ghost" onclick="setStatus(${a.id},'confirmado')">Confirmar</button>`:''}
  ${a.status!=='concluido'&&a.status!=='cancelado'?`<button class="btn small ghost" onclick="setStatus(${a.id},'concluido')">Concluir</button>
  <button class="btn small ghost" onclick="toggleReschedule(${a.id})">Remarcar</button>
- <button class="btn small ghost" onclick="if(confirm('Cancelar este agendamento?'))setStatus(${a.id},'cancelado')">Cancelar</button>`:''}
+ <button class="btn small ghost" onclick="pedirConfirmacao('Cancelar agendamento?','Esse horário vai ser cancelado e fica livre para outra cliente.','Cancelar horário',()=>setStatus(${a.id},'cancelado'))">Cancelar</button>`:''}
  </div>
  <div id="resched${a.id}" hidden><div class="grid2">
  <span><label>Nova data</label><input type="date" id="rdate${a.id}" value="${a.date}"></span>
@@ -253,7 +256,7 @@ function clientsListHtml(list){
 async function saveBirthday(phone){const c=(panel.clients||[]).find(x=>x.phone===phone);
  try{await api(`/api/salons/${salon.id}/clients/${phone}`,
  {method:'PUT',body:JSON.stringify({name:c?c.name:'',birthday:$('birth'+phone).value})});await load(true);}
- catch(e){alert(e.message);}}
+ catch(e){toastAviso(e.message,'erro');}}
 function renderClients(){const el=$('clientsBody');if(!el)return;
  el.innerHTML=clientsListHtml(panel.clients.filter(c=>!clientQuery||(c.name+' '+c.phone).toLowerCase().includes(clientQuery.toLowerCase())));}
 /* vídeo do produto (serviço/pacote): sobe da galeria/pasta ou por URL,
@@ -303,7 +306,7 @@ function packagesHtml(){
  <span class="muted">Inclui: ${esc((x.service_names||[]).join(' + ')||'—')} · ${x.duration} min</span><br>
  <span class="price">${money(x.price_cents)}</span></span>
  <span><button class="btn small ghost" onclick="editingPackage=${x.id};render()">Editar</button>
- <button class="btn small ghost" onclick="if(confirm('Excluir este pacote?'))delPackage(${x.id})">Excluir</button></span></div>`).join('')
+ <button class="btn small ghost" onclick="pedirConfirmacao('Excluir este pacote?','O pacote some da página da cliente. Os agendamentos já feitos continuam.','Excluir pacote',()=>delPackage(${x.id}))">Excluir</button></span></div>`).join('')
  ||'<p class="muted">Nenhum pacote ainda. Crie o primeiro aqui embaixo.</p>'}
  <div class="panel"><h3>${pk?'Editar pacote':'＋ Novo pacote'}</h3>
  <label>Nome</label><input id="kname" value="${pk?esc(pk.name):''}" placeholder="Ex.: Pacote Noiva">
@@ -347,7 +350,7 @@ function servicosHtml(){
  <span style="flex:1"><h3>${esc(sv.name)} ${sv.active?'':'<span class="badge off">pausado</span>'} ${sv.video_url?'<span class="badge">🎬 vídeo</span>':''}</h3>
  <span class="muted">${esc(sv.category)} · ${sv.duration} min</span><br><span class="price">${money(sv.price_cents)}</span></span>
  <span><button class="btn small ghost" onclick="editingService=${sv.id};render()">Editar</button>
- <button class="btn small ghost" onclick="if(confirm('Excluir este serviço?'))delService(${sv.id})">Excluir</button></span></div>`).join('')
+ <button class="btn small ghost" onclick="pedirConfirmacao('Excluir este serviço?','O serviço some da página da cliente. Os agendamentos já feitos continuam.','Excluir serviço',()=>delService(${sv.id}))">Excluir</button></span></div>`).join('')
  ||'<p class="muted">Nenhum serviço ainda.</p>'}
  <div class="panel"><h3>${v?'Editar serviço':'＋ Novo serviço'}</h3>
  <label>Nome</label><input id="vn" value="${v?esc(v.name):''}" placeholder="Ex.: Manicure">
@@ -368,7 +371,7 @@ function servicosHtml(){
  <span style="flex:1"><h3>${esc(pr.name)} ${pr.active?'':'<span class="badge off">pausada</span>'}</h3>
  <span class="muted">${esc(pr.specialty)}</span></span>
  <span><button class="btn small ghost" onclick="editingProf=${pr.id};render()">Editar</button>
- <button class="btn small ghost" onclick="if(confirm('Excluir esta profissional?'))delProf(${pr.id})">Excluir</button></span></div>`).join('')
+ <button class="btn small ghost" onclick="pedirConfirmacao('Excluir esta profissional?','Ela sai da lista de profissionais do salão.','Excluir profissional',()=>delProf(${pr.id}))">Excluir</button></span></div>`).join('')
  ||'<p class="muted">Nenhuma profissional ainda.</p>'}
  <div class="panel"><h3>${p?'Editar profissional':'＋ Nova profissional'}</h3>
  <label>Nome</label><input id="pn" value="${p?esc(p.name):''}">
@@ -387,7 +390,7 @@ function servicosHtml(){
  <button class="btn ghost" onclick="saveHours()">Salvar horários</button><p class="err" id="herr"></p></div>
  <div class="panel"><h2>Folgas</h2>
  ${panel.time_off.map(t=>`<p><b>${fmtDate(t.date)}</b> <span class="muted">${t.professional_name?esc(t.professional_name):'salão inteiro'}${t.reason?' · '+esc(t.reason):''}</span>
- <button class="btn small ghost" onclick="delTimeOff(${t.id})">Excluir</button></p>`).join('')
+ <button class="btn small ghost" onclick="pedirConfirmacao('Excluir esta folga?','Esse dia volta a aparecer livre para as clientes agendarem.','Excluir folga',()=>delTimeOff(${t.id}))">Excluir</button></p>`).join('')
  ||'<p class="muted">Nenhuma folga marcada. Nesses dias, o horário não aparece para as clientes.</p>'}
  <label>Data da folga</label><input type="date" id="fdate" value="${todayIso()}">
  <label>Quem folga</label><select id="fprof"><option value="">Salão inteiro</option>
@@ -435,7 +438,7 @@ function perfilHtml(){
    <div class="appt-actions">
     <button class="btn small ghost" ${i===0?'disabled':''} onclick="moveHeroVideo(${v.id},-1)" aria-label="Mover para antes">↑ Antes</button>
     <button class="btn small ghost" ${i===salon.hero_videos.length-1?'disabled':''} onclick="moveHeroVideo(${v.id},1)" aria-label="Mover para depois">↓ Depois</button>
-    <button class="btn small ghost" onclick="if(confirm('Excluir este vídeo de fundo?'))delHeroVideo(${v.id})">Excluir</button>
+    <button class="btn small ghost" onclick="pedirConfirmacao('Excluir este vídeo de fundo?','Ele para de passar no topo da página da cliente.','Excluir vídeo',()=>delHeroVideo(${v.id}))">Excluir</button>
    </div></div>`).join('')}</div>`
  :'<p class="muted">Nenhum vídeo ainda. Adicione os primeiros aqui embaixo.</p>'}
  <label>Vídeos da galeria/pasta (pode escolher vários)</label>
@@ -485,7 +488,7 @@ async function saveHours(){try{const days=[...document.querySelectorAll('#weekda
  if(!days.length)throw new Error('Escolha pelo menos um dia de atendimento.');
  await api(`/api/salons/${salon.id}`,{method:'PUT',body:JSON.stringify({name:salon.name,description:salon.description,
   phone:salon.phone,address:salon.address,instagram:salon.instagram||'',logo_url:salon.logo_url,open_time:$('open').value,close_time:$('close').value,
-  work_days:days,slot_minutes:+$('slot').value})});alert('Horários salvos ✓');await load(true);}
+  work_days:days,slot_minutes:+$('slot').value})});toastAviso('Horários salvos ✓');await load(true);}
  catch(e){$('herr').textContent=e.message;}}
 
 /* vídeos de fundo tipo story: vários de uma vez, reordenar e excluir */
@@ -526,19 +529,19 @@ async function addHeroVideoUrl(){const err=$('svideoErr'),okEl=$('svideoOk');
   const ok2=$('svideoOk');if(ok2)ok2.textContent='Vídeo adicionado ✓';
  }catch(e){err.textContent=e.message;}}
 async function delHeroVideo(vid){try{await api(`/api/salons/${salon.id}/hero-videos/${vid}`,{method:'DELETE'});await load(true);}
- catch(e){alert(e.message);}}
+ catch(e){toastAviso(e.message,'erro');}}
 async function moveHeroVideo(vid,dir){
  const ids=(salon.hero_videos||[]).map(v=>v.id);const i=ids.indexOf(vid),j=i+dir;
  if(i<0||j<0||j>=ids.length)return;
  [ids[i],ids[j]]=[ids[j],ids[i]];
  try{await api(`/api/salons/${salon.id}/hero-videos/order`,{method:'PUT',body:JSON.stringify({ids})});await load(true);}
- catch(e){alert(e.message);}}
+ catch(e){toastAviso(e.message,'erro');}}
 async function saveVisual(){try{let cover=$('scoverurl').value;const f=$('scover').files[0];
  if(f)cover=await uploadPhoto(f);
  await api(`/api/salons/${salon.id}`,{method:'PUT',body:JSON.stringify({name:$('sname2').value,description:$('sdesc').value,
   phone:$('sphone').value,address:$('saddr').value,instagram:$('sinsta').value,logo_url:cover,open_time:salon.open_time,close_time:salon.close_time,
   work_days:salon.work_days.split(',').map(Number),slot_minutes:salon.slot_minutes})});
- alert('Visual salvo ✓');await load(true);}catch(e){$('serr').textContent=e.message;}}
+ toastAviso('Visual salvo ✓');await load(true);}catch(e){$('serr').textContent=e.message;}}
 async function addTimeOff(){try{await api(`/api/salons/${salon.id}/time-off`,{method:'POST',body:JSON.stringify({
  date:$('fdate').value,professional_id:$('fprof').value||null,reason:$('freason').value})});await load(true);}
  catch(e){$('ferr').textContent=e.message;}}
@@ -556,9 +559,9 @@ async function reschedule(aid){try{await api(`/api/salons/${salon.id}/appointmen
  catch(e){$('rerr'+aid).textContent=e.message;}}
 async function setPayment(aid,status,selId){try{const sel=selId?$(selId):$('paym'+aid);const method=status==='pago'?(sel?sel.value:'pix'):'';
  await api(`/api/salons/${salon.id}/appointments/${aid}/payment`,{method:'POST',body:JSON.stringify({status,method})});
- await load(true);}catch(e){alert(e.message);}}
+ await load(true);}catch(e){toastAviso(e.message,'erro');}}
 async function quickPay(aid){try{await api(`/api/salons/${salon.id}/appointments/${aid}/payment`,
- {method:'POST',body:JSON.stringify({status:'pago',method:'pix'})});await load(true);}catch(e){alert(e.message);}}
+ {method:'POST',body:JSON.stringify({status:'pago',method:'pix'})});await load(true);}catch(e){toastAviso(e.message,'erro');}}
 function markNotice(aid,kind,el){
  api(`/api/salons/${salon.id}/appointments/${aid}/notice-sent`,{method:'POST',body:JSON.stringify({kind})})
  .then(()=>{if(el&&!el.nextElementSibling)el.insertAdjacentHTML('afterend',' <span class="muted">enviado ✓</span>');}).catch(()=>{});}

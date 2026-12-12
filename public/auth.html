@@ -8,6 +8,7 @@
 <button class="btn" id="go">Entrar</button><p></p>
 <button class="btn ghost" id="toggle">Criar conta do meu salão</button>
 </div><p class="center"><a href="/">← Voltar</a></p></div>
+<script src="avisos.js"></script>
 <script>
 let mode='login';const $=id=>document.getElementById(id);
 $('toggle').onclick=()=>{document.querySelector('.panel').animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'});mode=mode==='login'?'signup':'login';$('title').textContent=mode==='login'?'Bem-vinda de volta':'Crie a conta do seu salão';$('go').textContent=mode==='login'?'Entrar':'Criar conta';$('toggle').textContent=mode==='login'?'Criar conta do meu salão':'Já tenho conta';};

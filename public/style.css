@@ -432,3 +432,33 @@ body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bott
 .item-video-prev video{width:100%;height:190px;object-fit:cover;display:block}
 .item-video-prev .badge{position:absolute;left:12px;bottom:12px;
  background:rgba(255,248,240,.92)}
+
+/* ---------- avisos bonitos (sem caixinha branca do navegador) ----------
+   Recado creme/vinho que aparece e some sozinho, e modal de confirmação
+   arredondado nas cores da página, com Cancelar e o botão da ação. */
+body.modal-aberto{overflow:hidden}
+.toast-aviso{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));z-index:80;
+ transform:translate(-50%,18px) scale(.97);opacity:0;pointer-events:none;
+ display:flex;align-items:center;gap:11px;max-width:min(92vw,440px);
+ background:rgba(255,248,240,.96);color:var(--vinho-escuro);
+ border:1px solid #ecd9c8;border-radius:var(--r-pill);padding:13px 20px 13px 14px;
+ font-family:system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.35;
+ box-shadow:0 20px 44px rgba(92,26,38,.24),0 4px 14px rgba(92,26,38,.12);
+ backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);
+ transition:opacity .38s var(--ease),transform .45s var(--ease-pop);cursor:pointer}
+.toast-aviso.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.toast-icone{width:30px;height:30px;border-radius:50%;flex:none;background:var(--rosa);
+ color:var(--vinho);display:flex;align-items:center;justify-content:center;
+ font-size:16px;font-weight:700}
+.toast-aviso.erro{background:rgba(253,240,238,.97);border-color:#f0c9c4;color:#8c1d18}
+.toast-aviso.erro .toast-icone{background:#f9d7d2;color:#b00020}
+.confirm-back{z-index:70;transition:opacity .26s var(--ease)}
+.confirm-back.saindo{opacity:0}
+.confirm-back.saindo .confirm-modal{transform:translateY(14px) scale(.98)}
+.confirm-modal{max-width:420px;text-align:center;transition:transform .26s var(--ease)}
+.confirm-modal h2{margin:4px 0 6px}
+.confirm-flor{width:62px;height:62px;border-radius:50%;background:var(--rosa);color:var(--vinho);
+ display:flex;align-items:center;justify-content:center;font-size:29px;margin:2px auto 12px;
+ animation:checkPop .6s var(--ease-pop) both}
+.confirm-texto{margin:0 4px 4px}
+.confirm-modal .modal-actions{margin-top:20px}

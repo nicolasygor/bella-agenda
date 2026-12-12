@@ -24,6 +24,16 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(dash.includes('Lembretes de hoje/amanhã')&&dash.includes('Enviar confirmação')&&dash.includes('Enviar lembrete')&&dash.includes('notice-sent'),'panel reminders today/tomorrow with whatsapp buttons');
   ok(['Início','Agenda','Clientes','Serviços','Perfil','Fluxo de caixa','Tabela completa','Marcar como pago','Relatórios','Folgas','Visual do salão','Agendar manualmente'].every(t=>dash.includes(t)),'panel tabs: inicio/agenda/clientes/servicos/perfil + fluxo/tabela/pagamento');
   ok(css.includes('.stats')&&css.includes('table.appts')&&css.includes('.flow'),'panel css stats/table/cashflow');
+  // avisos bonitos: nenhuma caixinha branca do navegador em nenhuma página
+  const avisos=await (await fetch(base+'/avisos.js')).text();
+  const paginas={};
+  for(const nome of ['index.html','auth.html','salao.html','dashboard.html','meu-agendamento.html'])
+    paginas[nome]=await (await fetch(base+'/'+nome)).text();
+  const nativo=/\b(alert|confirm|prompt)\s*\(/;
+  ok(Object.values(paginas).every(h=>h.includes('avisos.js')&&!nativo.test(h))&&!nativo.test(avisos),'no native alert/confirm/prompt in any page, avisos.js everywhere');
+  ok(avisos.includes('toastAviso')&&avisos.includes('confirmarAviso')&&avisos.includes('Cancelar')&&avisos.includes('Escape'),'toast + own confirm modal with cancel/esc');
+  ok(css.includes('.toast-aviso')&&css.includes('.confirm-modal')&&css.includes('.confirm-flor'),'toast/confirm css cream-wine rounded');
+  ok(dash.includes("toastAviso('Visual salvo ✓')")&&dash.includes('pedirConfirmacao')&&paginas['meu-agendamento.html'].includes('confirmarAviso'),'visual salvo toast + delete/cancel confirm modal');
   ok(css.includes('.nav button.on')&&css.includes('safe-area-inset-bottom'),'bottom nav active tab wine + safe area');
   ok(css.includes('.salon-head-shade')&&css.includes('linear-gradient(180deg,rgba(43,10,16'),'wine/brown gradient over header photo');
   ok(css.includes('--r-xl:38px')&&css.includes('border-radius:var(--r-lg)')&&css.includes('border-radius:32px')&&!css.includes('border-radius:14px')&&!css.includes('border-radius:18px'),'rounded corners everywhere, floating bottom nav');
