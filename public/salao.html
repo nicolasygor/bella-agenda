@@ -372,12 +372,24 @@ async function showProfile(){
  <div id="ownerBox"></div>
  <button class="btn ghost" onclick="goTab('agendamentos')">Ver meus agendamentos</button></div>`;
  window.scrollTo(0,0);
- const tok=localStorage.getItem('ba_token');
- if(tok){try{const r=await fetch('/api/salons/mine',{headers:{Authorization:'Bearer '+tok}});
-  if(r.ok){const mine=await r.json();const isOwner=mine.some(x=>x.slug===slug);
-   $('ownerBox').innerHTML=`<div class="panel"><h3>${isOwner?'Você é a dona deste salão ♡':'Área do salão'}</h3>
-   <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;}}catch{}}
- if(!tok){const b=$('ownerBox');if(b)b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';}
+ /* Cartão da dona: cliente logada (inclusive pelo Google) nunca vê,
+    mesmo se sobrou um token antigo de dona neste aparelho. Sem cliente
+    logada, só aparece se o servidor confirmar (isOwnerOfThisSalon) que
+    a conta de dona logada é dona DESTE salão; dona de outro salão,
+    token vencido/inválido ou sem rede não mostram cartão nenhum. */
+ if(customer||plausibleClientToken())return;
+ if(!plausibleOwnerToken()){
+  const b=$('ownerBox');
+  if(b)b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';
+  return;}
+ const isOwner=await isOwnerOfThisSalon();
+ if(view!=='perfil'||customer)return;
+ const b=$('ownerBox');if(!b)return;
+ if(isOwner)b.innerHTML=`<div class="panel"><h3>Você é a dona deste salão ♡</h3>
+  <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;
+ else if(!localStorage.getItem('ba_token'))
+  /* token inválido foi limpo na conferência: volta o convite discreto */
+  b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';
 }
 async function saveProfileUI(){
  const name=$('pname').value.trim(),phone=$('pphone').value.trim(),birthday=$('pbirth').value;

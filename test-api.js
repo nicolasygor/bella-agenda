@@ -422,6 +422,17 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&perfilCli.indexOf('pGoogleBtn')<perfilCli.indexOf('Entrar / Criar conta')
    &&salaoCli.includes('#wGoogleBtn,#pGoogleBtn'),
    'google button also in client profile card, above login, last-used tag');
+  // cartão da dona no perfil: cliente logada nunca vê (mesmo com token
+  // antigo de dona no aparelho); sem cliente, só com o servidor
+  // confirmando que a conta logada é dona deste salão
+  const perfilFn=salaoCli.slice(salaoCli.indexOf('async function showProfile'),
+   salaoCli.indexOf('async function saveProfileUI'));
+  ok(perfilFn.indexOf('if(customer||plausibleClientToken())return;')>-1
+   &&perfilFn.indexOf('if(customer||plausibleClientToken())return;')<perfilFn.indexOf('Você é a dona deste salão')
+   &&perfilFn.includes('await isOwnerOfThisSalon()')
+   &&perfilFn.includes('if(isOwner)b.innerHTML')
+   &&!perfilFn.includes('Área do salão'),
+   'owner card in profile: hidden for logged client, only server-confirmed owner of this salon');
   ok(authCli.includes('google_token')&&salaoCli.includes('google_token')
    &&salaoCli.includes('google_tipo')&&salaoCli.includes('ba_client_token')
    &&authCli.includes('history.replaceState')&&salaoCli.includes('history.replaceState'),
