@@ -462,3 +462,22 @@ body.modal-aberto{overflow:hidden}
  animation:checkPop .6s var(--ease-pop) both}
 .confirm-texto{margin:0 4px 4px}
 .confirm-modal .modal-actions{margin-top:20px}
+
+/* ---------- boas-vindas / conta da cliente ---------- */
+.welcome-back{z-index:65}
+.welcome-modal{max-width:440px}
+.welcome-modal h2{margin:4px 0 6px}
+.welcome-tabs{display:flex;background:#fdf6ef;border:1px solid #f0e0d4;
+ border-radius:var(--r-pill);padding:5px;margin:16px 0 14px}
+.welcome-tabs button{flex:1;border:0;background:none;padding:11px;border-radius:var(--r-pill);
+ font-family:system-ui,sans-serif;font-size:15px;font-weight:600;color:var(--texto-suave);
+ transition:background .3s var(--ease),color .3s var(--ease),transform .2s var(--ease)}
+.welcome-tabs button:active{transform:scale(.96)}
+.welcome-tabs button.on{background:var(--vinho);color:#fff;box-shadow:0 6px 16px rgba(122,36,54,.28)}
+.welcome-skip{margin-top:10px}
+.welcome-privacy{margin:14px 6px 2px;font-size:13px}
+.account-card{display:flex;align-items:center;gap:14px}
+.account-card h3{margin:0 0 2px;color:var(--vinho-escuro)}
+.account-card .badge{margin-left:auto;flex:none}
+.btn.danger{color:#b00020;border-color:#f0c9c4}
+.btn.danger:hover{background:#fdecec}

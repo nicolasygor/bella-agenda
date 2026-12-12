@@ -4,7 +4,16 @@ const app=express();const PORT=process.env.PORT||3000;
 const SECRET=process.env.SESSION_SECRET||crypto.randomBytes(32).toString('hex');
 if(process.env.RAILWAY_ENVIRONMENT)app.set('trust proxy',1);
 app.disable('x-powered-by');
-app.use((req,res,next)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','SAMEORIGIN');res.setHeader('Referrer-Policy','same-origin');next();});
+app.use((req,res,next)=>{
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('X-Frame-Options','SAMEORIGIN');
+ res.setHeader('Referrer-Policy','same-origin');
+ res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
+ if(req.secure||req.headers['x-forwarded-proto']==='https')
+  res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');
+ if(req.path.startsWith('/api/'))res.setHeader('Cache-Control','no-store');
+ next();});
 app.use(express.json({limit:'22mb'})); // vídeo de fundo de até 15 MB em base64
 const dbPath=process.env.DB_PATH||(process.env.RAILWAY_VOLUME_MOUNT_PATH?path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH,'bella.db'):path.join(__dirname,'bella.db'));
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
@@ -50,6 +59,10 @@ for(const col of ['package_id INTEGER',"item_name TEXT DEFAULT ''","client_birth
  try{db.exec(`ALTER TABLE appointments ADD COLUMN ${col}`)}catch(e){}}
 // perfil da cliente por salão (aniversário), ligado pelo WhatsApp (só dígitos)
 db.exec(`CREATE TABLE IF NOT EXISTS client_profiles(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,phone TEXT NOT NULL,name TEXT DEFAULT '',birthday TEXT DEFAULT '',UNIQUE(salon_id,phone))`);
+// conta da cliente final: separada da conta da dona de propósito — o
+// token dela nunca abre painel, salão nem dado de outra cliente.
+db.exec(`CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,name TEXT DEFAULT '',phone TEXT DEFAULT '',birthday TEXT DEFAULT '',created TEXT DEFAULT (datetime('now')))`);
+try{db.exec('ALTER TABLE appointments ADD COLUMN customer_id INTEGER')}catch(e){}
 // fechamento de caixa do dia: foto dos totais no momento de fechar
 db.exec(`CREATE TABLE IF NOT EXISTS cash_closings(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,date TEXT NOT NULL,expected_cents INTEGER DEFAULT 0,received_cents INTEGER DEFAULT 0,pending_cents INTEGER DEFAULT 0,by_method TEXT DEFAULT '{}',count INTEGER DEFAULT 0,closed_at TEXT DEFAULT (datetime('now')),UNIQUE(salon_id,date))`);
 // demo seed
@@ -108,9 +121,24 @@ if(!db.prepare("SELECT value FROM meta WHERE key='packages_seeded_v1'").get()){
   'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&q=80',['Limpeza de pele profunda','Manicure spa','Escova e penteado']);
  db.prepare("INSERT INTO meta(key,value) VALUES('packages_seeded_v1','1')").run();
 }
-function sign(p){const b=Buffer.from(JSON.stringify({...p,exp:Date.now()+7*864e5})).toString('base64url');const s=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');return b+'.'+s;}
-function verify(t){try{const[b,s]=String(t||'').split('.');if(crypto.createHmac('sha256',SECRET).update(b).digest('base64url')!==s)return null;const p=JSON.parse(Buffer.from(b,'base64url'));return p.exp>Date.now()?p:null;}catch{return null;}}
-function auth(req,res,next){const p=verify((req.headers.authorization||'').replace('Bearer ',''));if(!p)return res.status(401).json({error:'Faça login.'});const u=db.prepare('SELECT id,email,role FROM users WHERE id=?').get(p.id);if(!u)return res.status(401).json({error:'Faça login.'});req.user=u;next();}
+function sign(p,days=7){const b=Buffer.from(JSON.stringify({...p,exp:Date.now()+days*864e5})).toString('base64url');const s=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');return b+'.'+s;}
+function verify(t){try{const[b,s]=String(t||'').split('.');if(!b||!s)return null;
+ const esperado=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');
+ const ba=Buffer.from(esperado),bb=Buffer.from(s);
+ if(ba.length!==bb.length||!crypto.timingSafeEqual(ba,bb))return null;
+ const p=JSON.parse(Buffer.from(b,'base64url'));return p.exp>Date.now()?p:null;}catch{return null;}}
+// sessão da dona/admin: 7 dias. Token de cliente NÃO passa aqui.
+function auth(req,res,next){const p=verify((req.headers.authorization||'').replace('Bearer ',''));
+ if(!p||p.kind||!p.id)return res.status(401).json({error:'Faça login.'});
+ const u=db.prepare('SELECT id,email,role FROM users WHERE id=?').get(p.id);
+ if(!u)return res.status(401).json({error:'Faça login.'});req.user=u;next();}
+// sessão da cliente: 30 dias. Token da dona NÃO passa aqui.
+function customerFromToken(req){const p=verify((req.headers.authorization||'').replace('Bearer ',''));
+ if(!p||p.kind!=='cliente'||!p.cid)return null;
+ return db.prepare('SELECT id,email,name,phone,birthday FROM customers WHERE id=?').get(p.cid)||null;}
+function customerAuth(req,res,next){const c=customerFromToken(req);
+ if(!c)return res.status(401).json({error:'Entre na sua conta para continuar.'});
+ req.customer=c;next();}
 function admin(req,res,next){auth(req,res,()=>{if(req.user.role!=='admin'||(process.env.ADMIN_EMAIL&&req.user.email!==process.env.ADMIN_EMAIL.toLowerCase()))return res.status(403).json({error:'Só o administrador.'});next();});}
 const hits=new Map();
 function rate(key,max,ms){const now=Date.now();const a=(hits.get(key)||[]).filter(x=>now-x<ms);a.push(now);hits.set(key,a);return a.length<=max;}
@@ -202,6 +230,72 @@ app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toL
  if(!u||!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
  res.json({token:sign({id:u.id}),email:u.email,role:u.role});});
 app.get('/api/auth/me',auth,(req,res)=>res.json(req.user));
+// ---- conta da cliente (igual ao Nobre: boas-vindas, entrar/criar conta,
+// agendar sem login continua funcionando) ----
+const customerOut=c=>({id:c.id,email:c.email,name:c.name,phone:c.phone,birthday:c.birthday});
+app.post('/api/cliente/cadastro',(req,res)=>{
+ if(!rate('cliente-signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
+ const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
+ const name=clean(req.body.name,100),phone=clean(req.body.phone,30);
+ const birthday=req.body.birthday?clean(req.body.birthday,10):'';
+ if(!name||phone.replace(/\D/g,'').length<8)
+  return res.status(400).json({error:'Informe seu nome e WhatsApp.'});
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||pass.length<8)
+  return res.status(400).json({error:'E-mail válido e senha de pelo menos 8 caracteres.'});
+ if(birthday&&!validBirthday(birthday))
+  return res.status(400).json({error:'Data de nascimento inválida.'});
+ // erro genérico: não revela se o e-mail já é de cliente ou de dona
+ if(db.prepare('SELECT id FROM customers WHERE email=?').get(email)
+  ||db.prepare('SELECT id FROM users WHERE email=?').get(email))
+  return res.status(400).json({error:'Não foi possível criar a conta com esses dados. Se você já tem conta, toque em Entrar.'});
+ const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday) VALUES(?,?,?,?,?)')
+  .run(email,bcrypt.hashSync(pass,10),name,phone,birthday);
+ const c=db.prepare('SELECT * FROM customers WHERE id=?').get(Number(r.lastInsertRowid));
+ res.json({token:sign({cid:c.id,kind:'cliente'},30),customer:customerOut(c)});});
+app.post('/api/cliente/entrar',(req,res)=>{
+ const email=clean(req.body.email,120).toLowerCase();
+ if(!rate('cliente-login:'+req.ip+':'+email,10,15*60e3))
+  return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos e tente de novo.'});
+ const c=db.prepare('SELECT * FROM customers WHERE email=?').get(email);
+ const ok=bcrypt.compareSync(String(req.body.password||''),
+  c?c.pass:'$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv');
+ if(!c||!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
+ res.json({token:sign({cid:c.id,kind:'cliente'},30),customer:customerOut(c)});});
+app.get('/api/cliente/eu',customerAuth,(req,res)=>{
+ const appointments=db.prepare(`SELECT a.id,a.date,a.time,a.duration,a.status,a.cancel_token,
+  COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,
+  COALESCE(a.price_cents,sv.price_cents,0) price_cents,
+  p.name professional_name,s.name salon_name,s.slug,s.address
+  FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id
+  LEFT JOIN professionals p ON p.id=a.professional_id
+  JOIN salons s ON s.id=a.salon_id
+  WHERE a.customer_id=? ORDER BY a.date DESC,a.time DESC`).all(req.customer.id)
+  .map(a=>({...a,token:a.cancel_token,cancel_token:undefined}));
+ res.json({customer:customerOut(req.customer),appointments});});
+app.put('/api/cliente/eu',customerAuth,(req,res)=>{
+ const name=clean(req.body.name,100),phone=clean(req.body.phone,30);
+ const birthday=req.body.birthday?clean(req.body.birthday,10):'';
+ if(!name||phone.replace(/\D/g,'').length<8)
+  return res.status(400).json({error:'Informe seu nome e WhatsApp.'});
+ if(birthday&&!validBirthday(birthday))
+  return res.status(400).json({error:'Data de nascimento inválida.'});
+ db.prepare('UPDATE customers SET name=?,phone=?,birthday=? WHERE id=?')
+  .run(name,phone,birthday,req.customer.id);
+ res.json({ok:true,customer:customerOut(db.prepare('SELECT * FROM customers WHERE id=?').get(req.customer.id))});});
+// cliente apaga a própria conta: some a conta e os dados pessoais dos
+// agendamentos antigos (relatório do salão fica, sem nome/telefone dela)
+app.delete('/api/cliente/eu',customerAuth,(req,res)=>{
+ if(!rate('cliente-delete:'+req.ip+':'+req.customer.id,5,15*60e3))
+  return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
+ const c=db.prepare('SELECT * FROM customers WHERE id=?').get(req.customer.id);
+ if(!bcrypt.compareSync(String(req.body.password||''),c.pass))
+  return res.status(401).json({error:'Senha incorreta. Sua conta não foi apagada.'});
+ const digits=String(c.phone||'').replace(/\D/g,'');
+ db.prepare(`UPDATE appointments SET customer_id=NULL,client_name='Cliente excluída',
+  client_phone='',client_birthday='',cancel_token='' WHERE customer_id=?`).run(c.id);
+ if(digits.length>=8)db.prepare('DELETE FROM client_profiles WHERE phone=?').run(digits);
+ db.prepare('DELETE FROM customers WHERE id=?').run(c.id);
+ res.json({ok:true});});
 app.get('/api/salons/mine',auth,(req,res)=>{const salons=db.prepare('SELECT * FROM salons WHERE owner_id=?').all(req.user.id);
  res.json(salons.map(s=>({...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)})));});
 app.post('/api/salons',auth,(req,res)=>{const name=clean(req.body.name,100),slug=slugify(req.body.slug||name);
@@ -571,13 +665,21 @@ app.post('/api/public/s/:slug/book',(req,res)=>{if(!rate('book:'+req.ip,20,10*60
  if(!profId&&profs.length){const free=profs.find(p=>!dayOff(s.id,date,p.id)&&!overlaps(busy(s.id,date,p.id),toMin(time),svc.duration));profId=free?free.id:null;}
  const token=crypto.randomBytes(16).toString('hex');
  const birthday=validBirthday(req.body.client_birthday)?req.body.client_birthday:'';
- const r=db.prepare('INSERT INTO appointments(salon_id,service_id,package_id,item_name,professional_id,date,time,duration,client_name,client_phone,client_birthday,cancel_token,price_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(s.id,svc.service_id,svc.package_id,svc.name,profId,date,time,svc.duration,name,phone,birthday,token,svc.price_cents);
+ // logada, o agendamento fica ligado à conta dela (aparece em
+ // Agendamentos em qualquer celular). Sem login, agenda como visita.
+ const cliente=customerFromToken(req);
+ const r=db.prepare('INSERT INTO appointments(salon_id,service_id,package_id,item_name,professional_id,date,time,duration,client_name,client_phone,client_birthday,cancel_token,price_cents,customer_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(s.id,svc.service_id,svc.package_id,svc.name,profId,date,time,svc.duration,name,phone,birthday,token,svc.price_cents,cliente?cliente.id:null);
  if(birthday)saveBirthday(s.id,name,phone,birthday);
+ if(cliente&&(name||phone||birthday))
+  db.prepare('UPDATE customers SET name=?,phone=?,birthday=? WHERE id=?')
+   .run(name||cliente.name,phone||cliente.phone,birthday||cliente.birthday,cliente.id);
  const prof=profId?db.prepare('SELECT name FROM professionals WHERE id=?').get(profId):null;
- res.json({ok:true,token,id:Number(r.lastInsertRowid),service:svc.name,is_package:svc.kind==='package',price_cents:svc.price_cents,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
+ res.json({ok:true,token,linked:!!cliente,id:Number(r.lastInsertRowid),service:svc.name,is_package:svc.kind==='package',price_cents:svc.price_cents,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
 function clientAppt(req,res){const a=db.prepare(`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
  if(!a||!a.cancel_token||a.cancel_token!==(req.query.t||req.body.token))return res.status(403).json({error:'Link inválido.'}),null;return a;}
-app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,client_birthday,cancel_token,...pub}=a;res.json(pub);});
+app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,client_birthday,cancel_token,customer_id,client_name,
+ payment_method,payment_status,paid_cents,paid_at,
+ confirmation_sent_at,reminder_sent_at,...pub}=a;res.json(pub);});
 app.post('/api/public/appointment/:id/cancel',(req,res)=>{const a=clientAppt(req,res);if(!a)return;
  if(a.status==='cancelado')return res.json({ok:true});
  db.prepare("UPDATE appointments SET status='cancelado' WHERE id=?").run(a.id);res.json({ok:true});});

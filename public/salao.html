@@ -15,7 +15,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();}
+async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();await loadCustomer();maybeWelcome();}
 function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
  if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
 /* Ícones flutuantes na lateral direita (local, WhatsApp e Instagram),
@@ -59,6 +59,94 @@ function myAppts(){try{return JSON.parse(localStorage.getItem('ba_my_appointment
 function rememberAppt(d){const list=myAppts().filter(a=>a.id!==d.id);
  list.unshift({id:d.id,token:d.token,slug,salon:d.salon,service:d.service,date:d.date,time:d.time});
  try{localStorage.setItem('ba_my_appointments',JSON.stringify(list.slice(0,20)));}catch{}}
+/* ---- conta da cliente (igual ao Nobre): boas-vindas ao abrir o link,
+   entrar/criar conta, ou ver sem entrar. Agendar sem login continua. ---- */
+let customer=null,customerAppts=[];
+const clientToken=()=>localStorage.getItem('ba_client_token');
+async function loadCustomer(){
+ const tok=clientToken();if(!tok){customer=null;customerAppts=[];return;}
+ try{const r=await fetch('/api/cliente/eu',{headers:{Authorization:'Bearer '+tok}});
+  if(!r.ok){localStorage.removeItem('ba_client_token');customer=null;customerAppts=[];return;}
+  const d=await r.json();customer=d.customer;customerAppts=d.appointments||[];
+  saveProfile(customer.name,customer.phone,customer.birthday||'');
+ }catch{customer=null;}}
+function maybeWelcome(){
+ if(customer||clientToken())return;                 // já entrou: não incomoda
+ if(localStorage.getItem('ba_token'))return;        // dona logada: sem boas-vindas de cliente
+ const seen=+localStorage.getItem('ba_welcome_'+slug)||0;
+ if(Date.now()-seen<14*864e5)return;               // dispensou: só de novo em 14 dias
+ openWelcome('criar');}
+function dismissWelcome(){
+ try{localStorage.setItem('ba_welcome_'+slug,String(Date.now()));}catch{}
+ closeWelcome();}
+function closeWelcome(){const b=$('welcomeBack');if(b)b.remove();
+ if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');}
+function openWelcome(mode){
+ closeWelcome();
+ const prof=getProfile();
+ const back=document.createElement('div');
+ back.className='modal-back welcome-back';back.id='welcomeBack';
+ back.innerHTML=`<div class="modal welcome-modal" role="dialog" aria-modal="true" aria-label="Entrar ou criar conta">
+ <button class="x" aria-label="Fechar" onclick="dismissWelcome()">✕</button>
+ <div class="confirm-flor" aria-hidden="true">✿</div>
+ <h2 class="center">Que bom te ver aqui ♡</h2>
+ <p class="muted center">Crie sua conta no ${esc(salon.name)} para guardar seus agendamentos e agendar mais rápido, em qualquer celular.</p>
+ <div class="welcome-tabs" role="tablist">
+ <button id="wTabEntrar" onclick="welcomeMode('entrar')">Entrar</button>
+ <button id="wTabCriar" onclick="welcomeMode('criar')">Criar conta</button></div>
+ <div id="wCriar">
+ <label>Nome</label><input id="wName" autocomplete="name" placeholder="Seu nome" value="${esc(prof.name||'')}">
+ <label>WhatsApp</label><input id="wPhone" autocomplete="tel" inputmode="tel" placeholder="(41) 99999-9999" value="${esc(prof.phone||'')}">
+ <label>Data de nascimento (opcional 🎂)</label><input id="wBirth" type="date" autocomplete="bday" value="${esc(prof.birthday||'')}"></div>
+ <label>E-mail</label><input id="wEmail" type="email" autocomplete="email" placeholder="voce@email.com">
+ <label>Senha</label><input id="wPass" type="password" autocomplete="current-password" placeholder="Pelo menos 8 caracteres">
+ <p class="err" id="wErr"></p>
+ <button class="btn" id="wGo" onclick="welcomeSubmit()">Criar conta</button>
+ <button class="btn ghost welcome-skip" onclick="dismissWelcome()">Ver sem entrar →</button>
+ <p class="muted center welcome-privacy">Ao continuar, você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">privacidade</a>. Dá para agendar sem conta também.</p>
+ </div>`;
+ back.addEventListener('click',e=>{if(e.target===back)dismissWelcome();});
+ document.body.appendChild(back);document.body.classList.add('modal-aberto');
+ welcomeMode(mode||'criar');
+ setTimeout(()=>{const el=$(mode==='entrar'?'wEmail':'wName');if(el)el.focus();},80);}
+let welcomeModeAtual='criar';
+function welcomeMode(mode){
+ welcomeModeAtual=mode;
+ $('wCriar').style.display=mode==='criar'?'':'none';
+ $('wTabEntrar').classList.toggle('on',mode==='entrar');
+ $('wTabCriar').classList.toggle('on',mode==='criar');
+ $('wGo').textContent=mode==='criar'?'Criar conta':'Entrar';
+ $('wPass').autocomplete=mode==='criar'?'new-password':'current-password';
+ $('wErr').textContent='';}
+async function welcomeSubmit(){
+ const btn=$('wGo');btn.disabled=true;btn.textContent='Aguarde…';
+ const body={email:$('wEmail').value,password:$('wPass').value};
+ if(welcomeModeAtual==='criar'){body.name=$('wName').value;body.phone=$('wPhone').value;body.birthday=$('wBirth').value;}
+ const r=await fetch('/api/cliente/'+(welcomeModeAtual==='criar'?'cadastro':'entrar'),
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const d=await r.json().catch(()=>({}));
+ btn.disabled=false;btn.textContent=welcomeModeAtual==='criar'?'Criar conta':'Entrar';
+ if(!r.ok){$('wErr').textContent=d.error||'Não foi possível continuar.';return;}
+ localStorage.setItem('ba_client_token',d.token);
+ try{localStorage.removeItem('ba_welcome_'+slug);}catch{}
+ await loadCustomer();closeWelcome();
+ toastAviso('Olá, '+(customer?customer.name.split(' ')[0]:'')+' ♡');
+ if(view==='perfil')showProfile();else if(view==='agendamentos')showMyAppts();
+ else if(view==='book')renderBook();}
+function clientLogout(){
+ localStorage.removeItem('ba_client_token');customer=null;customerAppts=[];
+ toastAviso('Você saiu da sua conta');
+ if(view==='perfil')showProfile();else if(view==='agendamentos')showMyAppts();}
+async function deleteCustomerAccount(){
+ if(!await confirmarAviso({titulo:'Apagar sua conta?',mensagem:'Somem seu e-mail, senha e dados pessoais dos agendamentos antigos. Isso não tem volta.',acao:'Apagar minha conta'}))return;
+ const pass=$('delPass')?$('delPass').value:'';
+ const r=await fetch('/api/cliente/eu',{method:'DELETE',
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+clientToken()},
+  body:JSON.stringify({password:pass})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){toastAviso(d.error||'Não foi possível apagar.','erro');return;}
+ localStorage.removeItem('ba_client_token');customer=null;customerAppts=[];
+ toastAviso('Conta apagada. Sentiremos sua falta ♡');showProfile();}
 function setTab(t){tab=t;document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));}
 function goTab(t){
  if(t==='inicio'){setTab('inicio');if(view!=='home')showHome(true);else window.scrollTo({top:0,behavior:'smooth'});return;}
@@ -70,13 +158,21 @@ function goTab(t){
 }
 function showMyAppts(){
  view='agendamentos';setTab('agendamentos');
- const list=myAppts().filter(a=>a.slug===slug);
- const others=myAppts().filter(a=>a.slug!==slug);
- const card=a=>`<a class="row" href="meu-agendamento.html?id=${a.id}&t=${encodeURIComponent(a.token)}"><span class="av">◷</span><span><h3>${esc(a.service)}</h3><span class="muted">${esc(a.salon)} · ${a.date.split('-').reverse().join('/')} às ${esc(a.time)}</span></span><span class="plus">›</span></a>`;
+ // logada, os agendamentos da conta vêm do servidor (qualquer celular);
+ // os guardados neste aparelho entram junto, sem duplicar
+ const daConta=customerAppts.map(a=>({id:a.id,token:a.token,slug:a.slug,
+  salon:a.salon_name,service:a.service_name,date:a.date,time:a.time,status:a.status}));
+ const ids=new Set(daConta.map(a=>a.id));
+ const merged=[...daConta,...myAppts().filter(a=>!ids.has(a.id))];
+ const list=merged.filter(a=>a.slug===slug);
+ const others=merged.filter(a=>a.slug!==slug);
+ const card=a=>`<a class="row" href="meu-agendamento.html?id=${a.id}&t=${encodeURIComponent(a.token)}"><span class="av">◷</span><span><h3>${esc(a.service)}</h3><span class="muted">${esc(a.salon)} · ${a.date.split('-').reverse().join('/')} às ${esc(a.time)}${a.status==='cancelado'?' · cancelado':''}</span></span><span class="plus">›</span></a>`;
  $('app').innerHTML=`<div class="screen">
  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEUS AGENDAMENTOS</small></div>
  <h1 style="font-size:28px">Meus agendamentos</h1>
- ${list.length?list.map(card).join(''):'<p class="muted">Você ainda não agendou neste aparelho. Escolha um serviço em Início para agendar.</p>'}
+ ${customer?`<p class="muted">Conta de ${esc(customer.name)} — seus agendamentos ficam salvos aqui, em qualquer celular.</p>`
+  :'<div class="panel"><h3>Tem conta?</h3><p class="muted">Entre para ver seus agendamentos em qualquer celular.</p><button class="btn" onclick="openWelcome(\'entrar\')">Entrar / Criar conta</button></div>'}
+ ${list.length?list.map(card).join(''):'<p class="muted">Você ainda não tem agendamento aqui. Escolha um serviço em Início para agendar.</p>'}
  ${others.length?`<h2>Em outros salões</h2>${others.map(card).join('')}`:''}
  <div class="panel"><h3>Agendou em outro aparelho?</h3>
  <p class="muted">Cole aqui o link do seu agendamento (aquele que você guardou na confirmação) para abrir, remarcar ou cancelar. Por segurança, só o telefone não abre o agendamento.</p>
@@ -94,11 +190,19 @@ function openPasted(){
 }
 async function showProfile(){
  view='perfil';setTab('perfil');
- const prof=getProfile();
+ if(clientToken()&&!customer)await loadCustomer();
+ const prof=customer?{name:customer.name,phone:customer.phone,birthday:customer.birthday||''}:getProfile();
  $('app').innerHTML=`<div class="screen">
  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
  <h1 style="font-size:28px">Meu perfil</h1>
- <p class="muted">Seu nome e WhatsApp ficam salvos só neste aparelho, para preencher o agendamento mais rápido.</p>
+ ${customer?`<div class="panel account-card"><span class="av">${esc((customer.name||'♡')[0].toUpperCase())}</span>
+ <span><h3>${esc(customer.name)}</h3><span class="muted">${esc(customer.email)}</span></span>
+ <span class="badge">Conta ativa</span></div>
+ <p class="muted">Seus dados e agendamentos ficam salvos na sua conta, em qualquer celular.</p>`
+ :`<p class="muted">Seu nome e WhatsApp ficam salvos só neste aparelho. Com uma conta, seus agendamentos ficam guardados em qualquer celular.</p>
+ <div class="panel"><h3>Entrar ou criar conta</h3>
+ <button class="btn" onclick="openWelcome('criar')">Entrar / Criar conta</button>
+ <p class="muted center"><a href="privacidade.html">Privacidade</a></p></div>`}
  <div class="panel">
  <label>Nome</label><input id="pname" value="${esc(prof.name||'')}" placeholder="Seu nome" autocomplete="name">
  <label>WhatsApp</label><input id="pphone" value="${esc(prof.phone||'')}" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel">
@@ -106,6 +210,13 @@ async function showProfile(){
  <input id="pbirth" type="date" value="${esc(prof.birthday||'')}" autocomplete="bday">
  <button class="btn" onclick="saveProfileUI()">Salvar perfil</button>
  <p class="ok" id="profOk"></p></div>
+ ${customer?`<div class="panel">
+ <button class="btn ghost" onclick="clientLogout()">Sair da minha conta</button>
+ <h3>Apagar minha conta</h3>
+ <p class="muted">Some seu e-mail, senha e dados pessoais dos agendamentos antigos. Para confirmar, digite sua senha.</p>
+ <label>Senha</label><input id="delPass" type="password" autocomplete="current-password" placeholder="Sua senha">
+ <button class="btn ghost danger" onclick="deleteCustomerAccount()">Apagar minha conta</button>
+ <p class="muted center"><a href="privacidade.html">Privacidade</a></p></div>`:''}
  <div id="ownerBox"></div>
  <button class="btn ghost" onclick="goTab('agendamentos')">Ver meus agendamentos</button></div>`;
  window.scrollTo(0,0);
@@ -116,7 +227,15 @@ async function showProfile(){
    <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;}}catch{}}
  if(!tok){const b=$('ownerBox');if(b)b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';}
 }
-function saveProfileUI(){saveProfile($('pname').value.trim(),$('pphone').value.trim(),$('pbirth').value);
+async function saveProfileUI(){
+ const name=$('pname').value.trim(),phone=$('pphone').value.trim(),birthday=$('pbirth').value;
+ saveProfile(name,phone,birthday);
+ if(customer){const r=await fetch('/api/cliente/eu',{method:'PUT',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+clientToken()},
+   body:JSON.stringify({name,phone,birthday})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){$('profOk').textContent='';toastAviso(d.error||'Não foi possível salvar.','erro');return;}
+  customer=d.customer;$('profOk').textContent='Perfil salvo na sua conta ✓';return;}
  $('profOk').textContent='Perfil salvo neste aparelho ✓';}
 
 
@@ -316,7 +435,7 @@ async function confirmBook(){
  if(!selTime){$('err').textContent='Escolha um horário livre.';
   $('times').scrollIntoView({behavior:'smooth',block:'center'});return;}
  const btn=$('confirmBtn');btn.disabled=true;btn.style.opacity='.6';btn.textContent='Confirmando…';
- const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:''})});
+ const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:''})});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){btn.disabled=false;btn.style.opacity='';btn.textContent='Continuar ›';
   $('err').textContent=d.error||'Não foi possível agendar.';
@@ -324,6 +443,7 @@ async function confirmBook(){
  view='done';setTab('agendamentos');
  saveProfile($('cname')?$('cname').value.trim():'',$('cphone')?$('cphone').value.trim():'',$('cbirth')?$('cbirth').value:'');
  rememberAppt(d);
+ if(customer)loadCustomer();
  const dateBR=new Date(d.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const link=`meu-agendamento.html?id=${d.id}&t=${d.token}`;
  const fullLink=location.origin+'/'+link;

@@ -70,8 +70,27 @@ npm test           # teste da API
     relatórios e fotos acompanham o salão; o dono antigo perde o acesso
     de dono e o administrador continua vendo todos.
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
-  Perfil (nome/WhatsApp) e agendamentos da cliente ficam salvos só no aparelho
-  dela; dona logada vê atalho para o painel no Perfil.
+  Dona logada vê atalho para o painel no Perfil.
+- **Conta da cliente (igual ao Nobre):** ao abrir o link do salão, telinha
+  flutuante de boas-vindas creme/vinho com Entrar / Criar conta e
+  **"Ver sem entrar"** bem claro — agendar sem login continua funcionando.
+  Quem já entrou não vê de novo; quem dispensou só vê de novo em 14 dias;
+  dona logada não recebe a telinha. Conta com nome, e-mail, senha,
+  WhatsApp e aniversário opcional; agendamento feito logada fica ligado à
+  conta e aparece em Agendamentos em qualquer celular (os guardados no
+  aparelho entram junto, sem duplicar; agendamento antigo de visita não é
+  "reivindicado" pelo telefone, por segurança). Perfil mostra a conta,
+  editar, sair e **apagar a própria conta** (com senha; anonimiza os
+  agendamentos antigos e mantém o relatório do salão).
+- **Segurança:** conta da cliente em tabela/token próprios — nunca abre
+  painel nem dado de outra cliente, e token da dona não abre conta de
+  cliente. Senha mínima de 8, guardada com hash bcrypt; limite de
+  tentativas de login/cadastro/exclusão; sessão da cliente de 30 dias e
+  da dona de 7; erro genérico sem revelar se o e-mail existe; cabeçalhos
+  de segurança (CSP, nosniff, frame, referrer, permissions, HSTS em
+  HTTPS) e API sem cache. Página de privacidade simples em
+  `/privacidade.html`, ligada nas boas-vindas, no Perfil, no início e no
+  login da dona.
 - **Vídeos de fundo tipo story:** no Perfil → Visual do salão, a dona
   adiciona vários vídeos de uma vez da galeria/pasta (ou um por URL
   .mp4/.webm/.mov), até 6 vídeos de até 15 MB cada, com reordenar

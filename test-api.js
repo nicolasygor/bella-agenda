@@ -363,6 +363,65 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(r.status===200,'delete package with video');
   const ivf3=await fetch(base+packVidUrl);
   ok(ivf3.status===404,'deleted package video file gone from volume');
+
+  // conta da cliente + boas-vindas + segurança (igual ao Nobre)
+  const salaoCli=await (await fetch(base+'/salao.html?r=studio-teste')).text();
+  ok(salaoCli.includes('Ver sem entrar')&&salaoCli.includes('openWelcome')&&salaoCli.includes('maybeWelcome')&&salaoCli.includes('ba_welcome_'),'welcome modal with ver sem entrar, dismissed not nagging');
+  ok(salaoCli.includes('ba_client_token')&&salaoCli.includes('clientLogout')&&salaoCli.includes('deleteCustomerAccount')&&salaoCli.includes('privacidade.html'),'client account ui: token, logout, delete, privacy link');
+  const cssCli=await (await fetch(base+'/style.css')).text();
+  ok(cssCli.includes('.welcome-modal')&&cssCli.includes('.welcome-tabs')&&cssCli.includes('.account-card'),'welcome/account css cream-wine');
+  const priv=await (await fetch(base+'/privacidade.html')).text();
+  ok(priv.includes('Sua privacidade')&&priv.includes('Apagar sua conta')&&priv.includes('sem conta'),'privacy page simple portuguese');
+  const headRes=await fetch(base+'/api/health');
+  ok(headRes.headers.get('x-content-type-options')==='nosniff'&&/default-src 'self'/.test(headRes.headers.get('content-security-policy')||'')&&headRes.headers.get('cache-control')==='no-store'&&!headRes.headers.get('x-powered-by'),'security headers + api no-store');
+  r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Cliente Um',email:'cliente1@teste.com',password:'curta',phone:'41977770001'})});
+  ok(r.status===400,'client weak password refused');
+  r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Cliente Um',email:'cliente1@teste.com',password:'senha12345',phone:'41977770001',birthday:birth})});
+  ok(r.status===200&&r.body.token&&r.body.customer.email==='cliente1@teste.com'&&!('pass' in r.body.customer),'client signup, no hash leak');
+  const tokCli=r.body.token,HCli={Authorization:'Bearer '+tokCli};
+  r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Outra',email:'cliente1@teste.com',password:'senha12345',phone:'41977770002'})});
+  ok(r.status===400&&/Não foi possível/.test(r.body.error),'client duplicate email generic error');
+  r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Dona',email:'dona@teste.com',password:'senha12345',phone:'41977770003'})});
+  ok(r.status===400,'owner email cannot become client account');
+  r=await req('/api/cliente/entrar',{method:'POST',body:JSON.stringify({email:'cliente1@teste.com',password:'errada123'})});
+  ok(r.status===401,'client wrong password refused');
+  r=await req('/api/cliente/entrar',{method:'POST',body:JSON.stringify({email:'ninguem@teste.com',password:'senha12345'})});
+  ok(r.status===401&&/incorretos/.test(r.body.error),'client unknown email same generic error');
+  // limite de tentativas: 10 erradas, a 11ª trava mesmo com a senha certa
+  for(let i=0;i<10;i++)await req('/api/cliente/entrar',{method:'POST',body:JSON.stringify({email:'trava@teste.com',password:'errada123'})});
+  r=await req('/api/cliente/entrar',{method:'POST',body:JSON.stringify({email:'trava@teste.com',password:'senha12345'})});
+  ok(r.status===429,'client login rate limit');
+  // token da cliente não abre painel; token da dona não abre conta da cliente
+  r=await req('/api/salons/mine',{headers:HCli});ok(r.status===401,'client token cannot open owner panel');
+  r=await req('/api/salons',{method:'POST',headers:HCli,body:JSON.stringify({name:'Hack',slug:'hack'})});
+  ok(r.status===401,'client token cannot create salon');
+  r=await req('/api/cliente/eu',{headers:H});ok(r.status===401,'owner token cannot open client account');
+  r=await req('/api/cliente/eu');ok(r.status===401,'client account without login refused');
+  // agendar logada liga à conta; visita continua agendando sem login
+  r=await req('/api/public/s/studio-teste/book',{method:'POST',headers:HCli,body:JSON.stringify({service_id:svc2,professional_id:prof,date:date2,time:'15:00',client_name:'Cliente Um',client_phone:'41977770001',client_birthday:birth})});
+  ok(r.status===200&&r.body.linked===true,'logged booking linked to account');const cliAppt=r.body;
+  r=await req('/api/cliente/eu',{headers:HCli});
+  ok(r.status===200&&r.body.customer.birthday===birth&&r.body.appointments.some(a=>a.id===cliAppt.id&&a.slug==='studio-teste'&&a.token===cliAppt.token),'account profile+appointments on any phone');
+  r=await req('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Cliente Dois',email:'cliente2@teste.com',password:'senha12345',phone:'41977770009'})});
+  const tokCli2=r.body.token;
+  r=await req('/api/cliente/eu',{headers:{Authorization:'Bearer '+tokCli2}});
+  ok(r.status===200&&r.body.appointments.length===0,'other client sees none of her appointments');
+  r=await req(`/api/public/appointment/${cliAppt.id}?t=${cliAppt.token}`);
+  ok(r.status===200&&!('customer_id' in r.body)&&!('client_name' in r.body)&&!('payment_status' in r.body),'public appointment link exposes minimum');
+  // editar perfil da conta
+  r=await req('/api/cliente/eu',{method:'PUT',headers:HCli,body:JSON.stringify({name:'Cliente Um Silva',phone:'41977770001',birthday:birth})});
+  ok(r.status===200&&r.body.customer.name==='Cliente Um Silva','client updates own profile');
+  // apagar a própria conta: senha errada não apaga; certa anonimiza
+  r=await req('/api/cliente/eu',{method:'DELETE',headers:HCli,body:JSON.stringify({password:'errada123'})});
+  ok(r.status===401,'delete account wrong password refused');
+  r=await req('/api/cliente/eu',{method:'DELETE',headers:HCli,body:JSON.stringify({password:'senha12345'})});
+  ok(r.status===200,'client deletes own account');
+  r=await req('/api/cliente/eu',{headers:HCli});ok(r.status===401,'deleted account token dead');
+  r=await req('/api/cliente/entrar',{method:'POST',body:JSON.stringify({email:'cliente1@teste.com',password:'senha12345'})});
+  ok(r.status===401,'deleted account cannot login');
+  r=await req(`/api/salons/${sid}/appointments`,{headers:H});
+  const anon=r.body.find(a=>a.id===cliAppt.id);
+  ok(anon&&anon.client_name==='Cliente excluída'&&anon.client_phone===''&&!anon.customer_id,'old appointment anonymized, report kept');
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}
 })();
