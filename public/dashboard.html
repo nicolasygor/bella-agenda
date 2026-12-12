@@ -54,6 +54,8 @@ function render(){
  else if(tab==='servicos')body=servicosHtml();
  else body=perfilHtml();
  $('app').innerHTML=head+`<div class="view">${body}</div>`;
+ /* vídeo de bloco minimizado não fica tocando escondido */
+ document.querySelectorAll('.min-section.minimizada video').forEach(v=>{v.removeAttribute('autoplay');v.pause();});
 }
 function linkHtml(){const link=location.origin+'/salao.html?r='+salon.slug;
  return `<div class="panel"><h2>Link do seu salão</h2>
@@ -327,10 +329,48 @@ async function itemVideoValue(prefix){
 function itemThumb(x){
  if(x.video_url)return `<span class="item-media row-media"><video src="${esc(x.video_url)}" ${x.photo_url?`poster="${esc(x.photo_url)}"`:''} muted playsinline loop autoplay preload="metadata" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;
  return x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:'';}
+/* ---------- blocos minimizáveis da área de Serviços ----------
+   Cada bloco (serviços, pacotes, profissionais, horários, folgas,
+   cupons, vale-presente) abre e minimiza tocando no título, com
+   setinha e transição suave. A tela abre limpa: na primeira vez
+   tudo minimizado, só os títulos com a contagem. O que a dona
+   deixar aberto/minimizado fica guardado no aparelho, por salão.
+   Só esconde/mostra: o conteúdo continua no lugar, nenhuma função
+   muda. Editando um item, o bloco dele abre sozinho. */
+function minKey(){return 'ba_servicos_minimizados_'+(salon?salon.id:'');}
+function minState(){try{return JSON.parse(localStorage.getItem(minKey())||'{}')||{};}catch(e){return {};}}
+function secaoMinimizada(key,forceOpen){
+ if(forceOpen)return false;
+ return minState()[key]!==false; /* sem escolha guardada: minimizado, tela limpa */}
+function salvarMin(key,minimizada){
+ try{const s=minState();s[key]=minimizada;localStorage.setItem(minKey(),JSON.stringify(s));}catch(e){}}
+function toggleSecao(btn){
+ const sec=btn.closest('.min-section');if(!sec)return;
+ const minimizada=!sec.classList.contains('minimizada');
+ sec.classList.toggle('minimizada',minimizada);
+ btn.setAttribute('aria-expanded',String(!minimizada));
+ const hint=btn.querySelector('.min-hint');if(hint)hint.textContent=minimizada?'abrir':'minimizar';
+ const body=sec.querySelector('.min-body');
+ if(body){if(minimizada)body.setAttribute('inert','');else body.removeAttribute('inert');}
+ sec.querySelectorAll('video').forEach(v=>{
+  if(minimizada){v.removeAttribute('autoplay');v.pause();}
+  else{v.setAttribute('autoplay','');const p=v.play();if(p&&p.catch)p.catch(()=>{});}});
+ salvarMin(sec.dataset.secao,minimizada);}
+function secaoHtml(key,titulo,detalhe,conteudo,forceOpen){
+ const min=secaoMinimizada(key,forceOpen);
+ return `<section class="panel min-section ${min?'minimizada':''}" data-secao="${key}">
+ <button type="button" class="min-head" aria-expanded="${!min}" aria-controls="secao-${key}"
+  onclick="toggleSecao(this)">
+ <span class="min-title"><span class="min-name">${titulo}</span>${detalhe?`<small>${detalhe}</small>`:''}</span>
+ <span class="min-hint">${min?'abrir':'minimizar'}</span>
+ <span class="min-seta" aria-hidden="true">⌄</span></button>
+ <div class="min-body" id="secao-${key}" ${min?'inert':''}><div class="min-inner">${conteudo}</div></div>
+ </section>`;}
 function packagesHtml(){
  const pk=editingPackage?(salon.packages||[]).find(x=>x.id===editingPackage):null;
  const chosen=new Set(pk?pk.service_ids:[]);
- return `<h2>✿ Pacotes</h2>
+ const totalPk=(salon.packages||[]).length,ativosPk=(salon.packages||[]).filter(x=>x.active).length;
+ return secaoHtml('pacotes','✿ Pacotes',`${ativosPk} ativo(s) de ${totalPk} pacote(s)`,`
  <p class="muted">Pacote aparece em destaque na página da cliente e ela agenda como um serviço, com preço e duração próprios.</p>
  ${(salon.packages||[]).map(x=>`<div class="row" style="cursor:default">
  ${itemThumb(x)}
@@ -356,7 +396,7 @@ function packagesHtml(){
  ${pk?`<label><input type="checkbox" id="kactive" style="width:auto" ${pk.active?'checked':''}> Pacote ativo (aparece para as clientes)</label><br>`:''}
  <button class="btn" onclick="savePackage()">${pk?'Salvar alterações':'Adicionar pacote'}</button>
  ${pk?'<button class="btn ghost" onclick="editingPackage=null;render()">Cancelar</button>':''}
- <p class="err" id="kerr"></p></div>`;}
+ <p class="err" id="kerr"></p></div>`,!!pk);}
 function suggestPackDuration(){
  const total=[...document.querySelectorAll('.ksvc:checked')].reduce((t,x)=>t+(+x.dataset.dur||0),0);
  if(total&&$('kdur'))$('kdur').value=total;}
@@ -376,7 +416,10 @@ function servicosHtml(){
  const p=editingProf?salon.professionals.find(x=>x.id===editingProf):null;
  const days=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
  const work=salon.work_days.split(',').map(Number);
- return `<h2>Serviços</h2>
+ return `<h2>Área de serviços</h2>
+ <p class="muted">Toque no título de cada bloco para abrir ou minimizar. Do jeito que você deixar, fica guardado neste aparelho.</p>`
+ +secaoHtml('servicos','✿ Serviços',
+  `${salon.services.filter(s=>s.active).length} ativo(s) de ${salon.services.length} serviço(s)`,`
  ${salon.services.map(sv=>`<div class="row" style="cursor:default">
  ${itemThumb(sv)}
  <span style="flex:1"><h3>${esc(sv.name)} ${sv.active?'':'<span class="badge off">pausado</span>'} ${sv.video_url?'<span class="badge">🎬 vídeo</span>':''}</h3>
@@ -396,9 +439,10 @@ function servicosHtml(){
  ${v?`<label><input type="checkbox" id="vactive" style="width:auto" ${v.active?'checked':''}> Serviço ativo (aparece para as clientes)</label><br>`:''}
  <button class="btn" onclick="saveService()">${v?'Salvar alterações':'Adicionar serviço'}</button>
  ${v?'<button class="btn ghost" onclick="editingService=null;render()">Cancelar</button>':''}
- <p class="err" id="verr"></p></div>
- ${packagesHtml()}
- <h2>Profissionais</h2>
+ <p class="err" id="verr"></p></div>`,!!v)
+ +packagesHtml()
+ +secaoHtml('profissionais','♡ Profissionais',
+  `${salon.professionals.filter(pr=>pr.active).length} ativa(s) de ${salon.professionals.length} profissional(is)`,`
  ${salon.professionals.map(pr=>`<div class="row" style="cursor:default"><span class="av">${esc(pr.name.charAt(0).toUpperCase())}</span>
  <span style="flex:1"><h3>${esc(pr.name)} ${pr.active?'':'<span class="badge off">pausada</span>'}</h3>
  <span class="muted">${esc(pr.specialty)}</span></span>
@@ -411,16 +455,17 @@ function servicosHtml(){
  ${p?`<label><input type="checkbox" id="pactive" style="width:auto" ${p.active?'checked':''}> Ativa (recebe agendamentos)</label><br>`:''}
  <button class="btn ghost" onclick="saveProf()">${p?'Salvar alterações':'Adicionar profissional'}</button>
  ${p?'<button class="btn ghost" onclick="editingProf=null;render()">Cancelar</button>':''}
- <p class="err" id="perr"></p></div>
- <div class="panel"><h2>Horários de funcionamento</h2>
+ <p class="err" id="perr"></p></div>`,!!p)
+ +secaoHtml('horarios','◷ Horários de funcionamento',
+  `${days.filter((d,i)=>work.includes(i)).join(', ')||'sem dias'} · ${salon.open_time} às ${salon.close_time}`,`
  <div class="grid2"><span><label>Abre</label><input type="time" id="open" value="${salon.open_time}"></span>
  <span><label>Fecha</label><input type="time" id="close" value="${salon.close_time}"></span></div>
  <label>Dias de atendimento</label>
  <div class="weekdays" id="weekdays">${days.map((d,i)=>`<button type="button" data-day="${i}" class="${work.includes(i)?'on':''}" onclick="this.classList.toggle('on')">${d}</button>`).join('')}</div>
  <label>Intervalo entre horários</label><select id="slot">
  ${[15,30,60].map(m=>`<option value="${m}" ${salon.slot_minutes===m?'selected':''}>${m} minutos</option>`).join('')}</select>
- <button class="btn ghost" onclick="saveHours()">Salvar horários</button><p class="err" id="herr"></p></div>
- <div class="panel"><h2>Folgas</h2>
+ <button class="btn ghost" onclick="saveHours()">Salvar horários</button><p class="err" id="herr"></p>`)
+ +secaoHtml('folgas','✿ Folgas',`${panel.time_off.length} folga(s) marcada(s)`,`
  ${panel.time_off.map(t=>`<p><b>${fmtDate(t.date)}</b> <span class="muted">${t.professional_name?esc(t.professional_name):'salão inteiro'}${t.reason?' · '+esc(t.reason):''}</span>
  <button class="btn small ghost" onclick="pedirConfirmacao('Excluir esta folga?','Esse dia volta a aparecer livre para as clientes agendarem.','Excluir folga',()=>delTimeOff(${t.id}))">Excluir</button></p>`).join('')
  ||'<p class="muted">Nenhuma folga marcada. Nesses dias, o horário não aparece para as clientes.</p>'}
@@ -428,9 +473,11 @@ function servicosHtml(){
  <label>Quem folga</label><select id="fprof"><option value="">Salão inteiro</option>
  ${salon.professionals.map(pr=>`<option value="${pr.id}">${esc(pr.name)}</option>`).join('')}</select>
  <label>Motivo (opcional)</label><input id="freason" placeholder="Ex.: feriado, férias">
- <button class="btn ghost" onclick="addTimeOff()">Marcar folga</button><p class="err" id="ferr"></p></div>${couponsHtml()}${vouchersHtml()}`;}
+ <button class="btn ghost" onclick="addTimeOff()">Marcar folga</button><p class="err" id="ferr"></p>`)
+ +couponsHtml()+vouchersHtml();}
 function couponsHtml(){const list=panel.coupons||[];const c=editingCoupon?list.find(x=>x.id===editingCoupon):null;
- return `<div class="panel"><h2>🎟️ Cupons de desconto</h2>
+ return secaoHtml('cupons','🎟️ Cupons de desconto',
+  `${list.filter(x=>x.active).length} ativo(s) de ${list.length} cupom(ns)`,`
  <p class="muted">A cliente digita o código ao agendar e o desconto já entra no valor.</p>
  ${list.map(x=>`<p><b>${esc(x.code)}</b> <span class="badge">${x.kind==='percent'?x.value+'%':'R$ '+(x.value/100).toFixed(2).replace('.',',')}</span>
  <span class="muted">usado ${x.used_count}${x.max_uses!=null?' de '+x.max_uses:''} vez(es)${x.expires_date?' · vale até '+x.expires_date.split('-').reverse().join('/'):''}${x.active?'':' · pausado'}</span><br>
@@ -448,7 +495,7 @@ function couponsHtml(){const list=panel.coupons||[];const c=editingCoupon?list.f
  ${c?`<label><input type="checkbox" id="cpactive" style="width:auto" ${c.active?'checked':''}> Cupom ativo</label><br>`:''}
  <button class="btn" onclick="saveCoupon()">${c?'Salvar cupom':'Criar cupom'}</button>
  ${c?'<button class="btn ghost" onclick="editingCoupon=null;render()">Cancelar edição</button>':''}
- <p class="err" id="cperr"></p></div>`;}
+ <p class="err" id="cperr"></p>`,!!c);}
 async function saveCoupon(){try{const body={code:$('cpcode').value,kind:$('cpkind').value,
  value:+$('cpvalue').value,max_uses:$('cpmax').value,expires_date:$('cpexp').value,
  active:editingCoupon?($('cpactive').checked?1:0):1};
@@ -462,7 +509,8 @@ async function toggleCoupon(id,active){const c=(panel.coupons||[]).find(x=>x.id=
  await load(true);}catch(e){toastAviso(e.message,'erro');}}
 async function delCoupon(id){await api(`/api/salons/${salon.id}/coupons/${id}`,{method:'DELETE'});editingCoupon=null;load(true);}
 function vouchersHtml(){const list=panel.gift_vouchers||[];const v=editingVoucher?list.find(x=>x.id===editingVoucher):null;
- return `<div class="panel"><h2>🎁 Vale-presente</h2>
+ return secaoHtml('vale-presente','🎁 Vale-presente',
+  `${list.filter(x=>x.active).length} ativo(s) · saldo ${money(list.reduce((t,x)=>t+(x.balance_cents||0),0))}`,`
  <p class="muted">Você vende e registra aqui; a cliente usa o código ao agendar e o saldo que sobrar fica guardado. Cobrança online fica para depois.</p>
  ${list.map(x=>`<p><b>${esc(x.code)}</b> <span class="price">${money(x.balance_cents)}</span>
  <span class="muted">de ${money(x.amount_cents)}${x.recipient_name?' · para '+esc(x.recipient_name):''}${x.buyer_name?' · comprado por '+esc(x.buyer_name):''}${x.expires_date?' · vale até '+x.expires_date.split('-').reverse().join('/'):''}${x.active?'':' · pausado'}</span>
@@ -481,7 +529,7 @@ function vouchersHtml(){const list=panel.gift_vouchers||[];const v=editingVouche
  ${v?`<label><input type="checkbox" id="gvactive" style="width:auto" ${v.active?'checked':''}> Vale ativo</label><br>`:''}
  <button class="btn" onclick="saveVoucher()">${v?'Salvar vale':'Criar vale-presente'}</button>
  ${v?'<button class="btn ghost" onclick="editingVoucher=null;render()">Cancelar edição</button>':''}
- <p class="err" id="gverr"></p></div>`;}
+ <p class="err" id="gverr"></p>`,!!v);}
 async function saveVoucher(){try{let d;
  if(editingVoucher){d=await api(`/api/salons/${salon.id}/gift-vouchers/${editingVoucher}`,
   {method:'PUT',body:JSON.stringify({recipient_name:$('gvto').value,buyer_name:$('gvfrom').value,

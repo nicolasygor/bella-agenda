@@ -516,6 +516,16 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(salaoPromo.includes('reviewsHtml')&&salaoPromo.includes('couponCode')&&salaoPromo.includes('voucherCode')&&salaoPromo.includes('joinWaitlist')&&salaoPromo.includes('checkDiscount'),'salon page: reviews, coupon/voucher, waitlist ui');
   const dashPromo=await (await fetch(base+'/dashboard.html')).text();
   ok(dashPromo.includes('couponsHtml')&&dashPromo.includes('vouchersHtml')&&dashPromo.includes('waitlistHtml')&&dashPromo.includes('reviewsDashHtml'),'dashboard: coupons, vouchers, waitlist, reviews ui');
+  // área de Serviços minimizável: cada bloco abre/minimiza pelo título,
+  // tela abre limpa e a escolha fica guardada no aparelho por salão
+  const cssMin=await (await fetch(base+'/style.css')).text();
+  ok(['servicos','pacotes','profissionais','horarios','folgas','cupons','vale-presente']
+   .every(k=>dashPromo.includes(`secaoHtml('${k}'`)),'servicos area: all 7 blocks minimizable');
+  ok(dashPromo.includes('toggleSecao')&&dashPromo.includes('ba_servicos_minimizados_')
+   &&dashPromo.includes('aria-expanded')&&dashPromo.includes('min-seta')
+   &&dashPromo.includes("minState()[key]!==false"),'minimize: title toggle, arrow, stored on device, clean by default');
+  ok(cssMin.includes('.min-section.minimizada .min-body')&&cssMin.includes('grid-template-rows:0fr')
+   &&cssMin.includes('.min-seta')&&cssMin.includes('rotate(180deg)'),'minimize css: smooth height, chevron rotates, rounded');
   const meuPromo=await (await fetch(base+'/meu-agendamento.html')).text();
   ok(meuPromo.includes('starPick')&&meuPromo.includes('sendReview'),'my appointment star review ui');
 

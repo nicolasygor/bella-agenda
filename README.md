@@ -49,7 +49,13 @@ npm test           # teste da API
     `payment_method`/`payment_status`/`paid_cents`/`paid_at`).
   - **Clientes:** quem já agendou, WhatsApp, visitas, último serviço e
     próximo horário; tocar abre o WhatsApp.
-  - **Serviços:** cadastrar/editar/excluir/pausar, foto da galeria ou URL,
+  - **Serviços:** cada bloco da área (serviços, pacotes, profissionais,
+    horários, folgas, cupons, vale-presente) **minimiza e expande
+    tocando no título**, com setinha, contagem e transição suave; a
+    tela abre limpa (tudo minimizado na primeira vez) e o que a dona
+    deixar aberto/minimizado fica guardado no aparelho, por salão.
+    Só esconde/mostra — nenhuma função muda; editando um item, o
+    bloco dele abre sozinho. Cadastrar/editar/excluir/pausar, foto da galeria ou URL,
     **vídeo curto do produto** (galeria/pasta ou URL .mp4/.webm/.mov, até
     15 MB, com prévia e excluir; toca mudo em loop no cartão da cliente,
     com a foto de reserva se falhar ou se ela economizar dados/prefere

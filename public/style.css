@@ -502,3 +502,35 @@ body.modal-aberto{overflow:hidden}
  background:#fff8ee;color:#c98a2d;font-size:28px;cursor:pointer;transition:transform .15s}
 .star-pick button:hover{transform:scale(1.12)}
 .waitlist-fold{margin-top:14px}
+
+/* ---------- painel: blocos minimizáveis da área de Serviços ----------
+   Título tocável com setinha em círculo creme/vinho, contagem embaixo
+   do nome e abertura/fechamento suaves (a altura desliza e o conteúdo
+   desvanece). Minimizado, só o título aparece: tela limpa, sem lista
+   gigante. Pontas arredondadas como o resto, respeitando
+   prefers-reduced-motion pela regra geral lá em cima. */
+.min-section{padding:6px 18px;margin:14px 0;overflow:hidden}
+.min-head{width:100%;display:flex;align-items:center;gap:12px;background:none;border:0;
+ padding:15px 2px;text-align:left;color:var(--vinho-escuro);
+ transition:transform .2s var(--ease)}
+.min-head:active{transform:scale(.99)}
+.min-title{flex:1;min-width:0}
+.min-name{display:block;font-size:21px;font-weight:500;line-height:1.2}
+.min-title small{display:block;font-family:system-ui,sans-serif;font-size:13px;
+ color:var(--texto-suave);margin-top:3px;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+.min-hint{flex:none;font-family:system-ui,sans-serif;font-size:12px;font-weight:600;
+ color:var(--vinho);background:var(--rosa);padding:6px 12px;border-radius:var(--r-pill)}
+.min-seta{flex:none;width:36px;height:36px;border-radius:50%;background:#fdf6ef;
+ border:1px solid #e3c8bd;color:var(--vinho);display:flex;align-items:center;
+ justify-content:center;font-size:21px;line-height:1;transform:rotate(180deg);
+ transition:transform .45s var(--ease-pop),background .3s var(--ease)}
+.min-head:hover .min-seta{background:var(--rosa)}
+.min-section.minimizada .min-seta{transform:rotate(0deg)}
+.min-body{display:grid;grid-template-rows:1fr;opacity:1;
+ transition:grid-template-rows .5s var(--ease),opacity .35s var(--ease)}
+.min-inner{min-height:0;overflow:hidden;padding:2px 2px 16px}
+.min-section.minimizada .min-body{grid-template-rows:0fr;opacity:0}
+/* formulário dentro do bloco: sem caixa dentro de caixa pesada */
+.min-inner>.panel{background:#fdf6ef;box-shadow:none;margin:14px 0 2px}
+.min-inner>.row{margin:10px 0}
