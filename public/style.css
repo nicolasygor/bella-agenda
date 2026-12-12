@@ -716,3 +716,119 @@ body.modal-aberto{overflow:hidden}
  .help-fab{right:12px}
  .help-panel{right:12px;left:12px;width:auto}
  .help-msg{max-width:92%}}
+
+/* ---------- princípios de movimento e UX (sem copiar vídeo) ----------
+   Números rolando, entrada em sequência, leve exagero que volta,
+   elemento compartilhado, noção de origem, rolagem com encaixe,
+   esmagar e esticar ao tocar, elástico, tela esqueleto, resposta
+   rápida, antecipação, botão grande perto do polegar, destaque do
+   item certo, mudança visível, movimento interrompível, capricho
+   no auge e no fim e arremesso com ritmo. Tudo curto e discreto,
+   creme/vinho, e a regra de menos movimento lá em cima vale aqui. */
+
+/* resposta rápida ao toque: sem espera de zoom, sem atraso */
+button,a,input,select,textarea,label{touch-action:manipulation}
+/* botão grande e perto do polegar (Fitts): alvo de toque generoso */
+.btn.small{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.chip{min-height:44px}
+.help-quick-list button{min-height:44px}
+.day{min-height:64px}.time{min-height:46px}
+.nav button{min-height:52px}
+
+/* esmagar e esticar: ao tocar, amassa de leve e volta macio,
+   nascendo do ponto tocado quando a página marca a origem */
+.card,.row,.pack,.prof,.btn,.chip,.cat,.day,.time,.side-action,.entry-skip{
+ transform-origin:var(--ox,50%) var(--oy,50%)}
+.btn:active{transform:scale(.975,.94)}
+.card:active{transform:scale(.98,.95)}
+button.row:active,.prof:active{transform:scale(.99,.965)}
+.pack:active{transform:scale(.985,.96)}
+.chip:active,.cat:active{transform:scale(.94,.9)}
+.day:active:not(:disabled),.time:active{transform:scale(.93,.88)}
+.side-action:active{transform:scale(.92,.88)}
+.entry-skip:active,.entry-back:active{transform:scale(.97,.93)}
+.star-pick button:active{transform:scale(.9,.84)}
+
+/* rolagem com encaixe e arremesso: o carrossel para num item inteiro */
+.cats,.days,.chips,.salon-switch{
+ scroll-snap-type:x proximity;overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch}
+.cats .cat,.chips .chip,.salon-switch .chip{scroll-snap-align:start}
+.days .day{scroll-snap-align:center}
+.modal,.help-messages,.table-wrap{overscroll-behavior:contain}
+
+/* números rolando: dígitos alinhados, sem a largura dançando */
+[data-roll]{font-variant-numeric:tabular-nums}
+
+/* tela esqueleto: mostra a forma da página enquanto carrega,
+   em vez de tela vazia ou só um "carregando" */
+.skel{border-radius:var(--r-lg);background:linear-gradient(100deg,#f3e2d8 40%,#fdf0e9 50%,#f3e2d8 60%);
+ background-size:200% 100%;animation:skelBrilho 1.3s var(--ease) infinite}
+@keyframes skelBrilho{from{background-position:120% 0}to{background-position:-80% 0}}
+.skel-head{height:280px;border-radius:var(--r-xl);margin:2px 0 18px}
+.skel-line{height:16px;border-radius:var(--r-pill);margin:12px 0}
+.skel-line.curta{width:46%}.skel-line.media{width:72%}
+.skel-cats{display:flex;gap:16px;padding:10px 2px 18px}
+.skel-cat{width:58px;height:58px;border-radius:50%;flex:none}
+.skel-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.skel-card{height:196px;border-radius:var(--r-lg)}
+.skel-row{height:104px;border-radius:var(--r-lg);margin:12px 0}
+.skel-panel{height:150px;border-radius:var(--r-xl);margin:16px 0}
+.skel-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.skel-stat{height:92px;border-radius:var(--r-lg)}
+.skel-time{height:46px;border-radius:var(--r-pill)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* entrada em sequência: blocos e cartões um depois do outro */
+.view>*{animation:rise .55s var(--ease) both}
+.view>:nth-child(2){animation-delay:.05s}.view>:nth-child(3){animation-delay:.1s}
+.view>:nth-child(4){animation-delay:.15s}.view>:nth-child(5){animation-delay:.2s}
+.view>:nth-child(6){animation-delay:.25s}.view>:nth-child(n+7){animation-delay:.3s}
+.entry-actions>*{animation:rise .5s var(--ease-elastico-suave) both}
+.entry-actions>:nth-child(2){animation-delay:.07s}
+.entry-actions>:nth-child(3){animation-delay:.14s}
+.stats .stat:nth-child(2){animation-delay:.06s}
+.stats .stat:nth-child(3){animation-delay:.12s}
+.stats .stat:nth-child(4){animation-delay:.18s}
+.flow .col i{animation-delay:calc(var(--i,0)*35ms)}
+.bar i{animation-delay:calc(var(--i,0)*60ms)}
+
+/* destaque do item certo: o selecionado salta uma vez e fica claro */
+.day.on,.time.on,.chip.on,.weekdays button.on{animation:selecionou .48s var(--ease-elastico) both}
+@keyframes selecionou{
+ 0%{transform:scale(.92,.88)}55%{transform:scale(1.1,1.13)}
+ 80%{transform:scale(1.03,1.04)}100%{transform:scale(1.06)}}
+.chip.on{animation-name:selecionouChip}
+@keyframes selecionouChip{
+ 0%{transform:scale(.92,.88)}55%{transform:scale(1.07,1.1)}
+ 100%{transform:scale(1)}}
+/* ação principal se destaca das outras (Von Restorff), com brilho
+   discreto ao passar o dedo/mouse: antecipa que é ali */
+.btn:not(.ghost):not(.wa):not(.entry-btn){position:relative;overflow:hidden}
+.btn:not(.ghost):not(.wa):not(.entry-btn)::after{content:"";position:absolute;inset:0;
+ background:linear-gradient(105deg,transparent 35%,rgba(255,248,240,.32) 50%,transparent 65%);
+ transform:translateX(-120%);transition:transform .6s var(--ease);pointer-events:none}
+.btn:not(.ghost):not(.wa):not(.entry-btn):hover::after{transform:translateX(120%)}
+
+/* mudança visível: o item que mudou pulsa com anel vinho uma vez */
+.mudou{animation:mudouPulso 1.4s var(--ease-elastico-suave) both!important}
+@keyframes mudouPulso{
+ 0%{box-shadow:0 0 0 0 rgba(122,36,54,.5),var(--sombra)}
+ 35%{box-shadow:0 0 0 7px rgba(122,36,54,.22),var(--sombra-alta);transform:scale(1.012,.995)}
+ 70%{box-shadow:0 0 0 3px rgba(122,36,54,.14),var(--sombra)}
+ 100%{box-shadow:0 0 0 0 rgba(122,36,54,0),var(--sombra)}}
+.discount-line{animation:rise .45s var(--ease-elastico-suave) both}
+
+/* elemento compartilhado: clone do card voando até virar a tela */
+.voando{box-shadow:var(--sombra-alta);border-radius:var(--r-lg);overflow:hidden}
+
+/* estrelas da avaliação: preenchem em sequência, com molinha */
+.star-pick button{transition:transform .35s var(--ease-elastico),background .3s var(--ease),color .3s var(--ease)}
+.star-pick button.on{background:var(--rosa);color:#b97a1e;animation:selecionouChip .48s var(--ease-elastico) both}
+.star-pick button:nth-child(2).on{animation-delay:.05s}
+.star-pick button:nth-child(3).on{animation-delay:.1s}
+.star-pick button:nth-child(4).on{animation-delay:.15s}
+.star-pick button:nth-child(5).on{animation-delay:.2s}
+
+/* ícone do aviso entra com mola (auge do recado) */
+.toast-icone{animation:checkPop .55s var(--ease-pop) both}

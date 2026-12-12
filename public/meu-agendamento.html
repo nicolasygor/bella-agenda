@@ -1,9 +1,9 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu horário</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app"><div class="loading"><span class="flor">✿</span>Carregando…</div></div>
-<script src="avisos.js"></script>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu horário</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando seu horário…</span><div class="logo">✿ BELLA AGENDA<small>MEU HORÁRIO</small></div><div class="skel skel-line media"></div><div class="skel skel-panel"></div><div class="skel skel-row"></div></div>
+<script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
 const q=new URLSearchParams(location.search),id=q.get('id'),t=q.get('t');let a=null;
 const $=x=>document.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function load(){const r=await fetch(`/api/public/appointment/${id}?t=${t}`);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Link inválido</h1></div>';return;}a=await r.json();render();}
+async function load(){const r=await fetch(`/api/public/appointment/${id}?t=${t}`);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Link inválido</h1></div>';return;}a=await r.json();$('app').removeAttribute('aria-busy');render();}
 function render(msg=''){const dateBR=new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 $('app').innerHTML=`<div class="screen"><div class="logo">✿ BELLA AGENDA<small>MEU HORÁRIO</small></div>
 <h1 style="font-size:28px">${a.status==='cancelado'?'Horário cancelado':'Seu horário'}</h1>
@@ -12,7 +12,7 @@ ${a.professional_name?`<p>♡ ${esc(a.professional_name)}</p>`:''}<p>⌖ ${esc(a
 <p><span class="badge">${esc(a.status)}</span></p></div>
 ${msg?`<p class="ok">${esc(msg)}</p>`:''}<p class="err" id="err"></p>
 ${a.status!=='cancelado'?`<p><a class="btn" style="background:#25d366" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent('Meu horário no '+a.salon_name+': '+a.service_name+' em '+a.date.split('-').reverse().join('/')+' às '+a.time+'. Link: '+location.href)}" onclick="recordNotice()">💬 Receber aviso no WhatsApp</a></p>`:''}
-${a.review?`<div class="panel center"><h2>Obrigada pela avaliação!</h2><p class="stars big">${'★'.repeat(a.review.rating)}${'☆'.repeat(5-a.review.rating)}</p>${a.review.comment?`<p>${esc(a.review.comment)}</p>`:''}</div>`:''}
+${a.review?`<div class="panel center" id="reviewDone"><h2>Obrigada pela avaliação!</h2><p class="stars big">${'★'.repeat(a.review.rating)}${'☆'.repeat(5-a.review.rating)}</p>${a.review.comment?`<p>${esc(a.review.comment)}</p>`:''}</div>`:''}
 ${a.can_review?`<div class="panel"><h2>Como foi seu atendimento?</h2>
 <p class="muted">Toque nas estrelas e, se quiser, deixe um comentário.</p>
 <div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" onclick="pickStars(${n})" aria-label="${n} estrela(s)">☆</button>`).join('')}</div>
@@ -29,13 +29,13 @@ async function cancelAppt(){if(!await confirmarAviso({titulo:'Cancelar seu horá
 const r=await fetch(`/api/public/appointment/${id}/cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});
 if(r.ok){a.status='cancelado';render('Horário cancelado.');}}
 let revStars=0;
-function pickStars(n){revStars=n;document.querySelectorAll('#starPick button').forEach(b=>b.textContent=+b.dataset.n<=n?'★':'☆');}
+function pickStars(n){revStars=n;document.querySelectorAll('#starPick button').forEach(b=>{const on=+b.dataset.n<=n;b.textContent=on?'★':'☆';b.classList.toggle('on',on);});}
 async function sendReview(){if(!revStars){$('err').textContent='Escolha de 1 a 5 estrelas.';return;}
 const r=await fetch(`/api/public/appointment/${id}/review`,{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({token:t,rating:revStars,comment:$('revComment').value})});
 const d=await r.json().catch(()=>({}));
 if(!r.ok){$('err').textContent=d.error||'Não foi possível avaliar.';return;}
-toastAviso('Avaliação enviada, obrigada! ✓');load();}
+toastAviso('Avaliação enviada, obrigada! ✓');await load();destacarMudanca($('reviewDone'));}
 function recordNotice(){fetch(`/api/public/appointment/${id}/notice`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,kind:'confirmation'})}).catch(()=>{});}
 load();
 </script></body></html>

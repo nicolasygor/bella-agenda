@@ -93,6 +93,12 @@
       acoes.appendChild(cancelar);
       acoes.appendChild(confirmar);
       caixa.appendChild(acoes);
+      /* noção de origem: a telinha nasce de onde a pessoa tocou */
+      if (antes && antes.getBoundingClientRect) {
+        var r = antes.getBoundingClientRect();
+        if (r.width) caixa.style.transformOrigin =
+          Math.max(0, Math.min(100, (r.left + r.width / 2) / innerWidth * 100)) + '% 100%';
+      }
       fundo.appendChild(caixa);
       document.body.appendChild(fundo);
       document.body.classList.add('modal-aberto');

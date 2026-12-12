@@ -25,6 +25,22 @@ npm test           # teste da API
   fim, sem receber toque enquanto sai; cartões sobem em cascata,
   seleção com leve mola, check da confirmação desenhado), respeitando
   `prefers-reduced-motion` (quem prefere menos movimento fecha na hora).
+- **Princípios de movimento e UX** (`public/movimento.js` + CSS, na
+  página da cliente, reserva, painel e entrada, sem copiar vídeo):
+  números do caixa/comanda/relatórios/tabela e nota média **rolando**
+  até o valor novo (partindo do anterior quando muda), **tela
+  esqueleto** creme/rosa enquanto carrega (salão, painel, meu horário,
+  horários livres e troca de salão), **card tocado crescendo e virando
+  a reserva** (clone voa até o topo da tela, sem travar o toque),
+  formulário/modal **nascendo de onde tocou**, **rolagem com encaixe**
+  nas categorias/dias/filtros, **esmagar e esticar** discreto ao tocar,
+  elástico nas telinhas/abas, entrada em sequência, botão grande perto
+  do polegar, selecionado e ação principal em destaque, **item novo ou
+  mudado pulsando uma vez** (pagamento, status, remarcação, agendamento
+  manual, serviço/pacote/profissional/cupom/vale salvos, desconto
+  aplicado, avaliação enviada), resposta imediata ao toque e movimento
+  **interrompível** (trocar de dia cancela os horários antigos). Tudo
+  curto, sem atrasar o uso, respeitando `prefers-reduced-motion`.
 - Avisos bonitos (`public/avisos.js`, em todas as páginas): nada de
   caixinha branca do navegador. Sucesso/erro vira recado creme/vinho que
   aparece e some sozinho; excluir/cancelar abre modal próprio arredondado,

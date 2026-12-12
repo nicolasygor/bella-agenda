@@ -44,6 +44,29 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&dash.includes("panel.classList.add('saindo')")&&dash.includes("b.classList.add('saindo')")
    &&avisos.includes("el.classList.add('saindo')")&&avisos.includes('prefers-reduced-motion'),
    'welcome/help/transfer/toast close elastically, reduced motion closes at once');
+  // principios de movimento: numeros rolando, esqueleto, elemento
+  // compartilhado, encaixe, esmagar/esticar, destaque do que mudou
+  const movimento=await (await fetch(base+'/movimento.js')).text();
+  ok(movimento.includes('animarNumeros')&&movimento.includes('elementoCompartilhado')
+   &&movimento.includes('destacar')&&movimento.includes('prefers-reduced-motion')
+   &&movimento.includes('cancelAnimationFrame'),
+   'movimento.js: rolling numbers, shared element, highlight, interruptible, reduced motion');
+  ok(css.includes('scroll-snap-type:x proximity')&&css.includes('@keyframes skelBrilho')
+   &&css.includes('.skel-head')&&css.includes('.mudou')&&css.includes('@keyframes mudouPulso')
+   &&css.includes('scale(.975,.94)')&&css.includes('touch-action:manipulation')
+   &&css.includes('[data-roll]')&&css.includes('.voando'),
+   'css: scroll snap, skeleton, squash-stretch, fast tap, changed-item pulse');
+  ok(salao.includes('movimento.js')&&salao.includes('skel-head')&&salao.includes('skel-time')
+   &&salao.includes('elementoCompartilhado(origem')&&salao.includes('book(')&&salao.includes('this,event')&&salao.includes('slotsSeq'),
+   'client page: skeleton home/slots, card grows into booking, stale slots interrupted');
+  ok(dash.includes('movimento.js')&&dash.includes('skel-stat')&&dash.includes('rollMoney')
+   &&dash.includes("rollMoney('recebido-hoje'")&&dash.includes("rollMoney('rel-recebido'")
+   &&dash.includes("rollMoney('comanda-recebido'")&&dash.includes('animarNumeros')
+   &&dash.includes('destaquePendente')&&dash.includes('data-destaque'),
+   'panel: skeleton, cash/report/comanda numbers roll, changed item highlights');
+  ok(paginas['auth.html'].includes('movimento.js')&&paginas['meu-agendamento.html'].includes('skel-panel')
+   &&paginas['meu-agendamento.html'].includes("classList.toggle('on',on)"),
+   'entry + my-appointment: motion helpers, skeleton, stars fill in sequence');
   ok(css.includes('.salon-head-shade')&&css.includes('linear-gradient(180deg,rgba(43,10,16'),'wine/brown gradient over header photo');
   ok(css.includes('--r-xl:38px')&&css.includes('border-radius:var(--r-lg)')&&css.includes('border-radius:32px')&&!css.includes('border-radius:14px')&&!css.includes('border-radius:18px'),'rounded corners everywhere, floating bottom nav');
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona@teste.com',password:'senha12345'})});

@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
-<div class="wrap" id="app"><div class="loading"><span class="flor">✿</span>Carregando…</div></div>
+<div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
 <div id="sideActions"></div>
 <nav class="nav" id="bottomNav" aria-label="Navegação">
 <button data-tab="inicio" class="on" onclick="goTab('inicio')"><span class="nic">⌂</span>Início</button>
@@ -7,7 +7,7 @@
 <button data-tab="agendamentos" onclick="goTab('agendamentos')"><span class="nic">◷</span>Agendamentos</button>
 <button data-tab="perfil" onclick="goTab('perfil')"><span class="nic">♡</span>Perfil</button>
 </nav>
-<script src="avisos.js"></script>
+<script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
 const slug=new URLSearchParams(location.search).get('r')||'studio-bella';
 let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null,view='home',tab='inicio';
@@ -181,8 +181,8 @@ function openWelcome(){
  <h2 class="center">Que bom te ver aqui ♡</h2>
  <p class="muted entry-sub">Guarde seus agendamentos no ${esc(salon.name)} e agende mais rápido, em qualquer celular.</p>
  <div class="entry-actions">
- <button class="btn entry-btn" onclick="welcomeForm('entrar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>Continuar com e-mail${ultimo==='entrar'?'<span class="last-tag">Último usado</span>':''}</button>
- <button class="btn ghost entry-btn" onclick="welcomeForm('criar')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimo==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
+ <button class="btn entry-btn" onclick="welcomeForm('entrar',this,event)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>Continuar com e-mail${ultimo==='entrar'?'<span class="last-tag">Último usado</span>':''}</button>
+ <button class="btn ghost entry-btn" onclick="welcomeForm('criar',this,event)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimo==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
  <button class="entry-skip" onclick="dismissWelcome()">Ver sem entrar →</button>
  </div>
  <p class="entry-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Dá para agendar sem conta também.</p>
@@ -216,7 +216,7 @@ let welcomeModeAtual='criar';
 function welcomeChoice(){
  $('wForm').hidden=true;$('wChoice').hidden=false;$('wErr').textContent='';
  setTimeout(()=>{const el=$('welcomeClose');if(el)el.focus({preventScroll:true});},40);}
-function welcomeForm(mode){
+function welcomeForm(mode,el,ev){
  welcomeModeAtual=mode;
  $('wCriar').style.display=mode==='criar'?'':'none';
  $('wFormTitle').textContent=mode==='criar'?'Criar conta':'Bem-vinda de volta';
@@ -228,7 +228,11 @@ function welcomeForm(mode){
  $('wPass').autocomplete=mode==='criar'?'new-password':'current-password';
  $('wPass').placeholder=mode==='criar'?'Pelo menos 8 caracteres':'Sua senha';
  $('wErr').textContent='';
- $('wChoice').hidden=true;$('wForm').hidden=false;
+ if(el)BellaMov.origemDoToque(el,ev);
+ const form=$('wForm');
+ if(el){const mr=el.closest('.modal').getBoundingClientRect(),br=el.getBoundingClientRect();
+  form.style.transformOrigin=((br.left+br.width/2-mr.left)/mr.width*100)+'% '+((br.top-mr.top)/mr.height*100)+'%';}
+ $('wChoice').hidden=true;form.hidden=false;
  setTimeout(()=>{const el=$(mode==='criar'&&!$('wName').value?'wName':'wEmail');
   if(el)el.focus({preventScroll:true});},60);}
 async function welcomeSubmit(){
@@ -304,7 +308,9 @@ function openPasted(){
 }
 async function showProfile(){
  view='perfil';setTab('perfil');
- if(clientToken()&&!customer)await loadCustomer();
+ if(clientToken()&&!customer){
+  $('app').innerHTML='<div class="screen" aria-busy="true"><span class="sr-only">Carregando seu perfil…</span><div class="skel skel-line curta"></div><div class="skel skel-panel"></div><div class="skel skel-panel"></div></div>';
+  await loadCustomer();if(view!=='perfil')return;}
  const prof=customer?{name:customer.name,phone:customer.phone,birthday:customer.birthday||''}:getProfile();
  $('app').innerHTML=`<div class="screen">
  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
@@ -423,7 +429,7 @@ function startHeroVideos(){
 const stars=n=>'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
 function reviewsHtml(){const r=salon.reviews;if(!r||!r.count)return '';
  return `<h2>♡ O que as clientes dizem</h2><div class="panel reviews-box">
- <p class="reviews-avg"><span class="stars">${stars(r.average)}</span> <b>${String(r.average).replace('.',',')}</b>
+ <p class="reviews-avg"><span class="stars">${stars(r.average)}</span> <b data-roll="nota" data-roll-key="nota-media" data-value="${r.average}">${String(r.average).replace('.',',')}</b>
  <span class="muted">· ${r.count} avaliação(ões)</span></p>
  ${r.reviews.slice(0,6).map(x=>`<div class="review"><span class="stars">${stars(x.rating)}</span>
  <b>${esc(x.display_name)}</b> <span class="muted">${esc(x.service_name||'')}</span>
@@ -446,7 +452,7 @@ function showHome(back){
    <div class="logo light">✿ ${esc(salon.name.toUpperCase())}<small>BELEZA QUE TE CONECTA</small></div>
    <h1 class="light">Olá,<br>que bom te ver aqui</h1>
    <p class="salon-head-sub">${esc(salon.description||'Reserve seus serviços de beleza de forma fácil e rápida.')}</p>
-   ${salon.reviews&&salon.reviews.count?`<p><span class="badge rating-badge">★ ${String(salon.reviews.average).replace('.',',')} · ${salon.reviews.count} avaliação(ões)</span></p>`:''}
+   ${salon.reviews&&salon.reviews.count?`<p><span class="badge rating-badge">★ <span data-roll="nota" data-roll-key="nota-topo" data-value="${salon.reviews.average}">${String(salon.reviews.average).replace('.',',')}</span> · ${salon.reviews.count} avaliação(ões)</span></p>`:''}
    ${isDemo()?'<p><span class="badge demo">Demonstração — preços de exemplo</span></p>':''}
    <input class="search" id="q" placeholder="⌕  Qual serviço você gostaria hoje?" value="${esc(query)}">
   </div>
@@ -461,6 +467,7 @@ function showHome(back){
  <p class="muted center">${esc(salon.address||'')}</p></div>`;
  $('q').oninput=e=>{query=e.target.value;renderLists();};
  renderLists();
+ animarNumeros($('app'));
  startHeroVideos();
  window.scrollTo(0,0);
 }
@@ -473,7 +480,7 @@ function renderPacks(){
  const box=$('packs');if(!box)return;
  const packs=(salon.packages||[]).filter(pk=>!query||(pk.name+' '+pk.description+' '+(pk.service_names||[]).join(' ')).toLowerCase().includes(query.toLowerCase()));
  box.innerHTML=packs.length?`<h2>✿ Pacotes em destaque</h2>
- <div class="packs">${packs.map((pk,i)=>`<button class="pack" style="--i:${i}" onclick="bookPackage(${pk.id})">
+ <div class="packs">${packs.map((pk,i)=>`<button class="pack" style="--i:${i}" onclick="bookPackage(${pk.id},this,event)">
  ${itemMedia(pk,'pack-media')}
  <span class="pack-b"><span class="badge">Pacote</span>
  <h3>${esc(pk.name)}</h3>
@@ -486,32 +493,32 @@ function renderLists(){
  renderPacks();
  const list=filtered();
  const rec=$('rec'),box=$('list');if(!rec||!box)return;
- rec.innerHTML=list.slice(0,4).map((s,i)=>`<button class="card" style="--i:${i}" onclick="book(${s.id})">${itemMedia(s,'card-media')}<div class="b"><h3>${esc(s.name)}</h3><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></div></button>`).join('')||'<p class="muted">Nenhum serviço encontrado.</p>';
- box.innerHTML=list.map((s,i)=>`<button class="row" style="--i:${i}" onclick="book(${s.id})">${itemMedia(s,'row-media')}<span><h3>${esc(s.name)}</h3><span class="muted">${esc(s.description)}</span><br><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></span><span class="plus">+</span></button>`).join('');
+ rec.innerHTML=list.slice(0,4).map((s,i)=>`<button class="card" style="--i:${i}" onclick="book(${s.id},this,event)">${itemMedia(s,'card-media')}<div class="b"><h3>${esc(s.name)}</h3><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></div></button>`).join('')||'<p class="muted">Nenhum serviço encontrado.</p>';
+ box.innerHTML=list.map((s,i)=>`<button class="row" style="--i:${i}" onclick="book(${s.id},this,event)">${itemMedia(s,'row-media')}<span><h3>${esc(s.name)}</h3><span class="muted">${esc(s.description)}</span><br><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></span><span class="plus">+</span></button>`).join('');
  [rec,box].forEach(el=>{el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap');});
  observeItemVideos();
 }
 function days(){const out=[],names=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],months=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
  for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=d.toISOString().slice(0,10);
  out.push({iso,dow:names[d.getDay()],day:d.getDate(),mon:months[d.getMonth()],open:salon.work_days.split(',').map(Number).includes(d.getDay())});}return out;}
-async function bookPackage(id){const pk=(salon.packages||[]).find(x=>x.id===id);if(!pk)return;
+async function bookPackage(id,el,ev){const pk=(salon.packages||[]).find(x=>x.id===id);if(!pk)return;
  sel={...pk,isPackage:true};selProf=null;selTime='';
- const ds=days();selDate=(ds.find(d=>d.open)||ds[0]).iso;renderBook();}
-async function book(id){sel=salon.services.find(s=>s.id===id);selProf=null;selTime='';
- const ds=days();selDate=(ds.find(d=>d.open)||ds[0]).iso;renderBook();}
+ const ds=days();selDate=(ds.find(d=>d.open)||ds[0]).iso;renderBook(el,ev);}
+async function book(id,el,ev){sel=salon.services.find(s=>s.id===id);selProf=null;selTime='';
+ const ds=days();selDate=(ds.find(d=>d.open)||ds[0]).iso;renderBook(el,ev);}
 /* Reserva: monta uma vez; escolher dia/horário/profissional só marca a
    seleção e troca os horários livres — sem voltar pro topo nem apagar
    nome/WhatsApp já digitados. */
-function renderBook(){
+function renderBook(origem,ev){
  view='book';setTab('servicos');const prof=getProfile();
  $('app').innerHTML=`<div class="screen">
  <p><a href="#" onclick="showHome(true);return false">← Voltar</a></p>
  <h1 style="font-size:28px">Reservar horário</h1>
- <div class="row">${itemMedia(sel,'row-media')}<span><h3>${esc(sel.name)}${sel.isPackage?' <span class="badge">Pacote</span>':''}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span>${sel.isPackage&&(sel.service_names||[]).length?`<br><span class="muted">Inclui: ${sel.service_names.map(esc).join(' + ')}</span>`:''}</span></div>
+ <div class="row" id="bookHero">${itemMedia(sel,'row-media')}<span><h3>${esc(sel.name)}${sel.isPackage?' <span class="badge">Pacote</span>':''}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span>${sel.isPackage&&(sel.service_names||[]).length?`<br><span class="muted">Inclui: ${sel.service_names.map(esc).join(' + ')}</span>`:''}</span></div>
  <h2>Escolha a data</h2>
  <div class="days" id="days">${days().map(d=>`<button class="day ${d.iso===selDate?'on':''}" data-date="${d.iso}" ${d.open?'':'disabled'} onclick="pickDay(this)">${d.dow}<b>${d.day}</b>${d.mon}</button>`).join('')}</div>
  <h2>Escolha o horário</h2>
- <div class="times" id="times"><p class="muted">Carregando horários…</p></div>
+ <div class="times" id="times" aria-busy="true"><span class="sr-only">Carregando horários…</span>${'<span class="skel skel-time"></span>'.repeat(8)}</div>
  <h2>Profissional</h2>
  <div id="profs">
  <button class="prof ${!selProf?'on':''}" data-prof="" onclick="pickProf(this)"><span class="av">✿</span><span><b>Qualquer profissional</b><br><span class="muted">Primeira disponível</span></span></button>
@@ -524,7 +531,7 @@ function renderBook(){
  <h2>Cupom ou vale-presente</h2>
  <div class="grid2"><span><label>Cupom de desconto</label><input id="couponCode" placeholder="Ex.: BELLA10" autocomplete="off" style="text-transform:uppercase"></span>
  <span><label>Vale-presente</label><input id="voucherCode" placeholder="Ex.: VALE-XXXXXX" autocomplete="off" style="text-transform:uppercase"></span></div>
- <button class="btn ghost" type="button" onclick="checkDiscount()">Aplicar e ver o valor</button>
+ <button class="btn ghost" type="button" id="discountBtn" onclick="checkDiscount(this)">Aplicar e ver o valor</button>
  <p id="discountBox"></p>
  <details class="fold waitlist-fold"><summary>◷ Não achou um horário bom? Entre na fila de espera</summary>
  <p class="muted">A gente te chama no WhatsApp se abrir uma vaga para <b>${esc(sel.name)}</b> no dia escolhido acima.</p>
@@ -534,18 +541,24 @@ function renderBook(){
  <p class="err" id="err"></p>
  <button class="btn" id="confirmBtn" onclick="confirmBook()">Continuar ›</button></div>`;
  window.scrollTo(0,0);
+ /* elemento compartilhado: o card tocado cresce e vira a reserva */
+ if(origem){BellaMov.origemDoToque(origem,ev);
+  requestAnimationFrame(()=>BellaMov.elementoCompartilhado(origem,$('bookHero')));}
  const on=document.querySelector('#days .day.on');
  if(on)on.scrollIntoView({block:'nearest',inline:'center'});
  observeItemVideos();
  loadSlots();
 }
+let slotsSeq=0;
 async function loadSlots(){
  const box=$('times');if(!box)return;
- box.style.opacity='.45';
+ const seq=++slotsSeq;
+ box.setAttribute('aria-busy','true');
+ box.innerHTML='<span class="sr-only">Carregando horários…</span>'+'<span class="skel skel-time"></span>'.repeat(8);
  const r=await fetch(`/api/public/s/${slug}/availability?${sel.isPackage?'package_id':'service_id'}=${sel.id}&date=${selDate}`+(selProf?`&professional_id=${selProf}`:''));
  const{slots}=await r.json().catch(()=>({slots:[]}));
- if(!$('times'))return;
- box.style.opacity='';
+ if(seq!==slotsSeq||!$('times'))return; /* escolha nova interrompe a antiga */
+ box.removeAttribute('aria-busy');
  box.innerHTML=slots.map((t,i)=>`<button class="time ${t===selTime?'on':''}" style="--i:${i}" data-time="${t}" onclick="pickTime(this)">${t}</button>`).join('')||'<p class="muted">Nenhum horário livre nesse dia. Tente outra data.</p>';
  box.classList.remove('swap');void box.offsetWidth;box.classList.add('swap');
 }
@@ -565,17 +578,21 @@ function pickProf(btn){
  document.querySelectorAll('#profs .prof').forEach(b=>b.classList.toggle('on',b===btn));
  loadSlots();
 }
-async function checkDiscount(){
- const box=$('discountBox');box.innerHTML='<span class="muted">Conferindo…</span>';
+async function checkDiscount(btn){
+ const box=$('discountBox');
+ if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.textContent='Conferindo…';}
+ box.innerHTML='<span class="skel skel-line media" style="display:block"></span>';
  const r=await fetch(`/api/public/s/${slug}/validate-discount`,{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,date:selDate,
    coupon_code:$('couponCode').value,voucher_code:$('voucherCode').value})});
  const d=await r.json().catch(()=>({}));
+ if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent='Aplicar e ver o valor';}
  if(!r.ok){box.innerHTML='';toastAviso(d.error||'Código inválido.','erro');$('err').textContent=d.error||'';return;}
  $('err').textContent='';
- box.innerHTML=d.discount_cents?`<span class="discount-line">De <s>${money(d.original_price_cents)}</s> por <b>${money(d.final_cents)}</b>
+ box.innerHTML=d.discount_cents?`<span class="discount-line">De <s>${money(d.original_price_cents)}</s> por <b data-roll="money" data-from="${d.original_price_cents}" data-value="${d.final_cents}">${money(d.final_cents)}</b>
   <span class="muted">(desconto de ${money(d.discount_cents)}${d.voucher_balance_after!=null&&d.voucher_cents?` · sobra ${money(d.voucher_balance_after)} no vale`:''})</span></span>`
-  :'<span class="muted">Digite um cupom ou vale-presente para aplicar.</span>';}
+  :'<span class="muted">Digite um cupom ou vale-presente para aplicar.</span>';
+ animarNumeros(box);destacarMudanca(box.querySelector('.discount-line'));}
 async function joinWaitlist(){
  const name=$('cname').value.trim(),phone=$('cphone').value.trim();
  if(!name||phone.replace(/\D/g,'').length<8){$('err').textContent='Para entrar na fila, preencha seu nome e WhatsApp aqui em cima.';
@@ -587,11 +604,12 @@ async function joinWaitlist(){
  if(!r.ok){toastAviso(d.error||'Não foi possível entrar na fila.','erro');return;}
  saveProfile(name,phone,$('cbirth')?$('cbirth').value:'');
  $('waitOk').textContent=d.already?'Você já está na fila desse dia ✓':'Pronto! Você entrou na fila de espera ✓ Se abrir vaga, te chamamos no WhatsApp.';
+ destacarMudanca($('waitOk'));
  toastAviso('Você entrou na fila de espera ✓');}
 async function confirmBook(){
  if(!selTime){$('err').textContent='Escolha um horário livre.';
   $('times').scrollIntoView({behavior:'smooth',block:'center'});return;}
- const btn=$('confirmBtn');btn.disabled=true;btn.style.opacity='.6';btn.textContent='Confirmando…';
+ const btn=$('confirmBtn');btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='.6';btn.textContent='Confirmando…';
  const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:'',coupon_code:$('couponCode')?$('couponCode').value:'',voucher_code:$('voucherCode')?$('voucherCode').value:''})});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){btn.disabled=false;btn.style.opacity='';btn.textContent='Continuar ›';
@@ -613,13 +631,14 @@ async function confirmBook(){
  <p class="muted rise" style="--d:.35s">Te esperamos no ${esc(d.salon)}.</p></div>
  <div class="panel rise" style="--d:.45s">
  <p>📅 ${esc(dateBR)}</p><p>◷ ${esc(d.time)}</p><p>✿ ${esc(d.service)}</p>
- ${d.discount_cents?`<p>🎟️ De <s>${money(d.original_price_cents)}</s> por <b>${money(d.price_cents)}</b> <span class="muted">(desconto de ${money(d.discount_cents)}${d.voucher_balance_after!=null&&d.voucher_cents?` · sobra ${money(d.voucher_balance_after)} no vale-presente`:''})</span></p>`:`<p>💰 ${money(d.price_cents)}</p>`}
+ ${d.discount_cents?`<p>🎟️ De <s>${money(d.original_price_cents)}</s> por <b data-roll="money" data-from="${d.original_price_cents}" data-value="${d.price_cents}">${money(d.price_cents)}</b> <span class="muted">(desconto de ${money(d.discount_cents)}${d.voucher_balance_after!=null&&d.voucher_cents?` · sobra ${money(d.voucher_balance_after)} no vale-presente`:''})</span></p>`:`<p>💰 ${money(d.price_cents)}</p>`}
  ${d.professional?`<p>♡ ${esc(d.professional)}</p>`:''}${d.address?`<p>⌖ ${esc(d.address)}</p>`:''}</div>
  <a class="btn rise" style="--d:.55s;background:#25d366;box-shadow:0 8px 22px rgba(37,211,102,.3)" target="_blank" rel="noopener" href="${waUrl}" onclick="recordNotice(${d.id},'${d.token}','confirmation')">💬 Receber aviso no WhatsApp</a>
  <p class="muted center rise" style="--d:.6s">Um toque abre o WhatsApp com a confirmação pronta para enviar${salonPhone?' ao salão':' e guardar'}.</p>
  <a class="btn ghost rise" style="--d:.65s" href="${link}">Ver / remarcar / cancelar meu horário</a><p></p>
  <button class="btn ghost rise" style="--d:.65s" onclick="goTab('inicio')">Ver outros serviços</button>
  <p class="muted center rise" style="--d:.75s">Guarde o link acima para remarcar ou cancelar.</p></div>`;
+ animarNumeros($('app'));
  window.scrollTo(0,0);
 }
 function recordNotice(id,token,kind){

@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu painel — Bella Agenda</title><link rel="stylesheet" href="style.css"></head><body>
-<div class="wrap" id="app"><div class="loading"><span class="flor">✿</span>Carregando seu painel…</div></div>
+<div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando seu painel…</span><div class="logo">✿ BELLA AGENDA<small>MEU PAINEL</small></div><div class="skel skel-line media"></div><div class="skel-stats"><div class="skel skel-stat"></div><div class="skel skel-stat"></div><div class="skel skel-stat"></div><div class="skel skel-stat"></div></div><div class="skel skel-panel"></div><div class="skel skel-panel"></div></div>
 <nav class="nav" id="bottomNav" aria-label="Navegação do painel" hidden>
 <button data-tab="inicio" onclick="setTab('inicio')"><span class="nic">⌂</span>Início</button>
 <button data-tab="agenda" onclick="setTab('agenda')"><span class="nic">◷</span>Agenda</button>
@@ -26,7 +26,7 @@
   <button type="submit">Enviar</button>
  </form>
 </section>
-<script src="avisos.js"></script>
+<script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
 const token=localStorage.getItem('ba_token');
 let me=null,salons=[],salon=null,panel=null,adminSalons=null;
@@ -39,6 +39,11 @@ const todayIso=()=>isoLocal(new Date());
 const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return isoLocal(d);};
 const fmtDate=iso=>iso===todayIso()?'Hoje':iso===addDays(todayIso(),1)?'Amanhã':iso.split('-').reverse().join('/');
 const PAY={pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'};
+/* números do caixa/relatórios rolam até o valor novo, não pulam */
+const rollMoney=(key,cents)=>`<span data-roll="money" data-roll-key="${key}" data-value="${cents||0}">${money(cents||0)}</span>`;
+const rollInt=(key,n)=>`<span data-roll="int" data-roll-key="${key}" data-value="${n||0}">${n||0}</span>`;
+/* item novo ou mudado destaca uma vez depois de redesenhar */
+let destaquePendente=null;
 /* confirmação bonita, sem caixinha branca do navegador */
 async function pedirConfirmacao(titulo,mensagem,acao,fn){if(await confirmarAviso({titulo,mensagem,acao}))await fn();}
 async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
@@ -54,13 +59,19 @@ async function load(keepTab){
   render();
  }catch(e){location.href='auth.html';}}
 function setTab(t){tab=t;render();window.scrollTo({top:0,behavior:'smooth'});}
-async function pickSalon(id){salon=salons.find(s=>s.id===id);editingService=editingProf=editingCoupon=editingVoucher=null;
- panel=await api(`/api/salons/${salon.id}/panel?today=${todayIso()}`);editingPackage=null;render();}
+async function pickSalon(id,btn){salon=salons.find(s=>s.id===id);editingService=editingProf=editingCoupon=editingVoucher=null;
+ document.querySelectorAll('.salon-switch .chip').forEach(c=>c.classList.toggle('on',c===btn));
+ const view=document.querySelector('.view');
+ if(view){view.setAttribute('aria-busy','true');
+  view.innerHTML='<span class="sr-only">Carregando o salão…</span><div class="skel-stats"><div class="skel skel-stat"></div><div class="skel skel-stat"></div></div><div class="skel skel-panel"></div><div class="skel skel-panel"></div>';}
+ try{panel=await api(`/api/salons/${salon.id}/panel?today=${todayIso()}`);}
+ catch(e){toastAviso('Não consegui carregar esse salão.','erro');await load(true);return;}
+ editingPackage=null;render();}
 function render(){
  $('bottomNav').hidden=false;
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  const switcher=salons.length>1?`<div class="salon-switch">${salons.map(s=>
-  `<button class="chip ${salon&&s.id===salon.id?'on':''}" onclick="pickSalon(${s.id})">${esc(s.name)}</button>`).join('')}</div>`:'';
+  `<button class="chip ${salon&&s.id===salon.id?'on':''}" onclick="pickSalon(${s.id},this)">${esc(s.name)}</button>`).join('')}</div>`:'';
  const head=`<div class="logo">✿ BELLA AGENDA<small>MEU PAINEL</small></div>
  <h1 style="font-size:28px">Olá, que bom te ver aqui</h1>
  <p class="muted">${salon?esc(salon.name)+' · ':''}${esc(me.email)}</p>${switcher}`;
@@ -72,6 +83,10 @@ function render(){
  else if(tab==='servicos')body=servicosHtml();
  else body=perfilHtml();
  $('app').innerHTML=head+`<div class="view">${body}</div>`;
+ $('app').removeAttribute('aria-busy');
+ animarNumeros($('app'));
+ if(destaquePendente){const alvo=document.querySelector(`[data-destaque="${destaquePendente}"]`);
+  destaquePendente=null;if(alvo)destacarMudanca(alvo);}
  /* vídeo de bloco minimizado não fica tocando escondido */
  document.querySelectorAll('.min-section.minimizada video').forEach(v=>{
   if(v.hasAttribute('autoplay'))v.dataset.autoplay='1';
@@ -127,7 +142,7 @@ function payBadge(a){return a.payment_status==='pago'
 function apptCard(a,actions=true){
  const phone=a.client_phone.replace(/\D/g,'');
  const msg=encodeURIComponent(`Olá ${a.client_name}! Aqui é do ${salon.name}. Sobre seu horário de ${a.service_name} no dia ${a.date.split('-').reverse().join('/')} às ${a.time}. 💅`);
- return `<div class="row" style="cursor:default"><span style="flex:1">
+ return `<div class="row" data-destaque="appt-${a.id}" style="cursor:default"><span style="flex:1">
  <h3>${fmtDate(a.date)} · ${a.time} — ${esc(a.service_name)}</h3>
  <span class="muted">${esc(a.client_name)} · ${esc(a.client_phone)}${a.professional_name?' · '+esc(a.professional_name):''} · ${a.duration} min</span><br>
  <span class="badge st-${esc(a.status)}">${esc(a.status)}</span> ${payBadge(a)} <span class="price">${money(a.price_cents||0)}</span>
@@ -162,11 +177,11 @@ function comandaHtml(){const b=panel.day_bill;if(!b)return '';
  return `<div class="panel"><h2>🧾 Comanda do dia</h2>
  ${rows||'<p class="muted">Nenhum atendimento hoje.</p>'}
  <div class="stats" style="margin:12px 0 0">
- <div class="stat"><small>Atendimentos</small><b>${b.count}</b></div>
- <div class="stat"><small>Previsto</small><b>${money(b.expected_cents)}</b></div>
- <div class="stat"><small>Recebido</small><b>${money(b.received_cents)}</b>
+ <div class="stat"><small>Atendimentos</small><b>${rollInt('comanda-count',b.count)}</b></div>
+ <div class="stat"><small>Previsto</small><b>${rollMoney('comanda-previsto',b.expected_cents)}</b></div>
+ <div class="stat"><small>Recebido</small><b>${rollMoney('comanda-recebido',b.received_cents)}</b>
  <span class="sub">Pix ${money(b.by_method.pix)} · Cartão ${money(b.by_method.cartao)} · Dinheiro ${money(b.by_method.dinheiro)}</span></div>
- <div class="stat"><small>A receber</small><b>${money(b.pending_cents)}</b></div></div>
+ <div class="stat"><small>A receber</small><b>${rollMoney('comanda-areceber',b.pending_cents)}</b></div></div>
  ${b.closing?`<p class="ok">Caixa fechado ✓ recebido ${money(b.closing.received_cents)} de ${money(b.closing.expected_cents)} previstos
   ${b.closing.received_cents!==b.received_cents||b.closing.expected_cents!==b.expected_cents?'· os valores mudaram depois do fechamento':''}</p>
  <div class="appt-actions"><button class="btn small" onclick="closeCash()">Fechar de novo com os valores atuais</button>
@@ -174,7 +189,8 @@ function comandaHtml(){const b=panel.day_bill;if(!b)return '';
  :`<button class="btn" onclick="closeCash()">Fechar o caixa do dia</button>`}
  <p class="err" id="cashErr"></p></div>`;}
 async function closeCash(){try{await api(`/api/salons/${salon.id}/cash-close`,
- {method:'POST',body:JSON.stringify({date:todayIso()})});await load(true);}
+ {method:'POST',body:JSON.stringify({date:todayIso()})});await load(true);
+ toastAviso('Caixa do dia fechado ✓');}
  catch(e){const el=$('cashErr');if(el)el.textContent=e.message;}}
 async function reopenCash(){try{await api(`/api/salons/${salon.id}/cash-close?date=${todayIso()}`,
  {method:'DELETE'});await load(true);}
@@ -185,8 +201,8 @@ function waitlistHtml(){const list=panel.waitlist||[];if(!list.length)return '';
  <p class="muted">Quando abrir vaga ou cancelar um horário, chame a primeira da fila — um toque abre o WhatsApp com a mensagem pronta.</p>
  ${list.map((w,i)=>{const phone=w.client_phone.replace(/\D/g,'');
   const msg=encodeURIComponent(`Olá ${w.client_name}! Aqui é do ${salon.name}. Abriu uma vaga para ${w.item_name} no dia ${w.desired_date.split('-').reverse().join('/')}${w.preferred_time?' perto das '+w.preferred_time:''}. Quer garantir esse horário? 💅`);
-  return `<div class="row" style="cursor:default"><span style="flex:1">
-  <h3>${i+1}ª · ${esc(w.client_name)} — ${esc(w.item_name)}</h3>
+  return `<div class="row" data-destaque="fila-${w.id}" style="cursor:default"><span style="flex:1">
+  <h3>${i+1}ª · ${esc(w.client_name)}${i===0?' <span class="badge st-confirmado">próxima da fila</span>':''} — ${esc(w.item_name)}</h3>
   <span class="muted">quer ${fmtDate(w.desired_date)}${w.preferred_time?' · prefere '+esc(w.preferred_time):''} · ${esc(w.client_phone)}</span>
   ${w.status==='chamada'?' <span class="badge st-confirmado">já chamada</span>':''}</span></div>
   <div class="appt-actions">
@@ -199,7 +215,7 @@ async function waitlistStatus(id,status){try{await api(`/api/salons/${salon.id}/
  catch(e){toastAviso(e.message,'erro');}}
 function reviewsDashHtml(){const r=panel.reviews;if(!r)return '';
  return `<div class="panel"><h2>♡ Avaliações das clientes</h2>
- ${r.count?`<p class="reviews-avg"><span class="stars">${starsDash(r.average)}</span> <b>${String(r.average).replace('.',',')}</b>
+ ${r.count?`<p class="reviews-avg"><span class="stars">${starsDash(r.average)}</span> <b data-roll="nota" data-roll-key="nota-painel" data-value="${r.average}">${String(r.average).replace('.',',')}</b>
  <span class="muted">· ${r.count} avaliação(ões)</span></p>
  ${r.reviews.slice(0,8).map(x=>`<div class="review"><span class="stars">${starsDash(x.rating)}</span>
  <b>${esc(x.display_name)}</b> <span class="muted">${esc(x.service_name||'')}</span>
@@ -209,20 +225,20 @@ function reviewsDashHtml(){const r=panel.reviews;if(!r)return '';
 function inicioHtml(){const s=panel.summary,f=panel.cashflow;
  const maxDay=Math.max(1,...f.days.map(d=>d.paid_cents));
  return `<div class="stats">
- <div class="stat" style="--i:0"><small>Agendamentos hoje</small><b>${s.today_count}</b></div>
- <div class="stat" style="--i:1"><small>Próximos horários</small><b>${s.upcoming_count}</b></div>
- <div class="stat" style="--i:2"><small>Recebido hoje</small><b>${money(f.received_today_cents)}</b><span class="sub">previsto ${money(s.revenue_today_cents)}</span></div>
+ <div class="stat" style="--i:0"><small>Agendamentos hoje</small><b>${rollInt('hoje-count',s.today_count)}</b></div>
+ <div class="stat" style="--i:1"><small>Próximos horários</small><b>${rollInt('proximos-count',s.upcoming_count)}</b></div>
+ <div class="stat" style="--i:2"><small>Recebido hoje</small><b>${rollMoney('recebido-hoje',f.received_today_cents)}</b><span class="sub">previsto ${money(s.revenue_today_cents)}</span></div>
  <div class="stat" style="--i:3"><small>Mais procurado no mês</small><b style="font-size:17px">${s.top_service?esc(s.top_service.name):'—'}</b>${s.top_service?`<span class="sub">${s.top_service.count} vez(es)</span>`:''}</div>
  </div>
  ${linkHtml()}
  <div class="panel"><h2>💰 Fluxo de caixa</h2>
  <div class="stats" style="margin:0">
- <div class="stat"><small>Recebido na semana</small><b>${money(f.received_week_cents)}</b></div>
- <div class="stat"><small>Recebido no mês</small><b>${money(f.received_month_cents)}</b></div>
- <div class="stat"><small>A receber (mês)</small><b>${money(f.pending_total_cents)}</b></div>
- <div class="stat"><small>Previsto no mês</small><b>${money(s.revenue_month_cents)}</b></div></div>
+ <div class="stat"><small>Recebido na semana</small><b>${rollMoney('recebido-semana',f.received_week_cents)}</b></div>
+ <div class="stat"><small>Recebido no mês</small><b>${rollMoney('recebido-mes',f.received_month_cents)}</b></div>
+ <div class="stat"><small>A receber (mês)</small><b>${rollMoney('areceber-mes',f.pending_total_cents)}</b></div>
+ <div class="stat"><small>Previsto no mês</small><b>${rollMoney('previsto-mes',s.revenue_month_cents)}</b></div></div>
  <h3>Entradas dos últimos 14 dias</h3>
- <div class="flow">${f.days.map(d=>`<div class="col" title="${fmtDate(d.date)}: ${money(d.paid_cents)}">
+ <div class="flow">${f.days.map((d,i)=>`<div class="col" style="--i:${i}" title="${fmtDate(d.date)}: ${money(d.paid_cents)}">
  <i style="height:${Math.max(3,Math.round(d.paid_cents/maxDay*86))}%"></i>
  <small>${d.date.slice(8)}/${d.date.slice(5,7)}</small></div>`).join('')}</div>
  <p class="muted">Pix ${money(f.by_method.pix)} · Cartão ${money(f.by_method.cartao)} · Dinheiro ${money(f.by_method.dinheiro)}</p>
@@ -281,7 +297,7 @@ function agendaHtml(){
  <button class="btn" onclick="manualBook()">Agendar</button><p class="err" id="merr"></p></details>`;}
 function tableHtml(rows){
  if(!rows.length)return '<div class="panel"><p class="muted">Nenhum agendamento encontrado.</p></div>';
- return `<p class="muted">${rows.length} agendamento(s) · ${money(rows.filter(a=>a.status!=='cancelado').reduce((t,a)=>t+(a.price_cents||0),0))} previstos</p>
+ return `<p class="muted">${rollInt('tabela-count',rows.length)} agendamento(s) · ${rollMoney('tabela-total',rows.filter(a=>a.status!=='cancelado').reduce((t,a)=>t+(a.price_cents||0),0))} previstos</p>
  <div class="table-wrap"><table class="appts"><thead><tr>
  <th>Data</th><th>Cliente</th><th>Serviço</th><th>Profissional</th><th>Valor</th><th>Status</th><th>Pagamento</th><th></th>
  </tr></thead><tbody>${rows.map(a=>`<tr>
@@ -297,7 +313,8 @@ function tableHtml(rows){
 function renderTableBody(){const el=$('tableBody');if(!el)return;
  let rows=panel.appointments.filter(a=>(tableStatus==='todos'||a.status===tableStatus)
   &&(!tableQuery||(a.client_name+' '+a.service_name+' '+(a.professional_name||'')+' '+a.client_phone).toLowerCase().includes(tableQuery.toLowerCase())));
- el.innerHTML=tableHtml(rows);}
+ el.innerHTML=tableHtml(rows);animarNumeros(el);
+ el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap');}
 function waLink(phone,msg){return `https://wa.me/55${phone}?text=${encodeURIComponent(msg)}`;}
 function birthdaysHtml(){const list=panel.birthdays||[];
  const todayList=list.filter(c=>c.is_today),monthList=list.filter(c=>!c.is_today);
@@ -328,7 +345,7 @@ function clientesHtml(){
 function clientsListHtml(list){
  return list.map(c=>`<div class="row" style="cursor:default"><span class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</span>
  <span style="flex:1"><h3>${esc(c.name)}</h3>
- <span class="muted">${esc(c.phone)} · ${c.visits} visita(s) · ${money(c.total_cents)} no total</span><br>
+ <span class="muted">${esc(c.phone)} · ${c.visits} visita(s) · ${rollMoney('cliente-'+c.phone,c.total_cents)} no total</span><br>
  <span class="muted">${c.last?'Último: '+esc(c.last.service)+' em '+fmtDate(c.last.date):'Ainda não veio'}
  ${c.next?' · Próximo: '+esc(c.next.service)+' '+fmtDate(c.next.date)+' às '+c.next.time:''}</span></span>
  <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${c.phone}?text=${encodeURIComponent('Olá '+c.name+'! Aqui é do '+salon.name+'. 💅')}">💬</a></div>
@@ -341,7 +358,8 @@ async function saveBirthday(phone){const c=(panel.clients||[]).find(x=>x.phone==
  {method:'PUT',body:JSON.stringify({name:c?c.name:'',birthday:$('birth'+phone).value})});await load(true);}
  catch(e){toastAviso(e.message,'erro');}}
 function renderClients(){const el=$('clientsBody');if(!el)return;
- el.innerHTML=clientsListHtml(panel.clients.filter(c=>!clientQuery||(c.name+' '+c.phone).toLowerCase().includes(clientQuery.toLowerCase())));}
+ el.innerHTML=clientsListHtml(panel.clients.filter(c=>!clientQuery||(c.name+' '+c.phone).toLowerCase().includes(clientQuery.toLowerCase())));
+ animarNumeros(el);el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap');}
 /* vídeo do produto (serviço/pacote): sobe da galeria/pasta ou por URL,
    com prévia e excluir. A foto continua sendo a reserva na página. */
 function itemVideoFields(prefix,item){
@@ -423,7 +441,7 @@ function packagesHtml(){
  const totalPk=(salon.packages||[]).length,ativosPk=(salon.packages||[]).filter(x=>x.active).length;
  return secaoHtml('pacotes','✿ Pacotes',`${ativosPk} ativo(s) de ${totalPk} pacote(s)`,`
  <p class="muted">Pacote aparece em destaque na página da cliente e ela agenda como um serviço, com preço e duração próprios.</p>
- ${(salon.packages||[]).map(x=>`<div class="row" style="cursor:default">
+ ${(salon.packages||[]).map(x=>`<div class="row" data-destaque="pacote-${x.id}" style="cursor:default">
  ${itemThumb(x)}
  <span style="flex:1"><h3>${esc(x.name)} ${x.active?'':'<span class="badge off">pausado</span>'} ${x.video_url?'<span class="badge">🎬 vídeo</span>':''}</h3>
  <span class="muted">Inclui: ${esc((x.service_names||[]).join(' + ')||'—')} · ${x.duration} min</span><br>
@@ -458,9 +476,11 @@ async function savePackage(){try{let photo=$('kurl').value;const f=$('kphoto').f
   duration:+$('kdur').value,photo_url:photo,video_url:video,
   service_ids:[...document.querySelectorAll('.ksvc:checked')].map(x=>+x.value),
   active:$('kactive')?$('kactive').checked:true};
- if(editingPackage)await api(`/api/salons/${salon.id}/packages/${editingPackage}`,{method:'PUT',body:JSON.stringify(body)});
- else await api(`/api/salons/${salon.id}/packages`,{method:'POST',body:JSON.stringify(body)});
- editingPackage=null;await load(true);}catch(e){$('kerr').textContent=e.message;}}
+ let salvo;
+ if(editingPackage)salvo=await api(`/api/salons/${salon.id}/packages/${editingPackage}`,{method:'PUT',body:JSON.stringify(body)});
+ else salvo=await api(`/api/salons/${salon.id}/packages`,{method:'POST',body:JSON.stringify(body)});
+ destaquePendente='pacote-'+((salvo&&salvo.id)||editingPackage);editingPackage=null;
+ await load(true);toastAviso('Pacote salvo ✓');}catch(e){$('kerr').textContent=e.message;}}
 async function delPackage(pid){await api(`/api/salons/${salon.id}/packages/${pid}`,{method:'DELETE'});load(true);}
 function servicosHtml(){
  const v=editingService?salon.services.find(x=>x.id===editingService):null;
@@ -471,7 +491,7 @@ function servicosHtml(){
  <p class="muted">Toque no título de cada bloco para abrir ou minimizar. Do jeito que você deixar, fica guardado neste aparelho.</p>`
  +secaoHtml('servicos','✿ Serviços',
   `${salon.services.filter(s=>s.active).length} ativo(s) de ${salon.services.length} serviço(s)`,`
- ${salon.services.map(sv=>`<div class="row" style="cursor:default">
+ ${salon.services.map(sv=>`<div class="row" data-destaque="servico-${sv.id}" style="cursor:default">
  ${itemThumb(sv)}
  <span style="flex:1"><h3>${esc(sv.name)} ${sv.active?'':'<span class="badge off">pausado</span>'} ${sv.video_url?'<span class="badge">🎬 vídeo</span>':''}</h3>
  <span class="muted">${esc(sv.category)} · ${sv.duration} min</span><br><span class="price">${money(sv.price_cents)}</span></span>
@@ -494,7 +514,7 @@ function servicosHtml(){
  +packagesHtml()
  +secaoHtml('profissionais','♡ Profissionais',
   `${salon.professionals.filter(pr=>pr.active).length} ativa(s) de ${salon.professionals.length} profissional(is)`,`
- ${salon.professionals.map(pr=>`<div class="row" style="cursor:default"><span class="av">${esc(pr.name.charAt(0).toUpperCase())}</span>
+ ${salon.professionals.map(pr=>`<div class="row" data-destaque="prof-${pr.id}" style="cursor:default"><span class="av">${esc(pr.name.charAt(0).toUpperCase())}</span>
  <span style="flex:1"><h3>${esc(pr.name)} ${pr.active?'':'<span class="badge off">pausada</span>'}</h3>
  <span class="muted">${esc(pr.specialty)}</span></span>
  <span><button class="btn small ghost" onclick="editingProf=${pr.id};render()">Editar</button>
@@ -530,7 +550,7 @@ function couponsHtml(){const list=panel.coupons||[];const c=editingCoupon?list.f
  return secaoHtml('cupons','🎟️ Cupons de desconto',
   `${list.filter(x=>x.active).length} ativo(s) de ${list.length} cupom(ns)`,`
  <p class="muted">A cliente digita o código ao agendar e o desconto já entra no valor.</p>
- ${list.map(x=>`<p><b>${esc(x.code)}</b> <span class="badge">${x.kind==='percent'?x.value+'%':'R$ '+(x.value/100).toFixed(2).replace('.',',')}</span>
+ ${list.map(x=>`<p data-destaque="cupom-${x.id}"><b>${esc(x.code)}</b> <span class="badge">${x.kind==='percent'?x.value+'%':'R$ '+(x.value/100).toFixed(2).replace('.',',')}</span>
  <span class="muted">usado ${x.used_count}${x.max_uses!=null?' de '+x.max_uses:''} vez(es)${x.expires_date?' · vale até '+x.expires_date.split('-').reverse().join('/'):''}${x.active?'':' · pausado'}</span><br>
  <button class="btn small ghost" onclick="editingCoupon=${x.id};render()">Editar</button>
  <button class="btn small ghost" onclick="toggleCoupon(${x.id},${x.active?0:1})">${x.active?'Pausar':'Ativar'}</button>
@@ -552,7 +572,7 @@ async function saveCoupon(){try{const body={code:$('cpcode').value,kind:$('cpkin
  active:editingCoupon?($('cpactive').checked?1:0):1};
  const d=await api(`/api/salons/${salon.id}/coupons${editingCoupon?'/'+editingCoupon:''}`,
  {method:editingCoupon?'PUT':'POST',body:JSON.stringify(body)});
- editingCoupon=null;await load(true);toastAviso('Cupom '+d.code+' salvo ✓');}
+ editingCoupon=null;if(d.id)destaquePendente='cupom-'+d.id;await load(true);toastAviso('Cupom '+d.code+' salvo ✓');}
  catch(e){$('cperr').textContent=e.message;}}
 async function toggleCoupon(id,active){const c=(panel.coupons||[]).find(x=>x.id===id);if(!c)return;
  try{await api(`/api/salons/${salon.id}/coupons/${id}`,{method:'PUT',body:JSON.stringify(
@@ -563,7 +583,7 @@ function vouchersHtml(){const list=panel.gift_vouchers||[];const v=editingVouche
  return secaoHtml('vale-presente','🎁 Vale-presente',
   `${list.filter(x=>x.active).length} ativo(s) · saldo ${money(list.reduce((t,x)=>t+(x.balance_cents||0),0))}`,`
  <p class="muted">Você vende e registra aqui; a cliente usa o código ao agendar e o saldo que sobrar fica guardado. Cobrança online fica para depois.</p>
- ${list.map(x=>`<p><b>${esc(x.code)}</b> <span class="price">${money(x.balance_cents)}</span>
+ ${list.map(x=>`<p data-destaque="vale-${x.id}"><b>${esc(x.code)}</b> <span class="price">${money(x.balance_cents)}</span>
  <span class="muted">de ${money(x.amount_cents)}${x.recipient_name?' · para '+esc(x.recipient_name):''}${x.buyer_name?' · comprado por '+esc(x.buyer_name):''}${x.expires_date?' · vale até '+x.expires_date.split('-').reverse().join('/'):''}${x.active?'':' · pausado'}</span>
  ${x.uses&&x.uses.length?`<br><span class="muted">Usos: ${x.uses.map(u=>money(u.amount_cents)+(u.reversed?' (devolvido)':'')).join(' · ')}</span>`:''}<br>
  <button class="btn small ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(x.code)}');toastAviso('Código copiado ✓')">Copiar código</button>
@@ -588,7 +608,7 @@ async function saveVoucher(){try{let d;
  else{d=await api(`/api/salons/${salon.id}/gift-vouchers`,{method:'POST',body:JSON.stringify(
   {amount:+$('gvamount').value,code:$('gvcode').value,recipient_name:$('gvto').value,
    buyer_name:$('gvfrom').value,expires_date:$('gvexp').value})});}
- editingVoucher=null;await load(true);toastAviso('Vale '+d.code+' salvo ✓');}
+ editingVoucher=null;if(d.id)destaquePendente='vale-'+d.id;await load(true);toastAviso('Vale '+d.code+' salvo ✓');}
  catch(e){$('gverr').textContent=e.message;}}
 async function toggleVoucher(id,active){try{await api(`/api/salons/${salon.id}/gift-vouchers/${id}`,
  {method:'PUT',body:JSON.stringify({active})});await load(true);}catch(e){toastAviso(e.message,'erro');}}
@@ -597,7 +617,7 @@ async function delVoucher(id){try{await api(`/api/salons/${salon.id}/gift-vouche
 function reportsHtml(){const r=panel.reports[reportPeriod];
  const labels={week:'Últimos 7 dias',month:'Este mês',next7:'Próximos 7 dias'};
  const maxS=Math.max(1,...r.by_service.map(x=>x.count)),maxP=Math.max(1,...r.by_professional.map(x=>x.count));
- const bars=(list,max)=>list.map(x=>`<div class="bar-row"><span>${esc(x.name)}</span>
+ const bars=(list,max)=>list.map((x,i)=>`<div class="bar-row" style="--i:${i}"><span>${esc(x.name)}</span>
  <span class="muted">${x.count}× · ${money(x.total_cents)}</span>
  <span class="bar"><i style="width:${Math.round(x.count/max*100)}%"></i></span></div>`).join('')
  ||'<p class="muted">Sem agendamentos no período.</p>';
@@ -605,10 +625,10 @@ function reportsHtml(){const r=panel.reports[reportPeriod];
   `${labels[reportPeriod]} · ${r.count} agendamento(s) · recebido ${money(r.paid_cents)}`,`
  <div class="chips">${Object.keys(labels).map(k=>`<button class="chip ${reportPeriod===k?'on':''}" onclick="reportPeriod='${k}';render()">${labels[k]}</button>`).join('')}</div>
  <div class="stats" style="margin:0">
- <div class="stat"><small>Agendamentos</small><b>${r.count}</b></div>
- <div class="stat"><small>Previsto</small><b>${money(r.total_cents)}</b></div>
- <div class="stat"><small>Recebido</small><b>${money(r.paid_cents)}</b></div>
- <div class="stat"><small>A receber</small><b>${money(r.pending_cents)}</b><span class="sub">${r.cancelled} cancelado(s)</span></div></div>
+ <div class="stat"><small>Agendamentos</small><b>${rollInt('rel-count',r.count)}</b></div>
+ <div class="stat"><small>Previsto</small><b>${rollMoney('rel-previsto',r.total_cents)}</b></div>
+ <div class="stat"><small>Recebido</small><b>${rollMoney('rel-recebido',r.paid_cents)}</b></div>
+ <div class="stat"><small>A receber</small><b>${rollMoney('rel-areceber',r.pending_cents)}</b><span class="sub">${r.cancelled} cancelado(s)</span></div></div>
  ${r.discount_cents?`<p class="muted">Descontos no período: <b>${money(r.discount_cents)}</b>
  (cupons ${money(r.coupon_discount_cents||0)} · vale-presente ${money(r.voucher_cents||0)}) sobre ${money(r.original_cents||r.total_cents)} sem desconto.</p>`:''}
  <h3>Por serviço</h3>${bars(r.by_service,maxS)}
@@ -685,16 +705,20 @@ async function saveService(){try{let photo=$('vurl').value;const f=$('vphoto').f
  const video=await itemVideoValue('v');
  const body={name:$('vn').value,category:$('vc').value,price:+$('vp').value,duration:+$('vd').value,
   description:$('vdesc').value,photo_url:photo,video_url:video,active:$('vactive')?$('vactive').checked:true};
- if(editingService)await api(`/api/salons/${salon.id}/services/${editingService}`,{method:'PUT',body:JSON.stringify(body)});
- else await api(`/api/salons/${salon.id}/services`,{method:'POST',body:JSON.stringify(body)});
- editingService=null;await load(true);}catch(e){$('verr').textContent=e.message;}}
+ let salvo;
+ if(editingService)salvo=await api(`/api/salons/${salon.id}/services/${editingService}`,{method:'PUT',body:JSON.stringify(body)});
+ else salvo=await api(`/api/salons/${salon.id}/services`,{method:'POST',body:JSON.stringify(body)});
+ destaquePendente='servico-'+((salvo&&salvo.id)||editingService);editingService=null;
+ await load(true);toastAviso('Serviço salvo ✓');}catch(e){$('verr').textContent=e.message;}}
 async function delService(sid){await api(`/api/salons/${salon.id}/services/${sid}`,{method:'DELETE'});load(true);}
 async function saveProf(){try{const body={name:$('pn').value,specialty:$('ps').value,
   photo_url:editingProf?(salon.professionals.find(x=>x.id===editingProf)||{}).photo_url||'':'',
   active:$('pactive')?$('pactive').checked:true};
- if(editingProf)await api(`/api/salons/${salon.id}/professionals/${editingProf}`,{method:'PUT',body:JSON.stringify(body)});
- else await api(`/api/salons/${salon.id}/professionals`,{method:'POST',body:JSON.stringify(body)});
- editingProf=null;await load(true);}catch(e){$('perr').textContent=e.message;}}
+ let salvo;
+ if(editingProf)salvo=await api(`/api/salons/${salon.id}/professionals/${editingProf}`,{method:'PUT',body:JSON.stringify(body)});
+ else salvo=await api(`/api/salons/${salon.id}/professionals`,{method:'POST',body:JSON.stringify(body)});
+ destaquePendente='prof-'+((salvo&&salvo.id)||editingProf);editingProf=null;
+ await load(true);}catch(e){$('perr').textContent=e.message;}}
 async function delProf(pid){await api(`/api/salons/${salon.id}/professionals/${pid}`,{method:'DELETE'});load(true);}
 async function saveHours(){try{const days=[...document.querySelectorAll('#weekdays button.on')].map(b=>+b.dataset.day);
  if(!days.length)throw new Error('Escolha pelo menos um dia de atendimento.');
@@ -759,26 +783,27 @@ async function addTimeOff(){try{await api(`/api/salons/${salon.id}/time-off`,{me
  catch(e){$('ferr').textContent=e.message;}}
 async function delTimeOff(tid){await api(`/api/salons/${salon.id}/time-off/${tid}`,{method:'DELETE'});load(true);}
 async function manualBook(){try{const item=$('msvc').value;
- await api(`/api/salons/${salon.id}/appointments`,{method:'POST',body:JSON.stringify({
+ const criado=await api(`/api/salons/${salon.id}/appointments`,{method:'POST',body:JSON.stringify({
  client_name:$('mname').value,client_phone:$('mphone').value,
  service_id:item.startsWith('p')?null:+item,package_id:item.startsWith('p')?+item.slice(1):null,
  client_birthday:$('mbirth')?$('mbirth').value:'',
  professional_id:$('mprof').value?+$('mprof').value:null,date:$('mdate').value,time:$('mtime').value})});
- agendaFilter='todos';await load(true);}catch(e){$('merr').textContent=e.message;}}
+ agendaFilter='todos';if(criado&&criado.id)destaquePendente='appt-'+criado.id;
+ await load(true);toastAviso('Agendamento criado ✓');}catch(e){$('merr').textContent=e.message;}}
 function toggleReschedule(aid){const el=$('resched'+aid);if(el)el.hidden=!el.hidden;}
 async function reschedule(aid){try{await api(`/api/salons/${salon.id}/appointments/${aid}/reschedule`,
- {method:'POST',body:JSON.stringify({date:$('rdate'+aid).value,time:$('rtime'+aid).value})});await load(true);}
+ {method:'POST',body:JSON.stringify({date:$('rdate'+aid).value,time:$('rtime'+aid).value})});destaquePendente='appt-'+aid;await load(true);}
  catch(e){$('rerr'+aid).textContent=e.message;}}
 async function setPayment(aid,status,selId){try{const sel=selId?$(selId):$('paym'+aid);const method=status==='pago'?(sel?sel.value:'pix'):'';
  await api(`/api/salons/${salon.id}/appointments/${aid}/payment`,{method:'POST',body:JSON.stringify({status,method})});
- await load(true);}catch(e){toastAviso(e.message,'erro');}}
+ destaquePendente='appt-'+aid;await load(true);}catch(e){toastAviso(e.message,'erro');}}
 async function quickPay(aid){try{await api(`/api/salons/${salon.id}/appointments/${aid}/payment`,
- {method:'POST',body:JSON.stringify({status:'pago',method:'pix'})});await load(true);}catch(e){toastAviso(e.message,'erro');}}
+ {method:'POST',body:JSON.stringify({status:'pago',method:'pix'})});destaquePendente='appt-'+aid;await load(true);}catch(e){toastAviso(e.message,'erro');}}
 function markNotice(aid,kind,el){
  api(`/api/salons/${salon.id}/appointments/${aid}/notice-sent`,{method:'POST',body:JSON.stringify({kind})})
  .then(()=>{if(el&&!el.nextElementSibling)el.insertAdjacentHTML('afterend',' <span class="muted">enviado ✓</span>');}).catch(()=>{});}
 async function setStatus(aid,status){await api(`/api/salons/${salon.id}/appointments/${aid}/status`,
- {method:'POST',body:JSON.stringify({status})});load(true);}
+ {method:'POST',body:JSON.stringify({status})});destaquePendente='appt-'+aid;load(true);}
 async function blockSalon(id,blocked){await api(`/api/admin/salons/${id}/block`,
  {method:'POST',body:JSON.stringify({blocked})});load(true);}
 // transferir salão para outra conta (só administrador): modal próprio,
