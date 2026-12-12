@@ -37,6 +37,12 @@ npm test           # teste da API
   arredondadas e transições suaves:
   - **Início:** resumo do dia (agendamentos, próximos, recebido hoje,
     serviço mais procurado), link do salão, lembretes e próximos horários.
+    O link (aqui e no Perfil) tem **"Compartilhar meu link"** — abre o
+    compartilhamento do celular com título e convite prontos para agendar
+    (para colar na bio do Instagram, mandar para cliente etc.) —, além de
+    **Copiar link** (com aviso bonito; se o celular não tiver
+    compartilhamento nativo, compartilhar copia o link) e **Mandar no
+    WhatsApp** com a mensagem pronta.
   - **Fluxo de caixa:** recebido hoje/semana/mês, a receber, gráfico simples
     de entradas dos últimos 14 dias e total por Pix/cartão/dinheiro.
   - **Agenda:** hoje/amanhã/semana/próximos/todos, confirmar/concluir/

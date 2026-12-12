@@ -153,6 +153,19 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
 .center{text-align:center}
 .panel{background:#fff;border:1px solid #f0e0d4;border-radius:var(--r-xl);padding:24px;margin:16px 0;
  box-shadow:var(--sombra)}
+/* compartilhar o link do salão (Início e Perfil do painel) */
+.share-panel{background:linear-gradient(160deg,#fff 55%,#fdf1e7);border-color:#ecd7c8}
+.share-link{display:block;background:var(--creme);border:1px solid var(--borda);border-radius:var(--r-pill);
+ padding:13px 18px;margin:4px 0 16px;font-family:system-ui,sans-serif;font-size:14px;font-weight:600;
+ color:var(--vinho);text-align:center;overflow-wrap:anywhere;box-shadow:inset 0 1px 3px rgba(109,31,44,.05)}
+.share-main{min-height:54px}
+.share-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.share-actions .btn{display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;
+ padding:11px 10px}
+.share-actions .share-wa{background:var(--rosa);border-color:#eec3c9}
+.share-actions .share-wa:hover{background:#f9e2e4}
+.share-view{text-align:center;margin:14px 0 0;font-family:system-ui,sans-serif;font-size:14px}
+@media(max-width:380px){.share-actions{grid-template-columns:1fr}}
 .badge{display:inline-block;padding:3px 10px;border-radius:var(--r-pill);background:var(--rosa);color:var(--vinho);
  font-family:system-ui,sans-serif;font-size:12px}
 .badge.demo{background:#fff3d6;color:#8a5a00;border:1px solid #ecd9a8}

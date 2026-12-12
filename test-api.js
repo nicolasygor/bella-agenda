@@ -526,6 +526,20 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&dashPromo.includes("minState()[key]!==false"),'minimize: title toggle, arrow, stored on device, clean by default');
   ok(cssMin.includes('.min-section.minimizada .min-body')&&cssMin.includes('grid-template-rows:0fr')
    &&cssMin.includes('.min-seta')&&cssMin.includes('rotate(180deg)'),'minimize css: smooth height, chevron rotates, rounded');
+  // compartilhar o link do salão: botão no Início e no Perfil, compartilhamento
+  // nativo do celular, copiar (com jeito antigo de reserva) e WhatsApp
+  ok(dashPromo.split('linkHtml()').length-1===3
+   &&dashPromo.includes('Compartilhar meu link')&&dashPromo.includes('shareSalonLink()')
+   &&dashPromo.includes('navigator.share')&&dashPromo.includes('navigator.canShare')
+   &&dashPromo.includes("e.name==='AbortError'"),'share link: native share in inicio+perfil, cancel does not copy');
+  ok(dashPromo.includes('copySalonLink(this)')&&dashPromo.includes('navigator.clipboard.writeText')
+   &&dashPromo.includes("document.execCommand('copy')")
+   &&dashPromo.includes('Link copiado — cole na bio do Instagram')
+   &&dashPromo.includes('https://wa.me/?text=')&&dashPromo.includes('Mandar no WhatsApp')
+   &&dashPromo.includes('Agende seu horário no'),'share link: copy fallback + toast + whatsapp ready text');
+  ok(cssMin.includes('.share-panel')&&cssMin.includes('.share-link')
+   &&cssMin.includes('border-radius:var(--r-pill)')&&cssMin.includes('.share-actions'),
+   'share link css: cream/wine, rounded, actions grid');
   const meuPromo=await (await fetch(base+'/meu-agendamento.html')).text();
   ok(meuPromo.includes('starPick')&&meuPromo.includes('sendReview'),'my appointment star review ui');
 

@@ -57,14 +57,42 @@ function render(){
  /* vídeo de bloco minimizado não fica tocando escondido */
  document.querySelectorAll('.min-section.minimizada video').forEach(v=>{v.removeAttribute('autoplay');v.pause();});
 }
-function linkHtml(){const link=location.origin+'/salao.html?r='+salon.slug;
- return `<div class="panel"><h2>Link do seu salão</h2>
- <p class="muted">Suas clientes agendam por aqui, 24 horas:<br><a href="${link}">${link}</a></p>
- <p><button class="btn small ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('${link}');this.textContent='Link copiado ✓'">Copiar link</button>
- <button class="btn small" onclick="shareLink('${link}')">Compartilhar</button>
- <a class="btn small ghost" href="${link}" target="_blank" rel="noopener">Ver como cliente</a></p></div>`;}
-function shareLink(link){if(navigator.share)navigator.share({title:salon.name,text:'Agende seu horário 💅',url:link}).catch(()=>{});
- else{navigator.clipboard&&navigator.clipboard.writeText(link);toastAviso('Link copiado ✓');}}
+function salonPublicLink(){return location.origin+'/salao.html?r='+encodeURIComponent(salon.slug);}
+function salonShareText(){return `Olá! 💅 Agende seu horário no ${salon.name} pelo link, rapidinho e a qualquer hora:`;}
+async function copyText(text){
+ try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return true;}}
+ catch(e){/* cai para o jeito antigo aqui embaixo */}
+ const campo=document.createElement('textarea');
+ campo.value=text;campo.setAttribute('readonly','');
+ campo.style.position='fixed';campo.style.opacity='0';campo.style.pointerEvents='none';
+ document.body.appendChild(campo);campo.select();campo.setSelectionRange(0,text.length);
+ let copiou=false;try{copiou=document.execCommand('copy');}catch(e){}
+ campo.remove();return copiou;}
+async function copySalonLink(btn){
+ const copiou=await copyText(salonPublicLink());
+ if(copiou){toastAviso('Link copiado — cole na bio do Instagram ✓');
+  if(btn){const antes=btn.textContent;btn.textContent='Copiado ✓';
+   setTimeout(()=>{if(btn.isConnected)btn.textContent=antes;},2200);}}
+ else toastAviso('Não consegui copiar. Toque e segure no link para copiar.','erro');}
+async function shareSalonLink(){
+ const dados={title:`Agende no ${salon.name}`,text:salonShareText(),url:salonPublicLink()};
+ if(navigator.share&&(!navigator.canShare||navigator.canShare(dados))){
+  try{await navigator.share(dados);return;}
+  catch(e){if(e&&e.name==='AbortError')return;/* ela desistiu: não copia por cima */}
+ }
+ /* sem compartilhamento nativo (ou ele falhou): copiar sempre funciona */
+ await copySalonLink();}
+function linkHtml(){const link=salonPublicLink();
+ const whats=`https://wa.me/?text=${encodeURIComponent(salonShareText()+'\n'+link)}`;
+ return `<div class="panel share-panel"><h2>Link do seu salão</h2>
+ <p class="muted">Suas clientes agendam por aqui, 24 horas. Compartilhe ou cole na bio do seu Instagram:</p>
+ <a class="share-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>
+ <button type="button" class="btn share-main" onclick="shareSalonLink()">↗ Compartilhar meu link</button>
+ <div class="share-actions">
+ <button type="button" class="btn small ghost" onclick="copySalonLink(this)">⧉ Copiar link</button>
+ <a class="btn small ghost share-wa" href="${esc(whats)}" target="_blank" rel="noopener">💬 Mandar no WhatsApp</a>
+ </div>
+ <p class="share-view"><a href="${esc(link)}" target="_blank" rel="noopener">Ver como cliente</a></p></div>`;}
 function waBtn(a,kind,label){const phone=a.client_phone.replace(/\D/g,'');
  const when=a.date===todayIso()?'hoje':'amanhã';
  const msg=kind==='confirmation'
