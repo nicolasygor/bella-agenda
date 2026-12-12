@@ -408,6 +408,8 @@ function perfilHtml(){
  <p class="ok" id="svideoOk"></p><p class="err" id="svideoErr"></p>
  <label>Endereço</label><input id="saddr" value="${esc(salon.address)}">
  <label>WhatsApp do salão</label><input id="sphone" value="${esc(salon.phone)}" placeholder="41 99999-9999">
+ <label>Instagram do salão</label><input id="sinsta" value="${esc(salon.instagram?('@'+salon.instagram):'')}" placeholder="@seusalao ou link do perfil" autocomplete="off">
+ <p class="muted">Local, WhatsApp e Instagram aparecem como ícones flutuantes na lateral da página da cliente — cada um só aparece se estiver preenchido aqui.</p>
  <button class="btn" onclick="saveVisual()">Salvar visual</button><p class="err" id="serr"></p></div>
  ${linkHtml()}${reportsHtml()}`:'';
  return `${visual}${adminHtml}
@@ -442,7 +444,7 @@ async function delProf(pid){await api(`/api/salons/${salon.id}/professionals/${p
 async function saveHours(){try{const days=[...document.querySelectorAll('#weekdays button.on')].map(b=>+b.dataset.day);
  if(!days.length)throw new Error('Escolha pelo menos um dia de atendimento.');
  await api(`/api/salons/${salon.id}`,{method:'PUT',body:JSON.stringify({name:salon.name,description:salon.description,
-  phone:salon.phone,address:salon.address,logo_url:salon.logo_url,open_time:$('open').value,close_time:$('close').value,
+  phone:salon.phone,address:salon.address,instagram:salon.instagram||'',logo_url:salon.logo_url,open_time:$('open').value,close_time:$('close').value,
   work_days:days,slot_minutes:+$('slot').value})});alert('Horários salvos ✓');await load(true);}
  catch(e){$('herr').textContent=e.message;}}
 
@@ -494,7 +496,7 @@ async function moveHeroVideo(vid,dir){
 async function saveVisual(){try{let cover=$('scoverurl').value;const f=$('scover').files[0];
  if(f)cover=await uploadPhoto(f);
  await api(`/api/salons/${salon.id}`,{method:'PUT',body:JSON.stringify({name:$('sname2').value,description:$('sdesc').value,
-  phone:$('sphone').value,address:$('saddr').value,logo_url:cover,open_time:salon.open_time,close_time:salon.close_time,
+  phone:$('sphone').value,address:$('saddr').value,instagram:$('sinsta').value,logo_url:cover,open_time:salon.open_time,close_time:salon.close_time,
   work_days:salon.work_days.split(',').map(Number),slot_minutes:salon.slot_minutes})});
  alert('Visual salvo ✓');await load(true);}catch(e){$('serr').textContent=e.message;}}
 async function addTimeOff(){try{await api(`/api/salons/${salon.id}/time-off`,{method:'POST',body:JSON.stringify({

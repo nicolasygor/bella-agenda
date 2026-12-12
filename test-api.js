@@ -163,12 +163,32 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(r.body.packages[0].service_names.length===2,'package lists included services');
   r=await req('/api/public/s/studio-bella');
   ok((r.body.packages||[]).length===1,'studio bella example package');
-  ok(salao.includes('wa-float')&&salao.includes('showWaFloat')&&salao.includes('waNumber')&&salao.includes("d.length<10"),'floating whatsapp only when salon phone exists');
+  ok(salao.includes('side-actions')&&salao.includes('showSideActions')&&salao.includes('waNumber')&&salao.includes("d.length<10")&&!salao.includes('wa-float'),'side floating icons replace whatsapp float, no duplicate');
+  ok(salao.includes('google.com/maps/search')&&salao.includes('instagram.com/')&&salao.includes('instagramHandle'),'side icons: map + whatsapp + instagram links');
+  ok(dash.includes('Instagram do salão')&&dash.includes('sinsta'),'panel visual has instagram field');
   ok(salao.includes('Pacotes em destaque')&&salao.includes('bookPackage')&&salao.includes('package_id'),'packages highlighted + bookable on client page');
   ok(salao.includes('cbirth')&&salao.includes('client_birthday'),'birthday optional in booking');
-  ok(css.includes('.wa-float')&&css.includes('bottom:calc(102px')&&css.includes('body.has-wa'),'wa float above bottom nav, content not covered');
+  ok(css.includes('.side-actions')&&css.includes('flex-direction:column')&&css.includes('bottom:calc(104px')&&css.includes('body.has-side-actions .wrap{padding-right:82px}')&&!css.includes('.wa-float'),'side column fixed above bottom nav, content/confirm not covered');
   ok(css.includes('.pack{')&&css.includes('.comanda-row'),'package card + comanda css');
   ok(['Comanda do dia','Fechar o caixa do dia','Aniversariantes do mês','Clientes sumidas','Chamar de volta','Pacotes','Serviços inclusos'].every(t=>dash.includes(t)),'panel comanda/birthdays/missing/packages ui');
+  // ícones laterais: endereço/whatsapp/instagram cadastrados pela dona
+  r=await req('/api/public/s/sa-natural-beauty');
+  ok(r.body.instagram==='sa.naturalbeauty','sara demo instagram seeded for side icon');
+  const salonBody={name:'Studio Teste',description:'',phone:'41 99999-8888',address:'Rua das Flores, 123 - Curitiba',instagram:'https://www.instagram.com/Studio.Teste/',logo_url:'',open_time:'09:00',close_time:'19:00',work_days:[1,2,3,4,5,6],slot_minutes:30};
+  r=await req(`/api/salons/${sid}`,{method:'PUT',headers:{Authorization:'Bearer '+tok2},body:JSON.stringify(salonBody)});
+  ok(r.status===403,'other owner cannot set salon instagram/address');
+  r=await req(`/api/salons/${sid}`,{method:'PUT',headers:H,body:JSON.stringify({...salonBody,instagram:'https://exemplo.com/studio'})});
+  ok(r.status===400,'instagram other-domain link refused');
+  r=await req(`/api/salons/${sid}`,{method:'PUT',headers:H,body:JSON.stringify(salonBody)});
+  ok(r.status===200,'owner saves address/whatsapp/instagram');
+  r=await req('/api/public/s/studio-teste');
+  ok(r.body.instagram==='studio.teste'&&r.body.address.includes('Rua das Flores')&&r.body.phone.includes('99999'),'public salon exposes normalized instagram + address + phone for side icons');
+  // salvar horários sem mandar instagram não apaga o cadastrado
+  const {instagram:_drop,...noInsta}=salonBody;
+  r=await req(`/api/salons/${sid}`,{method:'PUT',headers:H,body:JSON.stringify(noInsta)});
+  ok(r.status===200,'save without instagram ok');
+  r=await req('/api/public/s/studio-teste');
+  ok(r.body.instagram==='studio.teste','instagram preserved when field omitted');
   // pacote cadastrado pela dona, agendado como serviço
   r=await req(`/api/salons/${sid}/services`,{method:'POST',headers:H,body:JSON.stringify({name:'Esmaltação',price:30,duration:30,category:'Unhas'})});
   const svc2=r.body.id;ok(r.status===200,'second service for package');

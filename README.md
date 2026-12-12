@@ -76,9 +76,16 @@ npm test           # teste da API
   EBML), salvo em `uploads/<salon_id>` no volume; excluir apaga o
   arquivo. Na demonstração da Sara nenhum vídeo foi baixado do Instagram:
   fica a foto até ela subir os dela.
-- **WhatsApp flutuante** na página da cliente: botão verde acima da barra de
-  baixo, abre o WhatsApp do salão com mensagem pronta. Sem WhatsApp
-  cadastrado no salão, o botão nem aparece (nada quebrado).
+- **Ícones flutuantes na lateral** da página da cliente: coluna fixa à
+  direita, acima da barra de baixo, acompanhando a tela, um em cima do
+  outro — 📍 local (abre o mapa com o endereço), WhatsApp (mensagem pronta)
+  e Instagram (abre o perfil), redondos em creme/vinho/rosa com sombra
+  suave (WhatsApp em verde discreto, Instagram em degradê rosé/dourado).
+  Cada ícone só aparece se o dado estiver cadastrado no Perfil → Visual
+  do salão (endereço, WhatsApp e Instagram @ ou link, guardado só o @);
+  nada de botão quebrado. Na demonstração da Sara o Instagram
+  @sa.naturalbeauty já vem preenchido uma vez; local/WhatsApp aparecem
+  quando forem cadastrados.
 - **Pacotes:** a dona cadastra em Serviços → Pacotes (nome, descrição, foto
   da galeria ou URL, preço, serviços inclusos com caixinhas, duração total
   sugerida pela soma e editável, pausar). Na página da cliente, "Pacotes em

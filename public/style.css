@@ -318,19 +318,35 @@ table.appts tbody tr:hover{background:#fdf6ef}
 .modal-actions .btn{flex:1}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
 
-/* ---------- WhatsApp flutuante (acima da barra de baixo) ---------- */
-body.has-wa .wrap{padding-bottom:calc(196px + env(safe-area-inset-bottom))}
-.wa-float{position:fixed;right:16px;bottom:calc(102px + env(safe-area-inset-bottom));z-index:30;
- display:flex;align-items:center;gap:8px;background:#25d366;color:#fff;text-decoration:none;
- font-family:system-ui,sans-serif;font-weight:700;font-size:14px;
- padding:13px 18px 13px 14px;border-radius:var(--r-pill);
- box-shadow:0 16px 36px rgba(18,140,70,.38),0 3px 10px rgba(18,140,70,.25);
- animation:rise .6s var(--ease) .4s both;
- transition:transform .3s var(--ease-pop),box-shadow .3s var(--ease)}
-.wa-float svg{width:26px;height:26px;fill:#fff;flex:none}
-.wa-float:hover{transform:translateY(-3px) scale(1.03);opacity:1;
- box-shadow:0 20px 42px rgba(18,140,70,.42),0 4px 12px rgba(18,140,70,.28)}
-.wa-float:active{transform:scale(.94)}
+/* ---------- ícones flutuantes na lateral (local, WhatsApp, Instagram) ----------
+   Coluna fixa à direita, um em cima do outro, acompanhando a tela e
+   acima da barra de baixo. Creme/vinho/rosa, sombra suave; WhatsApp com
+   verde discreto e Instagram em degradê rosé/dourado, na mesma família. */
+body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bottom))}
+@media(max-width:899px){
+ /* respiro à direita: a coluna não cobre confirmar nem o conteúdo */
+ body.has-side-actions .wrap{padding-right:82px}}
+.side-actions{position:fixed;right:14px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:30;
+ display:flex;flex-direction:column;gap:10px;
+ animation:rise .6s var(--ease) .35s both}
+.side-action{width:52px;height:52px;border-radius:50%;flex:none;
+ display:flex;align-items:center;justify-content:center;text-decoration:none;
+ background:rgba(255,248,240,.92);border:1px solid rgba(234,217,206,.95);
+ box-shadow:0 14px 32px rgba(109,31,44,.18),0 3px 10px rgba(109,31,44,.10);
+ backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+ transition:transform .3s var(--ease-pop),box-shadow .3s var(--ease),background .3s var(--ease)}
+.side-action svg{width:26px;height:26px;flex:none}
+.side-action:hover{transform:translateY(-3px) scale(1.04);opacity:1;
+ box-shadow:0 18px 38px rgba(109,31,44,.22),0 4px 12px rgba(109,31,44,.12)}
+.side-action:active{transform:scale(.92)}
+.side-action.local{background:linear-gradient(160deg,#fdf0e9,var(--rosa))}
+.side-action.local svg{fill:none;stroke:var(--vinho);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.side-action.local svg circle{fill:var(--vinho);stroke:none}
+.side-action.whats{background:linear-gradient(160deg,#f4fbf2,#dff0df)}
+.side-action.whats svg{fill:#2e8b57}
+.side-action.insta{background:linear-gradient(160deg,#fdf3ec,#f7d9dc)}
+.side-action.insta svg{fill:none;stroke:url(#instaGrad);stroke-width:1.9;stroke-linecap:round}
+.side-action.insta svg .dot{fill:#c75b7a;stroke:none}
 
 /* ---------- pacotes em destaque na página da cliente ---------- */
 .packs{display:grid;grid-template-columns:1fr;gap:14px;margin:6px 0 8px}

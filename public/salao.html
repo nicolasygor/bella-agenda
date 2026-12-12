@@ -1,6 +1,6 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
 <div class="wrap" id="app"><div class="loading"><span class="flor">✿</span>Carregando…</div></div>
-<div id="waFloat"></div>
+<div id="sideActions"></div>
 <nav class="nav" id="bottomNav" aria-label="Navegação">
 <button data-tab="inicio" class="on" onclick="goTab('inicio')"><span class="nic">⌂</span>Início</button>
 <button data-tab="servicos" onclick="goTab('servicos')"><span class="nic">▦</span>Serviços</button>
@@ -14,18 +14,42 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showWaFloat();showHome();}
+async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();}
 function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
  if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
-function showWaFloat(){
- const num=waNumber();const box=$('waFloat');
- if(!num){box.innerHTML='';document.body.classList.remove('has-wa');return;}
- document.body.classList.add('has-wa');
- const msg=encodeURIComponent(`Olá! Vim pela página do ${salon.name} e queria tirar uma dúvida. 💅`);
- box.innerHTML=`<a class="wa-float" target="_blank" rel="noopener" aria-label="Falar no WhatsApp do salão"
+/* Ícones flutuantes na lateral direita (local, WhatsApp e Instagram),
+   um em cima do outro, acompanhando a tela acima da barra de baixo.
+   Cada ícone só aparece se o dado estiver cadastrado no salão. */
+function instagramHandle(){
+ let x=String(salon.instagram||'').trim();
+ x=x.replace(/^https?:\/\//i,'').replace(/^www\./i,'');
+ if(/^instagram\.com\//i.test(x))x=x.replace(/^instagram\.com\//i,'').split(/[/?#]/)[0];
+ else if(x.includes('/')||x.includes(':'))return '';
+ x=x.replace(/^@+/,'').toLowerCase();
+ return /^[a-z0-9](?:[a-z0-9._]{0,28}[a-z0-9])?$/.test(x)&&!x.includes('..')?x:'';}
+function showSideActions(){
+ const box=$('sideActions');const items=[];
+ const address=String(salon.address||'').trim();
+ if(address)items.push(`<a class="side-action local" target="_blank" rel="noopener"
+  aria-label="Ver local do salão no mapa" title="Local do salão"
+  href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(salon.name+' '+address)}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.2-5.1-6.2-10.1A6.2 6.2 0 0 1 12 4.7a6.2 6.2 0 0 1 6.2 6.2C18.2 15.9 12 21 12 21Z"/><circle cx="12" cy="10.8" r="2.3"/></svg></a>`);
+ const num=waNumber();
+ if(num){const msg=encodeURIComponent(`Olá! Vim pela página do ${salon.name} e queria tirar uma dúvida. 💅`);
+  items.push(`<a class="side-action whats" target="_blank" rel="noopener"
+  aria-label="Falar no WhatsApp do salão" title="WhatsApp do salão"
   href="https://wa.me/${num}?text=${msg}">
-  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.3.7 4.6 1.9 6.6L4 29l7.7-2C13.5 28 14.7 28.3 16 28.3c6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.7c-1.2 0-2.3-.3-3.4-.9l-.2-.1-2.5.7.7-2.4-.2-.3c-.7-1.1-1.1-2.4-1.1-3.8C9.3 13.5 12.3 10.6 16 10.6s6.7 2.9 6.7 6.5-3 7.6-6.7 7.6zm3.7-5.4c-.2-.1-1.2-.6-1.4-.7-.2-.1-.3-.1-.5.1-.1.2-.6.7-.7.8-.1.1-.3.2-.5.1-.2-.1-.8-.3-1.6-1-.6-.5-1-1.2-1.1-1.4-.1-.2 0-.3.1-.4l.3-.4c.1-.1.2-.3.2-.4.1-.2 0-.3 0-.5l-.6-1.5c-.2-.4-.3-.3-.5-.3h-.4c-.1 0-.4.1-.6.3-.2.2-.8.8-.8 1.9s.8 2.2.9 2.4c.1.2 1.6 2.5 3.9 3.5.6.2 1 .4 1.3.5.6.2 1.1.2 1.5.1.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1 0-.1-.2-.2-.4-.3z"/></svg>
-  <span>WhatsApp</span></a>`;}
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.3.7 4.6 1.9 6.6L4 29l7.7-2C13.5 28 14.7 28.3 16 28.3c6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.7c-1.2 0-2.3-.3-3.4-.9l-.2-.1-2.5.7.7-2.4-.2-.3c-.7-1.1-1.1-2.4-1.1-3.8C9.3 13.5 12.3 10.6 16 10.6s6.7 2.9 6.7 6.5-3 7.6-6.7 7.6zm3.7-5.4c-.2-.1-1.2-.6-1.4-.7-.2-.1-.3-.1-.5.1-.1.2-.6.7-.7.8-.1.1-.3.2-.5.1-.2-.1-.8-.3-1.6-1-.6-.5-1-1.2-1.1-1.4-.1-.2 0-.3.1-.4l.3-.4c.1-.1.2-.3.2-.4.1-.2 0-.3 0-.5l-.6-1.5c-.2-.4-.3-.3-.5-.3h-.4c-.1 0-.4.1-.6.3-.2.2-.8.8-.8 1.9s.8 2.2.9 2.4c.1.2 1.6 2.5 3.9 3.5.6.2 1 .4 1.3.5.6.2 1.1.2 1.5.1.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1 0-.1-.2-.2-.4-.3z"/></svg></a>`);}
+ const insta=instagramHandle();
+ if(insta)items.push(`<a class="side-action insta" target="_blank" rel="noopener"
+  aria-label="Instagram do salão: @${esc(insta)}" title="Instagram @${esc(insta)}"
+  href="https://www.instagram.com/${encodeURIComponent(insta)}/">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="instaGrad" x1="0" y1="1" x2="1" y2="0">
+  <stop offset="0" stop-color="#a8435a"/><stop offset=".55" stop-color="#c75b7a"/><stop offset="1" stop-color="#d99a5b"/>
+  </linearGradient></defs><rect x="3.5" y="3.5" width="17" height="17" rx="5"/>
+  <circle cx="12" cy="12" r="3.8"/><circle class="dot" cx="17.1" cy="6.9" r="1.15"/></svg></a>`);
+ box.innerHTML=items.length?`<nav class="side-actions" aria-label="Local, WhatsApp e Instagram do salão">${items.join('')}</nav>`:'';
+ document.body.classList.toggle('has-side-actions',items.length>0);}
 
 /* perfil da cliente + agendamentos guardados só neste aparelho */
 function getProfile(){try{return JSON.parse(localStorage.getItem('ba_client_profile')||'{}');}catch{return{};}}

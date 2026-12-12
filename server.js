@@ -32,6 +32,8 @@ db.exec(`UPDATE appointments SET price_cents=(SELECT price_cents FROM services W
 for(const col of ["payment_method TEXT DEFAULT ''","payment_status TEXT DEFAULT 'pendente'","paid_at TEXT DEFAULT ''"]){
  try{db.exec(`ALTER TABLE appointments ADD COLUMN ${col}`)}catch(e){}}
 try{db.exec('ALTER TABLE appointments ADD COLUMN paid_cents INTEGER')}catch(e){}
+// Instagram do salão (@ ou link, guardado só o @): ícone flutuante lateral
+try{db.exec("ALTER TABLE salons ADD COLUMN instagram TEXT DEFAULT ''")}catch(e){}
 db.exec(`CREATE TABLE IF NOT EXISTS time_off(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,professional_id INTEGER,date TEXT NOT NULL,reason TEXT DEFAULT '',created TEXT DEFAULT (datetime('now')))`);
 db.exec(`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT)`);
 // vídeos de fundo do topo (tipo story): vários por salão, em sequência,
@@ -64,10 +66,10 @@ if(!db.prepare("SELECT value FROM meta WHERE key='sara_demo_seeded'").get()){
  if(!db.prepare("SELECT id FROM salons WHERE slug='sa-natural-beauty'").get()){
   let u=db.prepare("SELECT id FROM users WHERE email='sara-demo@bellaagenda.local'").get();
   if(!u)u={id:Number(db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run('sara-demo@bellaagenda.local',bcrypt.hashSync(crypto.randomBytes(24).toString('hex'),10),'owner').lastInsertRowid)};
-  const s=db.prepare(`INSERT INTO salons(owner_id,name,slug,description,phone,address,logo_url) VALUES(?,?,?,?,?,?,?)`).run(u.id,
+  const s=db.prepare(`INSERT INTO salons(owner_id,name,slug,description,phone,address,logo_url,instagram) VALUES(?,?,?,?,?,?,?,?)`).run(u.id,
    'Sara Oliveira — demonstração','sa-natural-beauty',
    'Página de demonstração da Sara Oliveira (@sa.naturalbeauty). Maquiagem para noivas & eventos — naturalidade, leveza e autoestima. Sobrancelhas: Brow • Nano Fios • Design. Preços de exemplo, a confirmar com a Sara.',
-   '','','https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=1000&q=80');
+   '','','https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=1000&q=80','sa.naturalbeauty');
   const sid=s.lastInsertRowid;
   const svcs=[
    ['Maquiagem para noiva','Maquiagem completa para o grande dia, com leveza e naturalidade. Preço de exemplo.',25000,90,'Maquiagem','https://images.unsplash.com/photo-1457972729786-0411a3b2b626?w=800&q=80'],
@@ -80,6 +82,12 @@ if(!db.prepare("SELECT value FROM meta WHERE key='sara_demo_seeded'").get()){
   db.prepare('INSERT INTO professionals(salon_id,name,specialty) VALUES(?,?,?)').run(sid,'Sara Oliveira','Maquiagem e sobrancelhas');
  }
  db.prepare("INSERT INTO meta(key,value) VALUES('sara_demo_seeded','1')").run();
+}
+// Instagram da Sara na demonstração que já existe: preenche uma vez só,
+// apenas se estiver vazio (se ela apagar depois, não volta).
+if(!db.prepare("SELECT value FROM meta WHERE key='sara_instagram_seeded_v1'").get()){
+ db.prepare("UPDATE salons SET instagram='sa.naturalbeauty' WHERE slug='sa-natural-beauty' AND (instagram IS NULL OR instagram='')").run();
+ db.prepare("INSERT INTO meta(key,value) VALUES('sara_instagram_seeded_v1','1')").run();
 }
 // pacotes de exemplo, uma vez só (marcador em meta): Sara e Studio Bella
 if(!db.prepare("SELECT value FROM meta WHERE key='packages_seeded_v1'").get()){
@@ -104,6 +112,16 @@ const hits=new Map();
 function rate(key,max,ms){const now=Date.now();const a=(hits.get(key)||[]).filter(x=>now-x<ms);a.push(now);hits.set(key,a);return a.length<=max;}
 const clean=(v,n=200)=>String(v||'').trim().slice(0,n);
 const slugify=v=>clean(v,80).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+// Instagram: aceita @perfil, perfil ou link instagram.com/perfil e guarda
+// só o @ (minúsculo). Vazio = sem ícone. Outro link/domínio = inválido.
+function normalizeInstagram(v){
+ let x=clean(v,200);if(!x)return '';
+ x=x.replace(/^https?:\/\//i,'').replace(/^www\./i,'');
+ if(/^instagram\.com\//i.test(x))x=x.replace(/^instagram\.com\//i,'').split(/[/?#]/)[0];
+ else if(x.includes('/')||x.includes(':'))return null;
+ x=x.replace(/^@+/,'').toLowerCase();
+ if(!/^[a-z0-9](?:[a-z0-9._]{0,28}[a-z0-9])?$/.test(x)||x.includes('..'))return null;
+ return x;}
 const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+b;};
 const toTime=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 function ownSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE id=?').get(req.params.id);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;if(s.owner_id!==req.user.id&&req.user.role!=='admin')return res.status(403).json({error:'Esse salão não é seu.'}),null;return s;}
@@ -152,14 +170,18 @@ app.get('/api/salons/mine',auth,(req,res)=>{const salons=db.prepare('SELECT * FR
 app.post('/api/salons',auth,(req,res)=>{const name=clean(req.body.name,100),slug=slugify(req.body.slug||name);
  if(!name||!slug)return res.status(400).json({error:'Informe o nome do salão.'});
  if(db.prepare('SELECT id FROM salons WHERE slug=?').get(slug))return res.status(400).json({error:'Esse endereço já está em uso, escolha outro.'});
- const r=db.prepare('INSERT INTO salons(owner_id,name,slug,description,phone,address) VALUES(?,?,?,?,?,?)').run(req.user.id,name,slug,clean(req.body.description,300),clean(req.body.phone,30),clean(req.body.address,200));
+ const instagram=normalizeInstagram(req.body.instagram);
+ if(instagram===null)return res.status(400).json({error:'Instagram inválido. Use @perfil ou o link do perfil.'});
+ const r=db.prepare('INSERT INTO salons(owner_id,name,slug,description,phone,address,instagram) VALUES(?,?,?,?,?,?,?)').run(req.user.id,name,slug,clean(req.body.description,300),clean(req.body.phone,30),clean(req.body.address,200),instagram);
  res.json({id:Number(r.lastInsertRowid),slug});});
 app.put('/api/salons/:id',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  const ot=/^\d{2}:\d{2}$/.test(req.body.open_time)?req.body.open_time:s.open_time,ct=/^\d{2}:\d{2}$/.test(req.body.close_time)?req.body.close_time:s.close_time;
  if(toMin(ct)<=toMin(ot))return res.status(400).json({error:'Horário de fechar precisa ser depois de abrir.'});
  const days=Array.isArray(req.body.work_days)?req.body.work_days.filter(d=>d>=0&&d<=6).join(','):s.work_days;
- db.prepare('UPDATE salons SET name=?,description=?,phone=?,address=?,logo_url=?,open_time=?,close_time=?,slot_minutes=?,work_days=? WHERE id=?')
- .run(clean(req.body.name,100)||s.name,clean(req.body.description,300),clean(req.body.phone,30),clean(req.body.address,200),clean(req.body.logo_url,500),ot,ct,[15,30,60].includes(+req.body.slot_minutes)?+req.body.slot_minutes:s.slot_minutes,days||s.work_days,s.id);
+ const instagram=req.body.instagram===undefined?(s.instagram||''):normalizeInstagram(req.body.instagram);
+ if(instagram===null)return res.status(400).json({error:'Instagram inválido. Use @perfil ou o link do perfil.'});
+ db.prepare('UPDATE salons SET name=?,description=?,phone=?,address=?,instagram=?,logo_url=?,open_time=?,close_time=?,slot_minutes=?,work_days=? WHERE id=?')
+ .run(clean(req.body.name,100)||s.name,clean(req.body.description,300),clean(req.body.phone,30),clean(req.body.address,200),instagram,clean(req.body.logo_url,500),ot,ct,[15,30,60].includes(+req.body.slot_minutes)?+req.body.slot_minutes:s.slot_minutes,days||s.work_days,s.id);
  res.json({ok:true});});
 function validUrl(u){return !u||/^https?:\/\//.test(u)||u.startsWith('/uploads/');}
 app.post('/api/salons/:id/services',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
