@@ -1,9 +1,9 @@
-const {spawn}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');
+const {spawn}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');const http=require('http');
 const db=path.join(os.tmpdir(),'bella-test-'+Date.now()+'.db');const PORT=3479;const base=`http://127.0.0.1:${PORT}`;
 let pass=0,fail=0;const ok=(c,m)=>{c?pass++:fail++;console.log(c?'PASS':'FAIL',m);};
 async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});return{status:r.status,body:await r.json().catch(()=>({}))};}
 (async()=>{
- const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DB_PATH:db,SESSION_SECRET:'test-secret'},stdio:'ignore'});
+ const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DB_PATH:db,SESSION_SECRET:'test-secret',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:''},stdio:'ignore'});
  try{
   for(let i=0;i<50;i++){try{const r=await fetch(base+'/api/health');if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   let r=await req('/api/public/s/studio-bella');ok(r.status===200&&r.body.services.length>=5,'demo salon with services');
@@ -410,7 +410,21 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   const authCli=paginas['auth.html'];
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
-  ok(!/Continuar com (Google|Apple)/.test(authCli+salaoCli),'no fake google/apple login button');
+  ok(authCli.includes('Continuar com Google')&&salaoCli.includes('Continuar com Google')
+   &&authCli.includes('/api/auth/opcoes')&&salaoCli.includes('/api/auth/opcoes')
+   &&authCli.includes('id="btnGoogle"')&&authCli.includes('hidden')
+   &&salaoCli.includes('wGoogleBtn')&&salaoCli.includes('googleEnabled')
+   &&authCli.includes("ultimo==='google'")&&salaoCli.includes("ultimo==='google'")
+   &&!authCli.includes('Continuar com Apple')&&!salaoCli.includes('Continuar com Apple'),
+   'google button above email both entries, last-used tag, no apple');
+  ok(authCli.includes('google_token')&&salaoCli.includes('google_token')
+   &&salaoCli.includes('google_tipo')&&salaoCli.includes('ba_client_token')
+   &&authCli.includes('history.replaceState')&&salaoCli.includes('history.replaceState'),
+   'google return: token from fragment stored, fragment wiped');
+  // sem variáveis do Google: botão escondido e rota fechada
+  r=await req('/api/auth/opcoes');ok(r.status===200&&r.body.google===false,'google off without env vars');
+  const gOff=await fetch(base+'/api/auth/google?para=dona',{redirect:'manual'});
+  ok(gOff.status===404,'google start closed without env vars');
   const priv=await (await fetch(base+'/privacidade.html')).text();
   ok(priv.includes('Sua privacidade')&&priv.includes('Apagar sua conta')&&priv.includes('sem conta'),'privacy page simple portuguese');
   const termos=await (await fetch(base+'/termos.html')).text();
@@ -620,6 +634,144 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&cssMin.includes('.help-msg.assistant')&&cssMin.includes('.help-msg.user')
    &&cssMin.includes('border-radius:var(--r-xl)')&&cssMin.includes('.help-quick-list button'),
    'help css: cream/wine rounded chat above bottom bar');
+
+  // ---- login com Google: segunda instância, variáveis falsas e
+  // Google mockado em 127.0.0.1 (nenhuma chamada ao Google real) ----
+  const perfis={
+   'dona-existente':{sub:'sub-dona',email:'dona-google@teste.com',email_verified:true,name:'Dona Google'},
+   'dona-nova':{sub:'sub-dona2',email:'nova-dona@teste.com',email_verified:true,name:'Nova Dona'},
+   'cliente-existente':{sub:'sub-cli',email:'cliente-google@teste.com',email_verified:true,name:'Cliente Google'},
+   'cliente-nova':{sub:'sub-cli2',email:'nova-cliente@teste.com',email_verified:true,name:'Nova Cliente'},
+   'cliente-dona':{sub:'sub-dona',email:'dona-google@teste.com',email_verified:true,name:'Dona Google'},
+   'nao-verificado':{sub:'sub-x',email:'x@teste.com',email_verified:false,name:'X'}};
+  let ultimaTroca=null;
+  const mockGoogle=http.createServer((rq,rs)=>{
+   let corpo='';rq.on('data',c=>corpo+=c);rq.on('end',()=>{
+    rs.setHeader('Content-Type','application/json');
+    if(rq.url==='/token'){
+     ultimaTroca=new URLSearchParams(corpo);
+     const code=ultimaTroca.get('code');
+     if(!perfis[code]){rs.statusCode=400;return rs.end('{}');}
+     return rs.end(JSON.stringify({access_token:'at-'+code,token_type:'Bearer'}));}
+    if(rq.url==='/userinfo'){
+     const code=String(rq.headers.authorization||'').replace('Bearer at-','');
+     if(!perfis[code]){rs.statusCode=401;return rs.end('{}');}
+     return rs.end(JSON.stringify(perfis[code]));}
+    rs.statusCode=404;rs.end('{}');});});
+  await new Promise(r=>mockGoogle.listen(0,'127.0.0.1',r));
+  const mockPort=mockGoogle.address().port;
+  const db2=path.join(os.tmpdir(),'bella-test-google-'+Date.now()+'.db');
+  const PORT2=3480,base2=`http://127.0.0.1:${PORT2}`;
+  const srv2=spawn('node',['server.js'],{cwd:__dirname,stdio:'ignore',env:{...process.env,
+   PORT:PORT2,DB_PATH:db2,SESSION_SECRET:'test-secret-2',
+   GOOGLE_CLIENT_ID:'cliente-falso.apps.googleusercontent.com',
+   GOOGLE_CLIENT_SECRET:'segredo-falso',
+   GOOGLE_TOKEN_URL:`http://127.0.0.1:${mockPort}/token`,
+   GOOGLE_USERINFO_URL:`http://127.0.0.1:${mockPort}/userinfo`}});
+  const req2=async(p,opt={})=>{const rr=await fetch(base2+p,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
+   return{status:rr.status,body:await rr.json().catch(()=>({}))};};
+  try{
+   for(let i=0;i<50;i++){try{const rr=await fetch(base2+'/api/health');if(rr.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+   r=await req2('/api/auth/opcoes');ok(r.body.google===true,'google on with env vars');
+   // contas que já existem (dona e cliente) para vincular pelo e-mail
+   r=await req2('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona-google@teste.com',password:'senha12345'})});
+   const tokDonaOrig=r.body.token;
+   r=await req2('/api/auth/me',{headers:{Authorization:'Bearer '+tokDonaOrig}});
+   const idDonaOrig=r.body.id;
+   r=await req2('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'Cliente Google',email:'cliente-google@teste.com',password:'senha12345',phone:'41977770011'})});
+   const idCliOrig=r.body.customer.id;
+   ok(r.body.customer.has_password===true,'password customer has_password true');
+   const fluxoGoogle=async(para,code,salao)=>{
+    const ini=await fetch(base2+'/api/auth/google?para='+para+(salao?'&salao='+salao:''),{redirect:'manual'});
+    const loc=ini.headers.get('location')||'',cookie=(ini.headers.get('set-cookie')||'').split(';')[0];
+    const state=new URL(loc).searchParams.get('state');
+    const volta=await fetch(base2+'/api/auth/google/callback?code='+code+'&state='+encodeURIComponent(state),
+     {redirect:'manual',headers:{Cookie:cookie}});
+    const destino=volta.headers.get('location')||'';
+    return{ini,loc,cookie,state,volta,destino,
+     frag:new URLSearchParams(destino.split('#')[1]||'')};}
+   const iniDona=await fetch(base2+'/api/auth/google?para=dona',{redirect:'manual'});
+   const locDona=new URL(iniDona.headers.get('location'));
+   ok(iniDona.status===302&&locDona.origin+locDona.pathname==='https://accounts.google.com/o/oauth2/v2/auth'
+    &&locDona.searchParams.get('client_id')==='cliente-falso.apps.googleusercontent.com'
+    &&locDona.searchParams.get('redirect_uri')===base2+'/api/auth/google/callback'
+    &&locDona.searchParams.get('scope')==='openid email profile'
+    &&locDona.searchParams.get('code_challenge_method')==='S256'
+    &&!!locDona.searchParams.get('code_challenge')&&!!locDona.searchParams.get('state')
+    &&!iniDona.headers.get('location').includes('segredo-falso'),
+    'google start: auth url, pkce, state, no secret in browser');
+   ok(/ba_google_nonce=/.test(iniDona.headers.get('set-cookie')||'')
+    &&/HttpOnly/.test(iniDona.headers.get('set-cookie'))&&/SameSite=Lax/.test(iniDona.headers.get('set-cookie')),
+    'google start: nonce cookie httponly samesite=lax');
+   // state adulterado e cookie de outro navegador: recusados
+   let f=await fluxoGoogle('dona','dona-existente');
+   const voltaRuim=await fetch(base2+'/api/auth/google/callback?code=dona-existente&state='+encodeURIComponent(f.state+'x'),
+    {redirect:'manual',headers:{Cookie:f.cookie}});
+   ok((voltaRuim.headers.get('location')||'').includes('google_erro=falhou'),'google tampered state refused');
+   f=await fluxoGoogle('dona','dona-existente');
+   const voltaSemCookie=await fetch(base2+'/api/auth/google/callback?code=dona-existente&state='+encodeURIComponent(f.state),
+    {redirect:'manual'});
+   ok((voltaSemCookie.headers.get('location')||'').includes('google_erro=falhou'),'google callback without browser cookie refused (login csrf)');
+   // cancelou no Google
+   const iniCanc=await fetch(base2+'/api/auth/google?para=cliente&salao=studio-bella',{redirect:'manual'});
+   const stCanc=new URL(iniCanc.headers.get('location')).searchParams.get('state');
+   const voltaCanc=await fetch(base2+'/api/auth/google/callback?error=access_denied&state='+encodeURIComponent(stCanc),
+    {redirect:'manual',headers:{Cookie:(iniCanc.headers.get('set-cookie')||'').split(';')[0]}});
+   ok((voltaCanc.headers.get('location')||'').startsWith('/salao.html?r=studio-bella#')
+    &&(voltaCanc.headers.get('location')||'').includes('google_erro=cancelado'),'google cancel returns to salon with friendly error');
+   // dona que já existe pelo e-mail: mesma conta, sem duplicar
+   f=await fluxoGoogle('dona','dona-existente');
+   ok(f.destino.startsWith('/auth.html#')&&f.frag.get('google_tipo')==='dona'&&!!f.frag.get('google_token')
+    &&!f.destino.includes('segredo-falso'),'google owner existing: token fragment back to entry');
+   r=await req2('/api/auth/me',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
+   ok(r.body.id===idDonaOrig&&r.body.email==='dona-google@teste.com','google owner existing: same account by verified email');
+   ok(ultimaTroca&&ultimaTroca.get('client_secret')==='segredo-falso'
+    &&!!ultimaTroca.get('code_verifier')&&ultimaTroca.get('grant_type')==='authorization_code'
+    &&ultimaTroca.get('redirect_uri')===base2+'/api/auth/google/callback',
+    'google token exchange: secret+pkce verifier server-side only');
+   // dona nova pelo Google: cria sem senha, repetir não duplica
+   f=await fluxoGoogle('dona','dona-nova');
+   r=await req2('/api/auth/me',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
+   const idNovaDona=r.body.id;
+   ok(r.body.email==='nova-dona@teste.com'&&r.body.role==='owner','google owner new: account created');
+   f=await fluxoGoogle('dona','dona-nova');
+   r=await req2('/api/auth/me',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
+   ok(r.body.id===idNovaDona,'google owner again: no duplicate');
+   r=await req2('/api/auth/login',{method:'POST',body:JSON.stringify({email:'nova-dona@teste.com',password:'senha12345'})});
+   ok(r.status===401,'google-only owner cannot password-login');
+   // cliente que já existe pelo e-mail: mesma conta
+   f=await fluxoGoogle('cliente','cliente-existente','studio-bella');
+   ok(f.destino.startsWith('/salao.html?r=studio-bella#')&&f.frag.get('google_tipo')==='cliente',
+    'google client existing: back to salon as client');
+   r=await req2('/api/cliente/eu',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
+   ok(r.body.customer.id===idCliOrig&&r.body.customer.has_password===true,'google client existing: same account, password kept');
+   // cliente nova pelo Google: cria sem senha/whatsapp, apaga sem senha
+   f=await fluxoGoogle('cliente','cliente-nova','studio-bella');
+   const tokNovaCli=f.frag.get('google_token');
+   r=await req2('/api/cliente/eu',{headers:{Authorization:'Bearer '+tokNovaCli}});
+   ok(r.body.customer.email==='nova-cliente@teste.com'&&r.body.customer.name==='Nova Cliente'
+    &&r.body.customer.has_password===false,'google client new: created from profile, no password');
+   r=await req2('/api/salons/mine',{headers:{Authorization:'Bearer '+tokNovaCli}});
+   ok(r.status===401,'google client token cannot open owner panel');
+   r=await req2('/api/cliente/entrar',{method:'POST',body:JSON.stringify({email:'nova-cliente@teste.com',password:'senha12345'})});
+   ok(r.status===401,'google-only client cannot password-login');
+   r=await req2('/api/cliente/eu',{method:'DELETE',headers:{Authorization:'Bearer '+tokNovaCli},body:JSON.stringify({})});
+   ok(r.status===200,'google-only client deletes own account without password');
+   r=await req2('/api/cliente/eu',{headers:{Authorization:'Bearer '+tokNovaCli}});
+   ok(r.status===401,'deleted google client session dead');
+   // e-mail de dona nas boas-vindas: entra na conta de dona, sem virar cliente
+   f=await fluxoGoogle('cliente','cliente-dona','studio-bella');
+   ok(f.frag.get('google_tipo')==='dona','google owner email in client welcome: owner account, no client duplicate');
+   r=await req2('/api/cliente/eu',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
+   ok(r.status===401,'google owner token cannot open client account');
+   r=await req2('/api/auth/me',{headers:{Authorization:'Bearer '+f.frag.get('google_token')}});
+   ok(r.body.id===idDonaOrig,'google owner email in client welcome: same owner id');
+   // e-mail não verificado: não entra nem cria conta
+   f=await fluxoGoogle('cliente','nao-verificado','studio-bella');
+   ok(f.frag.get('google_erro')==='falhou'&&!f.frag.get('google_token'),'google unverified email refused');
+   r=await req2('/api/cliente/cadastro',{method:'POST',body:JSON.stringify({name:'X',email:'x@teste.com',password:'senha12345',phone:'41977770012'})});
+   ok(r.status===200,'unverified google created nothing');
+  }finally{srv2.kill();mockGoogle.close();try{fs.unlinkSync(db2);}catch{}}
 
   console.log(`\n${pass} pass, ${fail} fail`);process.exitCode=fail?1:0;
  }finally{srv.kill();try{fs.unlinkSync(db);}catch{}}

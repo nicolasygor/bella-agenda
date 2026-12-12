@@ -535,9 +535,9 @@ body.modal-aberto{overflow:hidden}
 .welcome-modal .welcome-x:focus-visible{outline:3px solid var(--rosa);outline-offset:2px}
 /* ---------- entrada limpa (dona e cliente), ideia do reel ----------
    Arte própria no topo, título curto e botões grandes descidos para
-   o polegar, sem abas: "Continuar com e-mail" abre o formulário de
-   entrar e "Criar conta" o de criar. Sem botão de Google/Apple
-   enquanto isso não estiver ligado de verdade. */
+   o polegar, sem abas: "Continuar com Google" (só se ligado no
+   servidor) acima do e-mail, "Continuar com e-mail" abre o
+   formulário de entrar e "Criar conta" o de criar. Sem Apple. */
 .entry-screen{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;
  flex-direction:column;padding:20px 22px calc(18px + env(safe-area-inset-bottom))}
 .entry-screen .logo{margin-top:4px}
@@ -558,6 +558,12 @@ body.modal-aberto{overflow:hidden}
 .entry-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;
  min-height:60px;font-size:17px;font-family:system-ui,sans-serif;font-weight:700}
 .entry-btn svg{flex:none}
+.entry-btn[hidden]{display:none!important}
+/* Google: branco com borda creme, no meio da família creme/vinho */
+a.entry-btn{text-decoration:none}
+.entry-btn.google{background:#fff;color:#3c2a30;border:1.5px solid #e3c8bd;
+ box-shadow:0 10px 24px rgba(122,36,54,.10)}
+.entry-btn.google:hover{background:#fdf6ef;box-shadow:0 14px 30px rgba(122,36,54,.16)}
 .last-tag{position:absolute;top:-11px;right:20px;background:var(--rosa);color:var(--vinho);
  border:1px solid #eec3c9;border-radius:var(--r-pill);padding:3px 11px;
  font-family:system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.04em;
@@ -787,6 +793,7 @@ button.row:active,.prof:active{transform:scale(.99,.965)}
 .entry-actions>*{animation:rise .5s var(--ease-elastico-suave) both}
 .entry-actions>:nth-child(2){animation-delay:.07s}
 .entry-actions>:nth-child(3){animation-delay:.14s}
+.entry-actions>:nth-child(4){animation-delay:.21s}
 .stats .stat:nth-child(2){animation-delay:.06s}
 .stats .stat:nth-child(3){animation-delay:.12s}
 .stats .stat:nth-child(4){animation-delay:.18s}

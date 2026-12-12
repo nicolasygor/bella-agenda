@@ -113,13 +113,32 @@ npm test           # teste da API
 - **Entrada limpa (ideia do reel, arte própria):** entrada da dona
   (`/auth.html`) e boas-vindas da cliente sem abas — ilustração própria
   no topo (flor em arco com calendário, SVG creme/vinho), título curto
-  e botões grandes descidos para o polegar: **"Continuar com e-mail"**
-  abre o formulário de entrar e **"Criar conta"** o de criar, com
-  etiqueta **"Último usado"** no botão que a pessoa usou da última vez
-  naquele aparelho (`ba_ultimo_uso_dona` / `ba_ultimo_uso_cliente`) e
-  **Termos** (`/termos.html`) e **Privacidade** pequenos embaixo. Sem
-  botão de Google/Apple enquanto isso não estiver ligado de verdade —
-  nada de fingir login que não funciona.
+  e botões grandes descidos para o polegar: **"Continuar com Google"**
+  (só quando ligado, ver abaixo) acima do e-mail, **"Continuar com
+  e-mail"** abre o formulário de entrar e **"Criar conta"** o de criar,
+  com etiqueta **"Último usado"** no botão que a pessoa usou da última
+  vez naquele aparelho (`ba_ultimo_uso_dona` / `ba_ultimo_uso_cliente`,
+  incluindo `google`) e **Termos** (`/termos.html`) e **Privacidade**
+  pequenos embaixo. Sem Apple e sem botão quebrado: sem as variáveis
+  do Google, o botão nem aparece.
+- **Login com Google (OAuth):** ligado pelas variáveis de ambiente
+  `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no Railway (o segredo
+  fica só no servidor, nunca no código nem no navegador).
+  Redirecionamento registrado no Google:
+  `https://bella-agenda-production-4bdc85a0.up.railway.app/api/auth/google/callback`
+  (se o domínio mudar, registrar o novo endereço lá também).
+  `/api/auth/google?para=dona|cliente&salao=<slug>` começa o fluxo com
+  state assinado de 10 min + cookie HttpOnly do mesmo nonce (o retorno
+  só vale no navegador que começou) e PKCE; o callback confere state e
+  cookie, troca o código no servidor e só aceita **e-mail verificado**
+  pelo Google. Conta existente com o mesmo e-mail entra na **mesma**
+  conta (vincula o `google_sub`, sem duplicar); conta nova nasce sem
+  senha nossa (`pass ''`, não entra por senha; cliente só-Google apaga
+  a própria conta sem senha). E-mail de dona nas boas-vindas entra na
+  conta de dona, sem virar cliente. Sessões e isolamento iguais aos de
+  sempre (dona 7 dias, cliente 30, tokens separados), limite de
+  tentativas no começo e no retorno, e o token volta no fragmento
+  (`#`) do endereço, apagado pela página na hora.
 - **Conta da cliente (igual ao Nobre):** ao abrir o link do salão, telinha
   flutuante de boas-vindas creme/vinho aparece já de cara, com
   **X grande e bem visível** no canto e **"Ver sem entrar"**

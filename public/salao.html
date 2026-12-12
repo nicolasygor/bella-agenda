@@ -10,12 +10,36 @@
 <script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
 const slug=new URLSearchParams(location.search).get('r')||'studio-bella';
+/* retorno do Google: token vem no fragmento (#), guarda na conta
+   certa (cliente ou dona) e apaga do endereço na hora */
+let googleErro='';
+(function(){
+ const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('google_token')){
+  try{
+   if(h.get('google_tipo')==='dona')localStorage.setItem('ba_token',h.get('google_token'));
+   else localStorage.setItem('ba_client_token',h.get('google_token'));
+   localStorage.setItem('ba_ultimo_uso_cliente','google');}catch{}
+  history.replaceState(null,'',location.pathname+location.search);}
+ else if(h.get('google_erro')){
+  googleErro=h.get('google_erro');
+  history.replaceState(null,'',location.pathname+location.search);}
+})();
+/* botão do Google só aparece se estiver ligado no servidor */
+let googleEnabled=false;
+fetch('/api/auth/opcoes').then(r=>r.json()).then(d=>{
+ googleEnabled=!!(d&&d.google);
+ const b=document.getElementById('wGoogleBtn');
+ if(b&&googleEnabled)b.hidden=false;}).catch(()=>{});
 let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null,view='home',tab='inicio';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();}
+async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();
+ if(googleErro)setTimeout(()=>toastAviso(googleErro==='cancelado'
+  ?'Entrada com Google cancelada.'
+  :'Não foi possível entrar com o Google. Tente de novo ou use e-mail e senha.','erro'),450);}
 function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
  if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
 /* Ícones flutuantes na lateral direita (local, WhatsApp e Instagram),
@@ -68,7 +92,9 @@ async function loadCustomer(){
  try{const r=await fetch('/api/cliente/eu',{headers:{Authorization:'Bearer '+tok}});
   if(!r.ok){localStorage.removeItem('ba_client_token');customer=null;customerAppts=[];return;}
   const d=await r.json();customer=d.customer;customerAppts=d.appointments||[];
-  saveProfile(customer.name,customer.phone,customer.birthday||'');
+  /* conta do Google pode vir sem WhatsApp: não apaga o salvo no aparelho */
+  const prof=getProfile();
+  saveProfile(customer.name||prof.name||'',customer.phone||prof.phone||'',customer.birthday||prof.birthday||'');
  }catch{customer=null;}}
 /* Fechar no X/"Ver sem entrar" vale SÓ para esta abertura da página:
    fica na memória, nunca guardado. Recarregar ou abrir o link de novo
@@ -134,10 +160,11 @@ function closeWelcome(imediato){const b=$('welcomeBack');if(!b)return;
   if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');
  },menos?0:390);}
 /* Entrada limpa, ideia do reel: arte própria no topo, título curto e
-   botões grandes embaixo, sem abas — "Continuar com e-mail" abre o
-   formulário de entrar e "Criar conta" o de criar. Sem Google/Apple
-   enquanto isso não estiver ligado de verdade. X e "Ver sem entrar"
-   continuam bem visíveis, e agendar sem login continua. */
+   botões grandes embaixo, sem abas — "Continuar com Google" (só se
+   ligado no servidor) acima do e-mail, "Continuar com e-mail" abre o
+   formulário de entrar e "Criar conta" o de criar. Sem Apple. X e
+   "Ver sem entrar" continuam bem visíveis, agendar sem login também. */
+const GOOGLE_G=`<svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;
 const ENTRY_ART=`<div class="entry-art" aria-hidden="true"><svg viewBox="0 0 340 250" role="img" aria-label="Ilustração de flor em arco com calendário">
 <defs><linearGradient id="entryArch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d9dc"/><stop offset="1" stop-color="#fdf0e9"/></linearGradient>
 <linearGradient id="entryWine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93334a"/><stop offset="1" stop-color="#5c1a26"/></linearGradient></defs>
@@ -181,6 +208,7 @@ function openWelcome(){
  <h2 class="center">Que bom te ver aqui ♡</h2>
  <p class="muted entry-sub">Guarde seus agendamentos no ${esc(salon.name)} e agende mais rápido, em qualquer celular.</p>
  <div class="entry-actions">
+ <a class="btn entry-btn google" id="wGoogleBtn" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimo==='google'?'<span class="last-tag">Último usado</span>':''}</a>
  <button class="btn entry-btn" onclick="welcomeForm('entrar',this,event)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>Continuar com e-mail${ultimo==='entrar'?'<span class="last-tag">Último usado</span>':''}</button>
  <button class="btn ghost entry-btn" onclick="welcomeForm('criar',this,event)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimo==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
  <button class="entry-skip" onclick="dismissWelcome()">Ver sem entrar →</button>
@@ -333,8 +361,10 @@ async function showProfile(){
  ${customer?`<div class="panel">
  <button class="btn ghost" onclick="clientLogout()">Sair da minha conta</button>
  <h3>Apagar minha conta</h3>
- <p class="muted">Some seu e-mail, senha e dados pessoais dos agendamentos antigos. Para confirmar, digite sua senha.</p>
- <label>Senha</label><input id="delPass" type="password" autocomplete="current-password" placeholder="Sua senha">
+ ${customer.has_password===false
+  ?'<p class="muted">Some seu e-mail e dados pessoais dos agendamentos antigos. Sua conta é pelo Google, sem senha aqui: é só confirmar no botão.</p>'
+  :`<p class="muted">Some seu e-mail, senha e dados pessoais dos agendamentos antigos. Para confirmar, digite sua senha.</p>
+ <label>Senha</label><input id="delPass" type="password" autocomplete="current-password" placeholder="Sua senha">`}
  <button class="btn ghost danger" onclick="deleteCustomerAccount()">Apagar minha conta</button>
  <p class="muted center"><a href="privacidade.html">Privacidade</a></p></div>`:''}
  <div id="ownerBox"></div>

@@ -63,6 +63,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS client_profiles(id INTEGER PRIMARY KEY,salon
 // token dela nunca abre painel, salão nem dado de outra cliente.
 db.exec(`CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,name TEXT DEFAULT '',phone TEXT DEFAULT '',birthday TEXT DEFAULT '',created TEXT DEFAULT (datetime('now')))`);
 try{db.exec('ALTER TABLE appointments ADD COLUMN customer_id INTEGER')}catch(e){}
+// login com Google: guarda só o identificador da conta Google (sub),
+// nunca a senha do Google. Conta criada pelo Google fica com pass ''
+// (sem senha nossa); conta antiga com o mesmo e-mail verificado é a
+// mesma conta, só ganha o vínculo — nada de duplicar.
+for(const tbl of ['users','customers']){
+ try{db.exec(`ALTER TABLE ${tbl} ADD COLUMN google_sub TEXT DEFAULT ''`)}catch(e){}
+ db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_${tbl}_google_sub ON ${tbl}(google_sub) WHERE google_sub<>''`);}
 // fechamento de caixa do dia: foto dos totais no momento de fechar
 // avaliações reais: uma por agendamento concluído, nunca inventadas
 db.exec(`CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,appointment_id INTEGER UNIQUE NOT NULL,rating INTEGER NOT NULL,comment TEXT DEFAULT '',display_name TEXT DEFAULT 'Cliente',created TEXT DEFAULT (datetime('now')))`);
@@ -151,7 +158,7 @@ function auth(req,res,next){const p=verify((req.headers.authorization||'').repla
 // sessão da cliente: 30 dias. Token da dona NÃO passa aqui.
 function customerFromToken(req){const p=verify((req.headers.authorization||'').replace('Bearer ',''));
  if(!p||p.kind!=='cliente'||!p.cid)return null;
- return db.prepare('SELECT id,email,name,phone,birthday FROM customers WHERE id=?').get(p.cid)||null;}
+ return db.prepare("SELECT id,email,name,phone,birthday,(pass<>'') AS has_password FROM customers WHERE id=?").get(p.cid)||null;}
 function customerAuth(req,res,next){const c=customerFromToken(req);
  if(!c)return res.status(401).json({error:'Entre na sua conta para continuar.'});
  req.customer=c;next();}
@@ -294,13 +301,144 @@ app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3))re
 app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toLowerCase();
  if(!rate('login:'+req.ip+':'+email,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos.'});
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(email);
- const ok=bcrypt.compareSync(String(req.body.password||''),u?u.pass:'$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv');
- if(!u||!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
+ // conta só-Google (pass '') não entra por senha: erro genérico igual
+ const ok=!!(u&&u.pass&&bcrypt.compareSync(String(req.body.password||''),u.pass));
+ if(!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
  res.json({token:sign({id:u.id}),email:u.email,role:u.role});});
 app.get('/api/auth/me',auth,(req,res)=>res.json(req.user));
+// ---- login com Google (OAuth) ----
+// Só existe com GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas variáveis
+// do servidor; sem elas, o botão nem aparece e a rota não abre. O
+// segredo nunca vai para o navegador nem para o código. Sem Apple.
+function googleConfig(){
+ const id=clean(process.env.GOOGLE_CLIENT_ID,200),secret=String(process.env.GOOGLE_CLIENT_SECRET||'');
+ return id&&secret?{id,secret}:null;}
+// endereços do Google; nos testes locais, um mock em 127.0.0.1 pode
+// substituir token/userinfo — outro domínio qualquer é ignorado.
+function googleEndpoint(envVal,fallback){
+ return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(String(envVal||''))?envVal:fallback;}
+const googleTokenUrl=()=>googleEndpoint(process.env.GOOGLE_TOKEN_URL,'https://oauth2.googleapis.com/token');
+const googleUserinfoUrl=()=>googleEndpoint(process.env.GOOGLE_USERINFO_URL,'https://openidconnect.googleapis.com/v1/userinfo');
+const googleHttps=req=>req.secure||req.headers['x-forwarded-proto']==='https';
+// endereço registrado no Google:
+// https://bella-agenda-production-4bdc85a0.up.railway.app/api/auth/google/callback
+const googleRedirectUri=req=>(googleHttps(req)?'https':'http')+'://'+req.get('host')+'/api/auth/google/callback';
+function googleCookie(req,res,value,maxAge){
+ res.setHeader('Set-Cookie','ba_google_nonce='+value+'; HttpOnly; SameSite=Lax; Path=/api/auth/google; Max-Age='+maxAge+(googleHttps(req)?'; Secure':''));}
+function googleBack(res,para,salao,params){
+ const dest=para==='cliente'
+  ?'/salao.html'+(salao?'?r='+encodeURIComponent(salao):'')
+  :'/auth.html';
+ res.redirect(302,dest+'#'+new URLSearchParams(params).toString());}
+app.get('/api/auth/opcoes',(req,res)=>res.json({google:!!googleConfig()}));
+app.get('/api/auth/google',(req,res)=>{
+ const cfg=googleConfig();
+ if(!cfg)return res.status(404).json({error:'Entrada com Google não está disponível.'});
+ if(!rate('google-start:'+req.ip,20,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
+ const para=req.query.para==='cliente'?'cliente':'dona';
+ // retorno só para salão que existe (nada de endereço livre = open redirect)
+ let salao='';
+ if(para==='cliente'&&/^[a-z0-9-]{1,80}$/.test(String(req.query.salao||''))){
+  const s=db.prepare('SELECT slug FROM salons WHERE slug=?').get(req.query.salao);
+  if(s)salao=s.slug;}
+ const nonce=crypto.randomBytes(24).toString('base64url');
+ // state assinado (10 min) + cookie HttpOnly com o mesmo nonce: o
+ // retorno só vale no navegador que começou a entrada (anti-CSRF).
+ const state=sign({kind:'google-state',para,salao,nonce},10/1440);
+ // PKCE: o verificador nasce do segredo do servidor + nonce, nunca
+ // viaja no navegador; só o desafio (hash) vai para o Google.
+ const verifier=crypto.createHmac('sha256',SECRET).update('google-pkce:'+nonce).digest('base64url');
+ const challenge=crypto.createHash('sha256').update(verifier).digest('base64url');
+ googleCookie(req,res,nonce,600);
+ const q=new URLSearchParams({client_id:cfg.id,redirect_uri:googleRedirectUri(req),
+  response_type:'code',scope:'openid email profile',state,
+  code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'});
+ res.redirect(302,'https://accounts.google.com/o/oauth2/v2/auth?'+q.toString());});
+// vincula o sub do Google a uma conta que já existe pelo e-mail
+// verificado; se a conta já é de OUTRA conta Google, recusa.
+function googleLink(table,row,sub){
+ if(row.google_sub&&row.google_sub!==sub)return false;
+ if(!row.google_sub){
+  try{db.prepare(`UPDATE ${table} SET google_sub=? WHERE id=?`).run(sub,row.id);}
+  catch{return false;}}
+ return true;}
+// entra ou cria a conta conforme de onde veio (dona ou cliente).
+// E-mail verificado igual ao de conta existente = mesma conta.
+function googleAccount(para,profile){
+ const {sub,email,name}=profile;
+ if(para==='dona'){
+  let u=db.prepare('SELECT * FROM users WHERE google_sub=?').get(sub);
+  if(!u){
+   u=db.prepare('SELECT * FROM users WHERE email=?').get(email);
+   if(u&&!googleLink('users',u,sub))return null;}
+  if(!u){
+   const first=!db.prepare('SELECT id FROM users WHERE role=?').get('admin');
+   try{
+    const r=db.prepare('INSERT INTO users(email,pass,role,google_sub) VALUES(?,?,?,?)')
+     .run(email,'',first?'admin':'owner',sub);
+    u=db.prepare('SELECT * FROM users WHERE id=?').get(Number(r.lastInsertRowid));
+   }catch{u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
+    if(!u||!googleLink('users',u,sub))return null;}}
+  return {token:sign({id:u.id}),tipo:'dona'};}
+ let c=db.prepare('SELECT * FROM customers WHERE google_sub=?').get(sub);
+ if(!c){
+  c=db.prepare('SELECT * FROM customers WHERE email=?').get(email);
+  if(c&&!googleLink('customers',c,sub))return null;}
+ if(c)return {token:sign({cid:c.id,kind:'cliente'},30),tipo:'cliente'};
+ // e-mail já é de uma dona: entra na conta dela mesma, sem duplicar
+ // como cliente (a página do salão reconhece a dona daquele salão)
+ let u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
+ if(u)return googleLink('users',u,sub)?{token:sign({id:u.id}),tipo:'dona'}:null;
+ try{
+  const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday,google_sub) VALUES(?,?,?,?,?,?)')
+   .run(email,'',name,'','',sub);
+  c=db.prepare('SELECT * FROM customers WHERE id=?').get(Number(r.lastInsertRowid));
+ }catch{c=db.prepare('SELECT * FROM customers WHERE google_sub=? OR email=?').get(sub,email);
+  if(!c||!googleLink('customers',c,sub))return null;}
+ return {token:sign({cid:c.id,kind:'cliente'},30),tipo:'cliente'};}
+app.get('/api/auth/google/callback',async(req,res)=>{
+ googleCookie(req,res,'',0); // nonce vale uma vez só
+ const st=verify(req.query.state);
+ const para=st&&st.kind==='google-state'&&st.para==='cliente'?'cliente':'dona';
+ const salao=st&&typeof st.salao==='string'&&/^[a-z0-9-]{1,80}$/.test(st.salao)?st.salao:'';
+ const fail=tipo=>googleBack(res,para,salao,{google_erro:tipo});
+ if(!rate('google-callback:'+req.ip,20,15*60e3))return fail('falhou');
+ const cfg=googleConfig();
+ if(!cfg||!st||st.kind!=='google-state'||!st.nonce)return fail('falhou');
+ // o retorno tem que ser no mesmo navegador que começou (cookie)
+ const cookieNonce=(String(req.headers.cookie||'').match(/(?:^|;\s*)ba_google_nonce=([^;]*)/)||[])[1]||'';
+ const a=Buffer.from(cookieNonce),b=Buffer.from(String(st.nonce));
+ if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return fail('falhou');
+ if(req.query.error)return fail(req.query.error==='access_denied'?'cancelado':'falhou');
+ const code=clean(req.query.code,512);
+ if(!code)return fail('falhou');
+ try{
+  const verifier=crypto.createHmac('sha256',SECRET).update('google-pkce:'+st.nonce).digest('base64url');
+  const tokRes=await fetch(googleTokenUrl(),{method:'POST',
+   headers:{'Content-Type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({code,client_id:cfg.id,client_secret:cfg.secret,
+    redirect_uri:googleRedirectUri(req),grant_type:'authorization_code',code_verifier:verifier}),
+   signal:AbortSignal.timeout(10000)});
+  const tok=await tokRes.json().catch(()=>({}));
+  if(!tokRes.ok||!tok.access_token)return fail('falhou');
+  const infoRes=await fetch(googleUserinfoUrl(),{
+   headers:{Authorization:'Bearer '+tok.access_token},
+   signal:AbortSignal.timeout(10000)});
+  const info=await infoRes.json().catch(()=>({}));
+  const email=clean(info.email,120).toLowerCase(),sub=clean(info.sub,255);
+  // só e-mail que o Google confirmou como verificado entra/vincula
+  if(!infoRes.ok||!sub||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
+   ||!(info.email_verified===true||info.email_verified==='true'))return fail('falhou');
+  const conta=googleAccount(para,{sub,email,name:clean(info.name,100)});
+  if(!conta)return fail('falhou');
+  // token vai no fragmento (#), que não viaja para servidor nem log;
+  // a página guarda e apaga o fragmento do endereço na hora.
+  googleBack(res,para,salao,{google_token:conta.token,google_tipo:conta.tipo});
+ }catch{return fail('falhou');}});
 // ---- conta da cliente (igual ao Nobre: boas-vindas, entrar/criar conta,
 // agendar sem login continua funcionando) ----
-const customerOut=c=>({id:c.id,email:c.email,name:c.name,phone:c.phone,birthday:c.birthday});
+const customerOut=c=>({id:c.id,email:c.email,name:c.name,phone:c.phone,birthday:c.birthday,
+ has_password:c.has_password!==undefined?!!c.has_password:!!c.pass});
 app.post('/api/cliente/cadastro',(req,res)=>{
  if(!rate('cliente-signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
  const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
@@ -325,9 +463,9 @@ app.post('/api/cliente/entrar',(req,res)=>{
  if(!rate('cliente-login:'+req.ip+':'+email,10,15*60e3))
   return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos e tente de novo.'});
  const c=db.prepare('SELECT * FROM customers WHERE email=?').get(email);
- const ok=bcrypt.compareSync(String(req.body.password||''),
-  c?c.pass:'$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv');
- if(!c||!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
+ // conta só-Google (pass '') não entra por senha: erro genérico igual
+ const ok=!!(c&&c.pass&&bcrypt.compareSync(String(req.body.password||''),c.pass));
+ if(!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
  res.json({token:sign({cid:c.id,kind:'cliente'},30),customer:customerOut(c)});});
 app.get('/api/cliente/eu',customerAuth,(req,res)=>{
  const appointments=db.prepare(`SELECT a.id,a.date,a.time,a.duration,a.status,a.cancel_token,
@@ -357,7 +495,8 @@ app.delete('/api/cliente/eu',customerAuth,(req,res)=>{
  if(!rate('cliente-delete:'+req.ip+':'+req.customer.id,5,15*60e3))
   return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
  const c=db.prepare('SELECT * FROM customers WHERE id=?').get(req.customer.id);
- if(!bcrypt.compareSync(String(req.body.password||''),c.pass))
+ // conta só-Google não tem senha nossa: a sessão logada já confirma
+ if(c.pass&&!bcrypt.compareSync(String(req.body.password||''),c.pass))
   return res.status(401).json({error:'Senha incorreta. Sua conta não foi apagada.'});
  const digits=String(c.phone||'').replace(/\D/g,'');
  db.prepare(`UPDATE appointments SET customer_id=NULL,client_name='Cliente excluída',
