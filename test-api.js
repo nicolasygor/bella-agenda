@@ -417,6 +417,11 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&authCli.includes("ultimo==='google'")&&salaoCli.includes("ultimo==='google'")
    &&!authCli.includes('Continuar com Apple')&&!salaoCli.includes('Continuar com Apple'),
    'google button above email both entries, last-used tag, no apple');
+  const perfilCli=salaoCli.slice(salaoCli.indexOf('async function showProfile'));
+  ok(perfilCli.includes('id="pGoogleBtn"')&&perfilCli.includes("ultimoPerfil==='google'")
+   &&perfilCli.indexOf('pGoogleBtn')<perfilCli.indexOf('Entrar / Criar conta')
+   &&salaoCli.includes('#wGoogleBtn,#pGoogleBtn'),
+   'google button also in client profile card, above login, last-used tag');
   ok(authCli.includes('google_token')&&salaoCli.includes('google_token')
    &&salaoCli.includes('google_tipo')&&salaoCli.includes('ba_client_token')
    &&authCli.includes('history.replaceState')&&salaoCli.includes('history.replaceState'),

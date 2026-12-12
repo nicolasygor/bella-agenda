@@ -29,8 +29,8 @@ let googleErro='';
 let googleEnabled=false;
 fetch('/api/auth/opcoes').then(r=>r.json()).then(d=>{
  googleEnabled=!!(d&&d.google);
- const b=document.getElementById('wGoogleBtn');
- if(b&&googleEnabled)b.hidden=false;}).catch(()=>{});
+ if(googleEnabled)document.querySelectorAll('#wGoogleBtn,#pGoogleBtn')
+  .forEach(b=>{b.hidden=false;});}).catch(()=>{});
 let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null,view='home',tab='inicio';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
@@ -340,6 +340,7 @@ async function showProfile(){
   $('app').innerHTML='<div class="screen" aria-busy="true"><span class="sr-only">Carregando seu perfil…</span><div class="skel skel-line curta"></div><div class="skel skel-panel"></div><div class="skel skel-panel"></div></div>';
   await loadCustomer();if(view!=='perfil')return;}
  const prof=customer?{name:customer.name,phone:customer.phone,birthday:customer.birthday||''}:getProfile();
+ let ultimoPerfil='';try{ultimoPerfil=localStorage.getItem('ba_ultimo_uso_cliente')||'';}catch{}
  $('app').innerHTML=`<div class="screen">
  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
  <h1 style="font-size:28px">Meu perfil</h1>
@@ -349,6 +350,7 @@ async function showProfile(){
  <p class="muted">Seus dados e agendamentos ficam salvos na sua conta, em qualquer celular.</p>`
  :`<p class="muted">Seu nome e WhatsApp ficam salvos só neste aparelho. Com uma conta, seus agendamentos ficam guardados em qualquer celular.</p>
  <div class="panel"><h3>Entrar ou criar conta</h3>
+ <a class="btn entry-btn google" id="pGoogleBtn" style="margin:14px 0 12px" href="/api/auth/google?para=cliente&salao=${encodeURIComponent(slug)}" ${googleEnabled?'':'hidden'}>${GOOGLE_G}Continuar com Google${ultimoPerfil==='google'?'<span class="last-tag">Último usado</span>':''}</a>
  <button class="btn" onclick="openWelcome()">Entrar / Criar conta</button>
  <p class="muted center"><a href="privacidade.html">Privacidade</a></p></div>`}
  <div class="panel">
