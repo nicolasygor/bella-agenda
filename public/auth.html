@@ -65,12 +65,15 @@
 <script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
 let mode='login';const $=id=>document.getElementById(id);
+/* sessão da dona NÃO fica guardada no aparelho: só nesta aba/sessão.
+   Token antigo persistente (localStorage) é apagado e nunca abre painel. */
+try{localStorage.removeItem('ba_token');}catch{}
 /* retorno do Google: token vem no fragmento (#), guarda e apaga do
    endereço na hora; erro vira aviso bonito, sem detalhe técnico */
 (function(){
  const h=new URLSearchParams(location.hash.slice(1));
  if(h.get('google_token')){
-  try{localStorage.setItem('ba_token',h.get('google_token'));
+  try{sessionStorage.setItem('ba_token',h.get('google_token'));
       localStorage.setItem('ba_ultimo_uso_dona','google');}catch{}
   history.replaceState(null,'',location.pathname+location.search);
   location.href='dashboard.html';return;}
@@ -113,7 +116,7 @@ $('authForm').onsubmit=async e=>{
   const d=await r.json().catch(()=>({}));
   if(!r.ok){$('err').textContent=d.error||'Não foi possível continuar.';
    btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent=mode==='login'?'Entrar':'Criar conta';return;}
-  localStorage.setItem('ba_token',d.token);
+  sessionStorage.setItem('ba_token',d.token);
   try{localStorage.setItem('ba_ultimo_uso_dona',mode==='login'?'entrar':'criar');}catch{}
   location.href='dashboard.html';
  }catch{$('err').textContent='Sem conexão agora. Tente de novo.';

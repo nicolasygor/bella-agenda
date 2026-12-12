@@ -419,7 +419,7 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
 
   // conta da cliente + boas-vindas + segurança (igual ao Nobre)
   const salaoCli=await (await fetch(base+'/salao.html?r=studio-teste')).text();
-  ok(salaoCli.includes('Ver sem entrar')&&salaoCli.includes('showHome();maybeWelcome();')&&salaoCli.includes('welcomeClosedThisLoad')&&!salaoCli.includes('sessionStorage.setItem')&&!salaoCli.includes('localStorage.setItem(\'ba_welcome')&&!salaoCli.includes('14*864e5')&&salaoCli.includes('welcome-x')&&salaoCli.includes('Fechar e ver sem entrar'),'welcome opens on every load, big X, dismissal kept only in memory');
+  ok(salaoCli.includes('Ver sem entrar')&&salaoCli.includes('showHome();maybeWelcome();')&&salaoCli.includes('welcomeClosedThisLoad')&&!salaoCli.includes("sessionStorage.setItem('ba_welcome")&&!salaoCli.includes('localStorage.setItem(\'ba_welcome')&&!salaoCli.includes('14*864e5')&&salaoCli.includes('welcome-x')&&salaoCli.includes('Fechar e ver sem entrar'),'welcome opens on every load, big X, dismissal kept only in memory');
   ok(salaoCli.includes('plausibleClientToken')&&salaoCli.includes('plausibleOwnerToken')&&salaoCli.includes('isOwnerOfThisSalon')&&salaoCli.includes("mine.some(x=>x.slug===slug)"),'welcome hidden only for valid client or owner of this salon, stale/other tokens do not block');
   const salaoHead=await fetch(base+'/salao.html?r=studio-teste');
   ok(/no-cache/.test(salaoHead.headers.get('cache-control')||''),'html revalidates, no stale page cache');
@@ -455,6 +455,22 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
    &&perfilFn.includes('if(isOwner)b.innerHTML')
    &&!perfilFn.includes('Área do salão'),
    'owner card in profile: hidden for logged client, only server-confirmed owner of this salon');
+  // URGENTE painel: sessão da dona não fica guardada no aparelho.
+  // Token antigo em localStorage é apagado em salão/login/painel e
+  // nunca basta; só sessionStorage da aba, conferido no servidor.
+  ok(salaoCli.includes("localStorage.removeItem('ba_token')")
+   &&authCli.includes("localStorage.removeItem('ba_token')")
+   &&dash.includes("localStorage.removeItem('ba_token')")
+   &&!salaoCli.includes("localStorage.setItem('ba_token'")
+   &&!authCli.includes("localStorage.setItem('ba_token'")
+   &&!salaoCli.includes("localStorage.getItem('ba_token'")
+   &&!dash.includes("localStorage.getItem('ba_token'")
+   &&salaoCli.includes("sessionStorage.getItem('ba_token')")
+   &&authCli.includes("sessionStorage.setItem('ba_token'")
+   &&dash.includes("sessionStorage.getItem('ba_token')")
+   &&dash.includes('function sairParaLogin()')
+   &&dash.includes("sessionStorage.removeItem('ba_token')"),
+   'owner session only in tab sessionStorage, legacy device token purged everywhere');
   // perfil em grupos (ideia da referência) é SÓ da cliente logada:
   // cartão com inicial/nome/e-mail, Conta/Preferências/Suporte, itens
   // com ícone+seta e só funções reais — nada de idioma, tema ou
@@ -537,6 +553,19 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   r=await req('/api/salons/mine',{headers:HCli});ok(r.status===401,'client token cannot open owner panel');
   r=await req('/api/salons',{method:'POST',headers:HCli,body:JSON.stringify({name:'Hack',slug:'hack'})});
   ok(r.status===401,'client token cannot create salon');
+  // painel sem login / token de cliente / vencido / adulterado: nunca abre
+  r=await req(`/api/salons/${sid}/panel?today=${date}`);ok(r.status===401,'panel without login refused');
+  r=await req('/api/auth/me');ok(r.status===401,'owner me without login refused');
+  r=await req('/api/salons/mine');ok(r.status===401,'mine without login refused');
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:HCli});ok(r.status===401,'client token cannot open panel data');
+  const cryptoT=require('crypto');
+  const forge=(payload,secret='test-secret')=>{const b=Buffer.from(JSON.stringify(payload)).toString('base64url');
+   return b+'.'+cryptoT.createHmac('sha256',secret).update(b).digest('base64url');};
+  const expiredTok=forge({id:1,exp:Date.now()-1000});
+  r=await req('/api/auth/me',{headers:{Authorization:'Bearer '+expiredTok}});ok(r.status===401,'expired owner token refused');
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:{Authorization:'Bearer '+expiredTok}});ok(r.status===401,'expired owner token cannot open panel');
+  const forgedTok=forge({id:1,exp:Date.now()+864e5},'segredo-errado');
+  r=await req(`/api/salons/${sid}/panel?today=${date}`,{headers:{Authorization:'Bearer '+forgedTok}});ok(r.status===401,'tampered owner token cannot open panel');
   r=await req('/api/cliente/eu',{headers:H});ok(r.status===401,'owner token cannot open client account');
   r=await req('/api/cliente/eu');ok(r.status===401,'client account without login refused');
   // agendar logada liga à conta; visita continua agendando sem login

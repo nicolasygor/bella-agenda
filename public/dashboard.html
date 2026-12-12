@@ -28,7 +28,10 @@
 </section>
 <script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
-const token=localStorage.getItem('ba_token');
+/* sessão da dona só nesta aba: token antigo guardado no aparelho
+   (localStorage) é apagado e nunca basta para abrir o painel. */
+try{localStorage.removeItem('ba_token');}catch{}
+const token=sessionStorage.getItem('ba_token');
 let me=null,salons=[],salon=null,panel=null,adminSalons=null;
 let tab='inicio',agendaFilter='hoje',agendaMode='lista',tableStatus='todos',tableQuery='',clientQuery='',reportPeriod='month',editingService=null,editingProf=null,editingPackage=null;
 let transferSalon=null,flashMsg='',editingCoupon=null,editingVoucher=null;
@@ -47,9 +50,12 @@ let destaquePendente=null;
 /* confirmação bonita, sem caixinha branca do navegador */
 async function pedirConfirmacao(titulo,mensagem,acao,fn){if(await confirmarAviso({titulo,mensagem,acao}))await fn();}
 async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
- const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Erro');return d;}
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){const e=new Error(d.error||'Erro');e.status=r.status;throw e;}return d;}
+function sairParaLogin(){try{sessionStorage.removeItem('ba_token');localStorage.removeItem('ba_token');}catch{}
+ location.replace('auth.html');}
 async function load(keepTab){
- if(!token){location.href='auth.html';return;}
+ if(!token){sairParaLogin();return;}
  try{me=await api('/api/auth/me');salons=await api('/api/salons/mine');
   if(me.role==='admin')adminSalons=await api('/api/admin/salons').catch(()=>null);
   if(!salon||!salons.some(s=>s.id===salon.id))salon=salons[0]||null;
@@ -57,7 +63,9 @@ async function load(keepTab){
   panel=salon?await api(`/api/salons/${salon.id}/panel?today=${todayIso()}`):null;
   if(!keepTab)tab=salon?'inicio':'perfil';
   render();
- }catch(e){location.href='auth.html';}}
+ }catch(e){/* sem login válido confirmado no servidor, painel não abre:
+   token de cliente, vencido ou adulterado é apagado e volta ao login */
+  sairParaLogin();}}
 function setTab(t){tab=t;render();window.scrollTo({top:0,behavior:'smooth'});}
 async function pickSalon(id,btn){salon=salons.find(s=>s.id===id);editingService=editingProf=editingCoupon=editingVoucher=null;
  document.querySelectorAll('.salon-switch .chip').forEach(c=>c.classList.toggle('on',c===btn));
@@ -691,7 +699,7 @@ function perfilHtml(){
  +secaoHtml('perfil-conta','♡ Sua conta',
   `${esc(me.email)}${me.role==='admin'?' · administrador':''}`,`
  <p class="muted">${esc(me.email)}${me.role==='admin'?' · administrador':''}</p>
- <button class="btn ghost" onclick="localStorage.removeItem('ba_token');location.href='auth.html'">Sair</button>`,
+ <button class="btn ghost" onclick="sessionStorage.removeItem('ba_token');localStorage.removeItem('ba_token');location.href='auth.html'">Sair</button>`,
   false,'perfil');}
 async function createSalon(){try{await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});
  salon=null;tab='inicio';await load(true);}catch(e){$('err').textContent=e.message;}}
@@ -969,7 +977,7 @@ load();
 
  /* Só dona logada e confirmada pelo servidor vê o botão. Se a sessão
     estiver inválida ou sem rede, o ajudante continua escondido. */
- const helpToken=localStorage.getItem('ba_token');
+ const helpToken=sessionStorage.getItem('ba_token');
  if(helpToken){
   fetch('/api/auth/me',{headers:{Authorization:'Bearer '+helpToken}})
    .then(r=>{if(!r.ok)throw new Error('sessão inválida');fab.hidden=false;})

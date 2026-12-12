@@ -10,6 +10,10 @@
 <script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
 const slug=new URLSearchParams(location.search).get('r')||'studio-bella';
+/* token antigo de dona guardado no aparelho não vale mais: apaga já.
+   A sessão da dona vive só na aba (sessionStorage) e mesmo assim o
+   cartão/painel só abrem depois da conferência no servidor. */
+try{localStorage.removeItem('ba_token');}catch{}
 /* retorno do Google: token vem no fragmento (#), guarda na conta
    certa (cliente ou dona) e apaga do endereço na hora */
 let googleErro='';
@@ -17,7 +21,7 @@ let googleErro='';
  const h=new URLSearchParams(location.hash.slice(1));
  if(h.get('google_token')){
   try{
-   if(h.get('google_tipo')==='dona')localStorage.setItem('ba_token',h.get('google_token'));
+   if(h.get('google_tipo')==='dona')sessionStorage.setItem('ba_token',h.get('google_token'));
    else localStorage.setItem('ba_client_token',h.get('google_token'));
    localStorage.setItem('ba_ultimo_uso_cliente','google');}catch{}
   history.replaceState(null,'',location.pathname+location.search);}
@@ -126,15 +130,15 @@ function plausibleClientToken(){
   try{localStorage.removeItem('ba_client_token');}catch{}return false;}
  return true;}
 function plausibleOwnerToken(){
- const t=localStorage.getItem('ba_token');if(!t)return false;
+ const t=sessionStorage.getItem('ba_token');if(!t)return false;
  const p=tokenPayload(t);
  if(!p||p.kind||!p.id||!(p.exp>Date.now())){
-  try{localStorage.removeItem('ba_token');}catch{}return false;}
+  try{sessionStorage.removeItem('ba_token');}catch{}return false;}
  return true;}
 async function isOwnerOfThisSalon(){
- const t=localStorage.getItem('ba_token');if(!t)return false;
+ const t=sessionStorage.getItem('ba_token');if(!t)return false;
  try{const r=await fetch('/api/salons/mine',{headers:{Authorization:'Bearer '+t}});
-  if(r.status===401){try{localStorage.removeItem('ba_token');}catch{}return false;}
+  if(r.status===401||r.status===403){try{sessionStorage.removeItem('ba_token');}catch{}return false;}
   if(!r.ok)return false;
   const mine=await r.json();
   return Array.isArray(mine)&&mine.some(x=>x.slug===slug);
@@ -365,7 +369,7 @@ async function showProfile(){
   const b=$('ownerBox');if(!b)return;
   if(isOwner)b.innerHTML=`<div class="panel"><h3>Você é a dona deste salão ♡</h3>
    <a class="btn" href="dashboard.html">Abrir painel do salão</a></div>`;
-  else if(!localStorage.getItem('ba_token'))
+  else if(!sessionStorage.getItem('ba_token'))
    /* token inválido foi limpo na conferência: volta o convite discreto */
    b.innerHTML='<p class="center muted">É do salão? <a href="auth.html">Entrar no painel</a></p>';};
  /* Sem logar, o perfil é a entrada limpa geral: arte, título curto e

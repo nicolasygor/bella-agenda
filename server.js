@@ -162,7 +162,8 @@ function customerFromToken(req){const p=verify((req.headers.authorization||'').r
 function customerAuth(req,res,next){const c=customerFromToken(req);
  if(!c)return res.status(401).json({error:'Entre na sua conta para continuar.'});
  req.customer=c;next();}
-function admin(req,res,next){auth(req,res,()=>{if(req.user.role!=='admin'||(process.env.ADMIN_EMAIL&&req.user.email!==process.env.ADMIN_EMAIL.toLowerCase()))return res.status(403).json({error:'Só o administrador.'});next();});}
+const isAdminUser=u=>u&&u.role==='admin'&&(!process.env.ADMIN_EMAIL||u.email===process.env.ADMIN_EMAIL.toLowerCase());
+function admin(req,res,next){auth(req,res,()=>{if(!isAdminUser(req.user))return res.status(403).json({error:'Só o administrador.'});next();});}
 const hits=new Map();
 function rate(key,max,ms){const now=Date.now();const a=(hits.get(key)||[]).filter(x=>now-x<ms);a.push(now);hits.set(key,a);return a.length<=max;}
 const clean=(v,n=200)=>String(v||'').trim().slice(0,n);
@@ -179,7 +180,7 @@ function normalizeInstagram(v){
  return x;}
 const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+b;};
 const toTime=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-function ownSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE id=?').get(req.params.id);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;if(s.owner_id!==req.user.id&&req.user.role!=='admin')return res.status(403).json({error:'Esse salão não é seu.'}),null;return s;}
+function ownSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE id=?').get(req.params.id);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;if(s.owner_id!==req.user.id&&!isAdminUser(req.user))return res.status(403).json({error:'Esse salão não é seu.'}),null;return s;}
 const validBirthday=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return false;
  const d=new Date(v+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v&&+v.slice(0,4)>=1900&&v<=new Date().toISOString().slice(0,10);};
 function saveBirthday(salonId,name,phone,birthday){
