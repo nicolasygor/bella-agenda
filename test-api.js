@@ -15,6 +15,18 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(r.body.services.every(s=>/exemplo/i.test(s.description)&&s.photo_url.startsWith('https://images.unsplash.com/')),'sara prices example, theme photos not instagram');
   const css=await (await fetch(base+'/style.css')).text();
   ok(css.includes('prefers-reduced-motion')&&css.includes('@keyframes screenIn')&&css.includes('@keyframes checkDraw'),'smooth transitions + reduced motion in css');
+  // troca de tela da cliente: deslize só lateral, macio, sem elástico/
+  // overshoot (sem diagonal, sem escala, sem passar do ponto)
+  ok(css.includes('.screen{animation:screenSlideIn .45s var(--ease-tela) both}')
+   &&css.includes('--ease-tela:cubic-bezier(.32,.72,0,1)')
+   &&css.includes('transform:translateX(32px)')&&css.includes('transform:translateX(-32px)')
+   &&css.includes('.screen.back{animation-name:screenSlideInBack}')&&css.includes('.screen.parada{animation:none}')
+   &&!css.includes('.screen{animation:screenIn')&&!css.includes('@keyframes screenInBack'),
+   'client screen slide lateral smooth no overshoot both directions + no replay on same position');
+  const salaoDiag=await (await fetch(base+'/salao.html?r=sa-natural-beauty')).text();
+  ok(salaoDiag.includes('function classeTela(pos)')&&salaoDiag.includes('classeTela(1.5)')
+   &&salaoDiag.includes('classeTela(3)')&&salaoDiag.includes("classeTela(tab==='servicos'?1:0)"),
+   'client screens pick slide direction by tab/flow position');
   const salao=await (await fetch(base+'/salao.html?r=sa-natural-beauty')).text();
   ok(salao.includes('renderLists')&&salao.includes('loadSlots')&&!salao.includes("selTime='${t}';renderBook()"),'booking updates in place, no full re-render');
   ok(salao.includes('salon-head')&&salao.includes('logo light')&&salao.includes('h1 class="light"'),'salon header photo with light logo/greeting');

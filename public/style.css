@@ -5,6 +5,7 @@
  --ease-pop:cubic-bezier(.34,1.56,.64,1);   /* leve "mola" ao selecionar */
  --ease-elastico:cubic-bezier(.34,1.38,.64,1); /* telinha sobe, passa um pouquinho e assenta */
  --ease-elastico-suave:cubic-bezier(.34,1.22,.64,1); /* molinha discreta nas abas/blocos */
+ --ease-tela:cubic-bezier(.32,.72,0,1);     /* deslize de tela macio, sem passar do ponto */
  --t:.45s;                                   /* duração padrão das transições */
  /* pontas arredondadas, sempre na mesma família (ar sofisticado) */
  --r-sm:18px;--r-md:24px;--r-lg:30px;--r-xl:38px;--r-pill:999px;
@@ -35,18 +36,27 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 .wrap>:nth-child(4){animation-delay:.15s}.wrap>:nth-child(5){animation-delay:.2s}
 .wrap>:nth-child(6){animation-delay:.25s}.wrap>:nth-child(n+7){animation-delay:.3s}
 
-/* ---------- troca de tela/aba: desliza com leve elástico e assenta ---------- */
-.screen{animation:screenIn .55s var(--ease-elastico) both}
-.screen.back{animation-name:screenInBack}
+/* ---------- troca de tela/aba da cliente: deslize só lateral, macio
+   e contínuo, sem diagonal, sem escala e sem passar do ponto (nada de
+   elástico aqui — era o vai-e-vem que parecia pulo). Indo para a
+   direita entra da direita; voltando (.back), da esquerda. Duração
+   confortável e sem travar o toque: é só transform/opacity, a tela já
+   nasce tocável. Mesma posição (.parada, ex.: esqueleto -> conteúdo)
+   não repete o movimento. ---------- */
+.screen{animation:screenSlideIn .45s var(--ease-tela) both}
+.screen.back{animation-name:screenSlideInBack}
+.screen.parada{animation:none}
+@keyframes screenSlideIn{
+ from{opacity:0;transform:translateX(32px)}
+ to{opacity:1;transform:none}}
+@keyframes screenSlideInBack{
+ from{opacity:0;transform:translateX(-32px)}
+ to{opacity:1;transform:none}}
+/* entrada das telas do painel da dona (.view), como já estava */
 @keyframes screenIn{
- 0%{opacity:0;transform:translate(34px,10px) scale(.99)}
- 62%{opacity:1;transform:translate(-4px,-2px) scale(1.002)}
- 84%{transform:translate(2px,1px)}
- 100%{opacity:1;transform:none}}
-@keyframes screenInBack{
- 0%{opacity:0;transform:translate(-34px,10px) scale(.99)}
- 62%{opacity:1;transform:translate(4px,-2px) scale(1.002)}
- 84%{transform:translate(-2px,1px)}
+ 0%{opacity:0;transform:translate(58px,46px) scale(.985)}
+ 62%{opacity:1;transform:translate(-6px,-5px) scale(1.002)}
+ 84%{transform:translate(3px,2px)}
  100%{opacity:1;transform:none}}
 /* lista que troca (busca/categoria/horários): só ela se move, a tela fica */
 .swap{animation:swapIn .4s var(--ease) both}
@@ -264,6 +274,7 @@ input[type=file]::file-selector-button:hover{background:#f3cdd2}
  html{scroll-behavior:auto}
  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;
   animation-iteration-count:1!important;transition-duration:.01ms!important}
+ .screen{animation:none}
  .check path{stroke-dashoffset:0}
 }
 
@@ -594,6 +605,9 @@ a.entry-btn{text-decoration:none}
 .profile-entry-screen{max-width:480px;margin:0 auto;display:flex;flex-direction:column;
  min-height:calc(100dvh - 138px - env(safe-area-inset-bottom))}
 .profile-entry-screen .entry-art svg{width:min(300px,80vw);max-height:30dvh}
+/* dentro da aba Perfil quem anima é a tela (.screen); a entrada não
+   repete o movimento elástico por cima, senão volta o efeito de pulo */
+.profile-entry-screen .entry-view{animation:none}
 .profile-entry-screen #ownerBox{margin-top:18px}
 .account-card{display:flex;align-items:center;gap:14px}
 .account-card h3{margin:0 0 2px;color:var(--vinho-escuro)}
@@ -607,7 +621,7 @@ a.entry-btn{text-decoration:none}
    pequeno e itens de ícone + texto + seta, separados por linha fina,
    dentro de cartões arredondados. Só itens reais, tudo dela ali.
    Sem logar, o perfil é a entrada limpa (.profile-entry-screen). */
-.profile-head,.profile-group{animation:rise .55s var(--ease-elastico-suave) both;
+.profile-head,.profile-group{animation:rise .55s var(--ease) both;
  animation-delay:calc(var(--i,0)*70ms)}
 .profile-head{padding:22px;background:linear-gradient(145deg,#fff 45%,#fdf1e7);
  border-color:#ecd7c8}

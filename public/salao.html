@@ -32,6 +32,15 @@ fetch('/api/auth/opcoes').then(r=>r.json()).then(d=>{
  if(googleEnabled)document.querySelectorAll('#wGoogleBtn,#pGoogleBtn')
   .forEach(b=>{b.hidden=false;});}).catch(()=>{});
 let salon=null,cat='Todos',query='',sel=null,selDate='',selTime='',selProf=null,view='home',tab='inicio';
+/* Direção da troca de tela (deslize lateral suave): cada tela tem uma
+   posição na ordem das abas/fluxo — início 0, serviços 1, reservar 1.5
+   (passo à frente da home, antes de agendamentos),
+   agendamentos/confirmação 2, perfil 3. Indo para posição maior, entra
+   da direita; voltando, da esquerda; mesma posição não repete o
+   movimento. */
+let telaPos=-1;
+function classeTela(pos){const dir=pos>telaPos?1:pos<telaPos?-1:0;telaPos=pos;
+ return 'screen'+(dir<0?' back':dir===0?' parada':'');}
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
@@ -313,7 +322,7 @@ function showMyAppts(){
  const list=merged.filter(a=>a.slug===slug);
  const others=merged.filter(a=>a.slug!==slug);
  const card=a=>`<a class="row" href="meu-agendamento.html?id=${a.id}&t=${encodeURIComponent(a.token)}"><span class="av">◷</span><span><h3>${esc(a.service)}</h3><span class="muted">${esc(a.salon)} · ${a.date.split('-').reverse().join('/')} às ${esc(a.time)}${a.status==='cancelado'?' · cancelado':''}</span></span><span class="plus">›</span></a>`;
- $('app').innerHTML=`<div class="screen">
+ $('app').innerHTML=`<div class="${classeTela(2)}">
  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEUS AGENDAMENTOS</small></div>
  <h1 style="font-size:28px">Meus agendamentos</h1>
  ${customer?`<p class="muted">Conta de ${esc(customer.name)} — seus agendamentos ficam salvos aqui, em qualquer celular.</p>`
@@ -337,7 +346,7 @@ function openPasted(){
 async function showProfile(){
  view='perfil';setTab('perfil');
  if(clientToken()&&!customer){
-  $('app').innerHTML='<div class="screen" aria-busy="true"><span class="sr-only">Carregando seu perfil…</span><div class="skel skel-line curta"></div><div class="skel skel-panel"></div><div class="skel skel-panel"></div></div>';
+  $('app').innerHTML=`<div class="${classeTela(3)}" aria-busy="true"><span class="sr-only">Carregando seu perfil…</span><div class="skel skel-line curta"></div><div class="skel skel-panel"></div><div class="skel skel-panel"></div></div>`;
   await loadCustomer();if(view!=='perfil')return;}
  let ultimoPerfil='';try{ultimoPerfil=localStorage.getItem('ba_ultimo_uso_cliente')||'';}catch{}
  /* Cartão da dona: cliente logada (inclusive pelo Google) nunca vê,
@@ -363,7 +372,7 @@ async function showProfile(){
     botões grandes, privacidade e termos embaixo. Nada de lista de
     itens nem formulário solto — isso é só da cliente logada. */
  if(!customer){
-  $('app').innerHTML=`<div class="screen profile-entry-screen">
+  $('app').innerHTML=`<div class="${classeTela(3)} profile-entry-screen">
   <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
   <section class="entry-view" aria-label="Entrar ou criar conta">
   ${ENTRY_ART}
@@ -415,7 +424,7 @@ async function showProfile(){
   <label>Senha</label><input id="delPass" type="password" autocomplete="current-password" placeholder="Sua senha">`}
   <button class="btn ghost danger" onclick="deleteCustomerAccount()">Apagar minha conta</button>
  </div></div>`;
- $('app').innerHTML=`<div class="screen profile-screen">
+ $('app').innerHTML=`<div class="${classeTela(3)} profile-screen">
  <div class="logo">✿ ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
  <h1 style="font-size:28px">Meu perfil</h1>
  <section class="panel account-card profile-head" style="--i:0" aria-label="Resumo do perfil">
@@ -581,7 +590,7 @@ function showHome(back){
  view='home';if(tab!=='servicos')setTab('inicio');
  const cover=salon.logo_url||'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1000&q=80';
  const heroVids=salon.hero_videos||[];
- $('app').innerHTML=`<div class="screen${back?' back':''}">
+ $('app').innerHTML=`<div class="${classeTela(tab==='servicos'?1:0)}">
  <header class="salon-head" id="salonHead">
   <img class="salon-head-bg" src="${esc(cover)}" alt="">
   ${heroVids.length?`<video class="salon-head-video" id="heroVideo" muted playsinline autoplay loop preload="auto" poster="${esc(cover)}" aria-hidden="true" tabindex="-1"></video>
@@ -650,7 +659,7 @@ async function book(id,el,ev){sel=salon.services.find(s=>s.id===id);selProf=null
    nome/WhatsApp já digitados. */
 function renderBook(origem,ev){
  view='book';setTab('servicos');const prof=getProfile();
- $('app').innerHTML=`<div class="screen">
+ $('app').innerHTML=`<div class="${classeTela(1.5)}">
  <p><a href="#" onclick="showHome(true);return false">← Voltar</a></p>
  <h1 style="font-size:28px">Reservar horário</h1>
  <div class="row" id="bookHero">${itemMedia(sel,'row-media')}<span><h3>${esc(sel.name)}${sel.isPackage?' <span class="badge">Pacote</span>':''}</h3><span class="price">${money(sel.price_cents)}</span> <span class="muted">◷ ${sel.duration} minutos</span><br><span class="muted">${esc(sel.description)}</span>${sel.isPackage&&(sel.service_names||[]).length?`<br><span class="muted">Inclui: ${sel.service_names.map(esc).join(' + ')}</span>`:''}</span></div>
@@ -764,7 +773,7 @@ async function confirmBook(){
  const waMsg=encodeURIComponent(`Olá! Aqui é ${getProfile().name||'cliente'}. Acabei de agendar ${d.service} no ${d.salon} para ${d.date.split('-').reverse().join('/')} às ${d.time}. Meu link de agendamento: ${fullLink}`);
  const salonPhone=String(d.salon_phone||salon.phone||'').replace(/\D/g,'');
  const waUrl=salonPhone?`https://wa.me/${salonPhone.startsWith('55')?salonPhone:'55'+salonPhone}?text=${waMsg}`:`https://api.whatsapp.com/send?text=${waMsg}`;
- $('app').innerHTML=`<div class="screen">
+ $('app').innerHTML=`<div class="${classeTela(2)}">
  <div class="center"><div class="check"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg></div>
  <h1 class="rise" style="font-size:28px;--d:.25s">Seu horário está confirmado!</h1>
  <p class="muted rise" style="--d:.35s">Te esperamos no ${esc(d.salon)}.</p></div>
