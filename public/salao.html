@@ -15,7 +15,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();await loadCustomer();maybeWelcome();}
+async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();await loadCustomer();maybeWelcome();}
 function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
  if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
 /* Ícones flutuantes na lateral direita (local, WhatsApp e Instagram),
@@ -71,13 +71,17 @@ async function loadCustomer(){
   saveProfile(customer.name,customer.phone,customer.birthday||'');
  }catch{customer=null;}}
 function maybeWelcome(){
- if(customer||clientToken())return;                 // já entrou: não incomoda
+ if($('welcomeBack'))return;                        // já está aberta
+ if(customer||clientToken())return;                 // cliente logada: não vê
  if(localStorage.getItem('ba_token'))return;        // dona logada: sem boas-vindas de cliente
- const seen=+localStorage.getItem('ba_welcome_'+slug)||0;
- if(Date.now()-seen<14*864e5)return;               // dispensou: só de novo em 14 dias
+ try{localStorage.removeItem('ba_welcome_'+slug);}catch{} // regra antiga dos 14 dias não segura mais
+ try{if(sessionStorage.getItem('ba_welcome_session_'+slug))return;}catch{}
+ // fechou no X/"Ver sem entrar": não incomoda de novo nesta visita;
+ // numa próxima abertura do link, aparece já de cara de novo
  openWelcome('criar');}
 function dismissWelcome(){
- try{localStorage.setItem('ba_welcome_'+slug,String(Date.now()));}catch{}
+ try{sessionStorage.setItem('ba_welcome_session_'+slug,'1');}catch{}
+ try{localStorage.removeItem('ba_welcome_'+slug);}catch{}
  closeWelcome();}
 function closeWelcome(){const b=$('welcomeBack');if(b)b.remove();
  if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');}
@@ -87,7 +91,7 @@ function openWelcome(mode){
  const back=document.createElement('div');
  back.className='modal-back welcome-back';back.id='welcomeBack';
  back.innerHTML=`<div class="modal welcome-modal" role="dialog" aria-modal="true" aria-label="Entrar ou criar conta">
- <button class="x" aria-label="Fechar" onclick="dismissWelcome()">✕</button>
+ <button class="x welcome-x" id="welcomeClose" aria-label="Fechar e ver sem entrar" title="Fechar e ver sem entrar" onclick="dismissWelcome()">✕</button>
  <div class="confirm-flor" aria-hidden="true">✿</div>
  <h2 class="center">Que bom te ver aqui ♡</h2>
  <p class="muted center">Crie sua conta no ${esc(salon.name)} para guardar seus agendamentos e agendar mais rápido, em qualquer celular.</p>
@@ -106,9 +110,11 @@ function openWelcome(mode){
  <p class="muted center welcome-privacy">Ao continuar, você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">privacidade</a>. Dá para agendar sem conta também.</p>
  </div>`;
  back.addEventListener('click',e=>{if(e.target===back)dismissWelcome();});
+ back.addEventListener('keydown',e=>{if(e.key==='Escape')dismissWelcome();});
  document.body.appendChild(back);document.body.classList.add('modal-aberto');
  welcomeMode(mode||'criar');
- setTimeout(()=>{const el=$(mode==='entrar'?'wEmail':'wName');if(el)el.focus();},80);}
+ // foco no X, sem abrir o teclado do celular de cara
+ setTimeout(()=>{const el=$('welcomeClose');if(el)el.focus({preventScroll:true});},80);}
 let welcomeModeAtual='criar';
 function welcomeMode(mode){
  welcomeModeAtual=mode;
@@ -128,7 +134,7 @@ async function welcomeSubmit(){
  btn.disabled=false;btn.textContent=welcomeModeAtual==='criar'?'Criar conta':'Entrar';
  if(!r.ok){$('wErr').textContent=d.error||'Não foi possível continuar.';return;}
  localStorage.setItem('ba_client_token',d.token);
- try{localStorage.removeItem('ba_welcome_'+slug);}catch{}
+ try{localStorage.removeItem('ba_welcome_'+slug);sessionStorage.removeItem('ba_welcome_session_'+slug);}catch{}
  await loadCustomer();closeWelcome();
  toastAviso('Olá, '+(customer?customer.name.split(' ')[0]:'')+' ♡');
  if(view==='perfil')showProfile();else if(view==='agendamentos')showMyAppts();

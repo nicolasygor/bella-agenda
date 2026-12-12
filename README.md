@@ -72,10 +72,12 @@ npm test           # teste da API
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
   Dona logada vê atalho para o painel no Perfil.
 - **Conta da cliente (igual ao Nobre):** ao abrir o link do salão, telinha
-  flutuante de boas-vindas creme/vinho com Entrar / Criar conta e
-  **"Ver sem entrar"** bem claro — agendar sem login continua funcionando.
-  Quem já entrou não vê de novo; quem dispensou só vê de novo em 14 dias;
-  dona logada não recebe a telinha. Conta com nome, e-mail, senha,
+  flutuante de boas-vindas creme/vinho aparece já de cara, com Entrar /
+  Criar conta, **X grande e bem visível** no canto e **"Ver sem entrar"**
+  bem claro — agendar sem login continua funcionando. Quem fechou no X
+  vê a página normalmente e não é incomodada de novo na mesma visita
+  (numa próxima abertura, aparece de novo); cliente logada e dona logada
+  não recebem a telinha. Conta com nome, e-mail, senha,
   WhatsApp e aniversário opcional; agendamento feito logada fica ligado à
   conta e aparece em Agendamentos em qualquer celular (os guardados no
   aparelho entram junto, sem duplicar; agendamento antigo de visita não é

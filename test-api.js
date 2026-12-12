@@ -366,10 +366,11 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
 
   // conta da cliente + boas-vindas + segurança (igual ao Nobre)
   const salaoCli=await (await fetch(base+'/salao.html?r=studio-teste')).text();
-  ok(salaoCli.includes('Ver sem entrar')&&salaoCli.includes('openWelcome')&&salaoCli.includes('maybeWelcome')&&salaoCli.includes('ba_welcome_'),'welcome modal with ver sem entrar, dismissed not nagging');
+  ok(salaoCli.includes('Ver sem entrar')&&salaoCli.includes('showHome();maybeWelcome();await loadCustomer();maybeWelcome();')&&salaoCli.includes('ba_welcome_session_')&&!salaoCli.includes('14*864e5')&&salaoCli.includes('welcome-x')&&salaoCli.includes('Fechar e ver sem entrar'),'welcome opens immediately, big X, dismissed only for this visit');
+  ok(salaoCli.includes("if(customer||clientToken())return")&&salaoCli.includes("localStorage.getItem('ba_token')"),'welcome hidden for logged client and owner');
   ok(salaoCli.includes('ba_client_token')&&salaoCli.includes('clientLogout')&&salaoCli.includes('deleteCustomerAccount')&&salaoCli.includes('privacidade.html'),'client account ui: token, logout, delete, privacy link');
   const cssCli=await (await fetch(base+'/style.css')).text();
-  ok(cssCli.includes('.welcome-modal')&&cssCli.includes('.welcome-tabs')&&cssCli.includes('.account-card'),'welcome/account css cream-wine');
+  ok(cssCli.includes('.welcome-modal')&&cssCli.includes('.welcome-tabs')&&cssCli.includes('.account-card')&&cssCli.includes('.welcome-x')&&cssCli.includes('width:48px;height:48px'),'welcome/account css cream-wine, big visible X');
   const priv=await (await fetch(base+'/privacidade.html')).text();
   ok(priv.includes('Sua privacidade')&&priv.includes('Apagar sua conta')&&priv.includes('sem conta'),'privacy page simple portuguese');
   const headRes=await fetch(base+'/api/health');
