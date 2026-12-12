@@ -3,6 +3,8 @@
  --borda:#ead9ce;--texto-suave:#8a6a60;
  --ease:cubic-bezier(.22,1,.36,1);          /* saída suave, sem tranco */
  --ease-pop:cubic-bezier(.34,1.56,.64,1);   /* leve "mola" ao selecionar */
+ --ease-elastico:cubic-bezier(.34,1.38,.64,1); /* telinha sobe, passa um pouquinho e assenta */
+ --ease-elastico-suave:cubic-bezier(.34,1.22,.64,1); /* molinha discreta nas abas/blocos */
  --t:.45s;                                   /* duração padrão das transições */
  /* pontas arredondadas, sempre na mesma família (ar sofisticado) */
  --r-sm:18px;--r-md:24px;--r-lg:30px;--r-xl:38px;--r-pill:999px;
@@ -33,11 +35,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 .wrap>:nth-child(4){animation-delay:.15s}.wrap>:nth-child(5){animation-delay:.2s}
 .wrap>:nth-child(6){animation-delay:.25s}.wrap>:nth-child(n+7){animation-delay:.3s}
 
-/* ---------- troca de tela: desliza e desvanece ---------- */
-.screen{animation:screenIn var(--t) var(--ease) both}
+/* ---------- troca de tela/aba: desliza com leve elástico e assenta ---------- */
+.screen{animation:screenIn .55s var(--ease-elastico) both}
 .screen.back{animation-name:screenInBack}
-@keyframes screenIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
-@keyframes screenInBack{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes screenIn{
+ 0%{opacity:0;transform:translate(34px,10px) scale(.99)}
+ 62%{opacity:1;transform:translate(-4px,-2px) scale(1.002)}
+ 84%{transform:translate(2px,1px)}
+ 100%{opacity:1;transform:none}}
+@keyframes screenInBack{
+ 0%{opacity:0;transform:translate(-34px,10px) scale(.99)}
+ 62%{opacity:1;transform:translate(4px,-2px) scale(1.002)}
+ 84%{transform:translate(-2px,1px)}
+ 100%{opacity:1;transform:none}}
 /* lista que troca (busca/categoria/horários): só ela se move, a tela fica */
 .swap{animation:swapIn .4s var(--ease) both}
 @keyframes swapIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -191,12 +201,22 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
 .nav button{flex:1;max-width:120px;background:none;border:0;color:var(--texto-suave);
  text-align:center;padding:7px 4px 5px;border-radius:24px;font-family:inherit;font-size:11px;
  display:flex;flex-direction:column;align-items:center;gap:2px;
- transition:color .3s var(--ease),background .3s var(--ease),transform .2s var(--ease)}
-.nav .nic{font-size:20px;line-height:1;transition:transform .35s var(--ease-pop)}
+ transition:color .3s var(--ease),background .3s var(--ease),transform .35s var(--ease-elastico)}
+.nav .nic{font-size:20px;line-height:1;transition:transform .4s var(--ease-elastico)}
 .nav button:hover{color:var(--vinho)}
 .nav button:active{transform:scale(.92)}
-.nav button.on{color:var(--vinho);font-weight:700;background:var(--rosa)}
-.nav button.on .nic{transform:translateY(-2px) scale(1.12)}
+.nav button.on{color:var(--vinho);font-weight:700;background:var(--rosa);
+ animation:tabOn .5s var(--ease-elastico) both}
+.nav button.on .nic{transform:translateY(-2px) scale(1.12);
+ animation:tabIconOn .55s var(--ease-elastico) both}
+@keyframes tabOn{
+ 0%{transform:scale(.94)}55%{transform:scale(1.045)}
+ 80%{transform:scale(.99)}100%{transform:scale(1)}}
+@keyframes tabIconOn{
+ 0%{transform:translateY(2px) scale(.9)}
+ 55%{transform:translateY(-4px) scale(1.18)}
+ 80%{transform:translateY(-1px) scale(1.09)}
+ 100%{transform:translateY(-2px) scale(1.12)}}
 
 /* ---------- topo do salão: foto de fundo + degradê vinho/marrom ---------- */
 .salon-head{position:relative;border-radius:var(--r-xl);overflow:hidden;margin:2px 0 8px;
@@ -263,7 +283,7 @@ input[type=file]::file-selector-button:hover{background:#f3cdd2}
  transition:background .3s var(--ease),color .3s var(--ease),transform .3s var(--ease-pop)}
 .chip:active{transform:scale(.94)}
 .chip.on{background:var(--vinho);color:#fff;border-color:var(--vinho)}
-.view{animation:screenIn var(--t) var(--ease) both}
+.view{animation:screenIn .55s var(--ease-elastico) both}
 .appt-actions{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 16px}
 .btn.wa{background:#25d366;box-shadow:none}
 .badge.st-pendente{background:#fff3d6;color:#8a5a00}
@@ -308,16 +328,37 @@ table.appts tbody tr:hover{background:#fdf6ef}
 .pay-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 16px}
 .pay-row select{width:auto;margin:0;padding:9px 14px}
 
-/* ---------- modal próprio (transferir salão), sem diálogo nativo ---------- */
+/* ---------- modal próprio (transferir salão), sem diálogo nativo ----------
+   A telinha sobe com leve impulso, passa um pouquinho do lugar e
+   assenta; ao fechar, desliza para baixo com uma molinha no fim.
+   Enquanto sai, não recebe toque, para nunca travar a tela. */
 .modal-back{position:fixed;inset:0;z-index:60;background:rgba(43,10,16,.55);
  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
  display:flex;align-items:flex-end;justify-content:center;padding:14px;
- animation:fadeIn .3s var(--ease) both}
+ animation:fadeIn .3s var(--ease) both;transition:opacity .38s var(--ease)}
+.modal-back.saindo{opacity:0;pointer-events:none}
 @media(min-width:700px){.modal-back{align-items:center}}
 .modal{background:#fff;border-radius:var(--r-xl);box-shadow:var(--sombra-alta);
  width:100%;max-width:460px;max-height:92dvh;overflow-y:auto;padding:26px 24px 22px;
- animation:modalIn .45s var(--ease) both}
-@keyframes modalIn{from{opacity:0;transform:translateY(26px) scale(.98)}to{opacity:1;transform:none}}
+ animation:sheetIn .58s var(--ease-elastico) both;transform-origin:50% 100%}
+.modal-back.saindo .modal{animation:sheetOut .38s var(--ease) both}
+@keyframes sheetIn{
+ 0%{opacity:0;transform:translateY(58px) scale(.985)}
+ 58%{opacity:1;transform:translateY(-7px) scale(1.005)}
+ 80%{transform:translateY(3px) scale(.999)}
+ 100%{opacity:1;transform:none}}
+@keyframes sheetOut{
+ 0%{opacity:1;transform:none}
+ 30%{opacity:1;transform:translateY(-5px) scale(1.004)}
+ 72%{opacity:.55;transform:translateY(54px) scale(.988)}
+ 86%{opacity:.3;transform:translateY(44px) scale(.99)}
+ 100%{opacity:0;transform:translateY(70px) scale(.985)}}
+/* nome antigo mantido para qualquer uso já existente */
+@keyframes modalIn{
+ 0%{opacity:0;transform:translateY(58px) scale(.985)}
+ 58%{opacity:1;transform:translateY(-7px) scale(1.005)}
+ 80%{transform:translateY(3px) scale(.999)}
+ 100%{opacity:1;transform:none}}
 .modal h2{margin:0 36px 6px 0}
 .modal .x{float:right;width:38px;height:38px;border-radius:50%;border:1px solid #e3c8bd;
  background:#fdf6ef;color:var(--vinho);font-size:16px;
@@ -458,17 +499,22 @@ body.modal-aberto{overflow:hidden}
  font-family:system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.35;
  box-shadow:0 20px 44px rgba(92,26,38,.24),0 4px 14px rgba(92,26,38,.12);
  backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);
- transition:opacity .38s var(--ease),transform .45s var(--ease-pop);cursor:pointer}
+ transition:opacity .38s var(--ease),transform .52s var(--ease-elastico);cursor:pointer}
 .toast-aviso.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.toast-aviso.saindo{pointer-events:none;animation:toastOut .42s var(--ease) both}
+@keyframes toastOut{
+ 0%{opacity:1;transform:translate(-50%,0) scale(1)}
+ 30%{opacity:1;transform:translate(-50%,-6px) scale(1.02)}
+ 70%{opacity:.45;transform:translate(-50%,17px) scale(.97)}
+ 86%{opacity:.25;transform:translate(-50%,10px) scale(.98)}
+ 100%{opacity:0;transform:translate(-50%,26px) scale(.96)}}
 .toast-icone{width:30px;height:30px;border-radius:50%;flex:none;background:var(--rosa);
  color:var(--vinho);display:flex;align-items:center;justify-content:center;
  font-size:16px;font-weight:700}
 .toast-aviso.erro{background:rgba(253,240,238,.97);border-color:#f0c9c4;color:#8c1d18}
 .toast-aviso.erro .toast-icone{background:#f9d7d2;color:#b00020}
-.confirm-back{z-index:70;transition:opacity .26s var(--ease)}
-.confirm-back.saindo{opacity:0}
-.confirm-back.saindo .confirm-modal{transform:translateY(14px) scale(.98)}
-.confirm-modal{max-width:420px;text-align:center;transition:transform .26s var(--ease)}
+.confirm-back{z-index:70}
+.confirm-modal{max-width:420px;text-align:center}
 .confirm-modal h2{margin:4px 0 6px}
 .confirm-flor{width:62px;height:62px;border-radius:50%;background:var(--rosa);color:var(--vinho);
  display:flex;align-items:center;justify-content:center;font-size:29px;margin:2px auto 12px;
@@ -495,7 +541,12 @@ body.modal-aberto{overflow:hidden}
 .entry-screen{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;
  flex-direction:column;padding:20px 22px calc(18px + env(safe-area-inset-bottom))}
 .entry-screen .logo{margin-top:4px}
-.entry-view{display:flex;flex-direction:column;flex:1;animation:swapIn .4s var(--ease) both}
+.entry-view{display:flex;flex-direction:column;flex:1;animation:entryIn .52s var(--ease-elastico) both}
+@keyframes entryIn{
+ 0%{opacity:0;transform:translateY(20px) scale(.99)}
+ 62%{opacity:1;transform:translateY(-3px) scale(1.002)}
+ 84%{transform:translateY(1.5px)}
+ 100%{opacity:1;transform:none}}
 .entry-view[hidden]{display:none!important}
 .entry-art{text-align:center;margin:10px 0 4px;animation:rise .6s var(--ease) both}
 .entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
@@ -576,7 +627,7 @@ body.modal-aberto{overflow:hidden}
 .min-head:hover .min-seta{background:var(--rosa)}
 .min-section.minimizada .min-seta{transform:rotate(0deg)}
 .min-body{display:grid;grid-template-rows:1fr;opacity:1;
- transition:grid-template-rows .5s var(--ease),opacity .35s var(--ease)}
+ transition:grid-template-rows .55s var(--ease-elastico-suave),opacity .35s var(--ease)}
 .min-inner{min-height:0;overflow:hidden;padding:2px 2px 16px}
 .min-section.minimizada .min-body{grid-template-rows:0fr;opacity:0}
 /* formulário dentro do bloco: sem caixa dentro de caixa pesada */
@@ -592,8 +643,13 @@ body.modal-aberto{overflow:hidden}
  background:linear-gradient(150deg,#93334a,var(--vinho) 60%,var(--vinho-escuro));color:#fff8f0;
  font-family:system-ui,sans-serif;font-size:15px;font-weight:700;
  box-shadow:0 16px 36px rgba(92,26,38,.36),0 4px 12px rgba(92,26,38,.22);
- animation:rise .6s var(--ease) .35s both;
- transition:transform .25s var(--ease),box-shadow .35s var(--ease)}
+ animation:fabIn .62s var(--ease-elastico) .3s both;
+ transition:transform .35s var(--ease-elastico),box-shadow .35s var(--ease)}
+@keyframes fabIn{
+ 0%{opacity:0;transform:translateY(24px) scale(.92)}
+ 60%{opacity:1;transform:translateY(-4px) scale(1.03)}
+ 82%{transform:translateY(2px) scale(.99)}
+ 100%{opacity:1;transform:none}}
 .help-fab:hover{transform:translateY(-2px);box-shadow:0 20px 42px rgba(92,26,38,.4),0 6px 16px rgba(92,26,38,.24)}
 .help-fab:active{transform:scale(.96)}
 .help-fab[hidden],.help-panel[hidden]{display:none!important}
@@ -603,7 +659,8 @@ body.modal-aberto{overflow:hidden}
  background:linear-gradient(180deg,#fffaf5,var(--creme));
  border:1px solid #ecd9c8;border-radius:var(--r-xl);
  box-shadow:0 28px 64px rgba(92,26,38,.34),0 8px 22px rgba(92,26,38,.16);
- animation:modalIn .45s var(--ease) both}
+ animation:sheetIn .58s var(--ease-elastico) both;transform-origin:50% 100%}
+.help-panel.saindo{pointer-events:none;animation:sheetOut .38s var(--ease) both}
 .help-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px;
  border-bottom:1px solid #f0e0d4;
  background:radial-gradient(340px 140px at 100% 0,rgba(247,217,220,.75),transparent 65%),

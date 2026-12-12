@@ -19,9 +19,12 @@ npm test           # teste da API
   Instagram dela. Se for apagada depois, não recria.
 - Visual: topo do salão com foto de fundo + degradê vinho/marrom, logo e
   saudação em branco/creme sobre a foto e busca logo abaixo; transições
-  suaves (tela desliza/desvanece, cartões sobem em cascata, seleção com
-  leve mola, check da confirmação desenhado), respeitando
-  `prefers-reduced-motion`.
+  suaves e **elásticas** (tela/aba desliza com leve impulso e assenta,
+  telinha que sobe — boas-vindas, reserva, ajuda, avisos e modais —
+  passa um pouquinho do lugar e, ao fechar, desce com uma molinha no
+  fim, sem receber toque enquanto sai; cartões sobem em cascata,
+  seleção com leve mola, check da confirmação desenhado), respeitando
+  `prefers-reduced-motion` (quem prefere menos movimento fecha na hora).
 - Avisos bonitos (`public/avisos.js`, em todas as páginas): nada de
   caixinha branca do navegador. Sucesso/erro vira recado creme/vinho que
   aparece e some sozinho; excluir/cancelar abre modal próprio arredondado,

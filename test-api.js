@@ -35,6 +35,15 @@ async function req(p,opt={}){const r=await fetch(base+p,{...opt,headers:{'Conten
   ok(css.includes('.toast-aviso')&&css.includes('.confirm-modal')&&css.includes('.confirm-flor'),'toast/confirm css cream-wine rounded');
   ok(dash.includes("toastAviso('Visual salvo ✓')")&&dash.includes('pedirConfirmacao')&&paginas['meu-agendamento.html'].includes('confirmarAviso'),'visual salvo toast + delete/cancel confirm modal');
   ok(css.includes('.nav button.on')&&css.includes('safe-area-inset-bottom'),'bottom nav active tab wine + safe area');
+  // forma elástica: telinha sobe com impulso e assenta, fecha com molinha no fim
+  ok(css.includes('--ease-elastico')&&css.includes('@keyframes sheetIn')&&css.includes('@keyframes sheetOut')
+   &&css.includes('.modal-back.saindo')&&css.includes('pointer-events:none')
+   &&css.includes('@keyframes tabOn')&&css.includes('@keyframes toastOut')&&css.includes('.help-panel.saindo'),
+   'elastic sheet/tab/toast/help motion in css, closing sheet takes no taps');
+  ok(salao.includes("b.classList.add('saindo')")&&salao.includes('closeWelcome(true)')
+   &&dash.includes("panel.classList.add('saindo')")&&dash.includes("b.classList.add('saindo')")
+   &&avisos.includes("el.classList.add('saindo')")&&avisos.includes('prefers-reduced-motion'),
+   'welcome/help/transfer/toast close elastically, reduced motion closes at once');
   ok(css.includes('.salon-head-shade')&&css.includes('linear-gradient(180deg,rgba(43,10,16'),'wine/brown gradient over header photo');
   ok(css.includes('--r-xl:38px')&&css.includes('border-radius:var(--r-lg)')&&css.includes('border-radius:32px')&&!css.includes('border-radius:14px')&&!css.includes('border-radius:18px'),'rounded corners everywhere, floating bottom nav');
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona@teste.com',password:'senha12345'})});

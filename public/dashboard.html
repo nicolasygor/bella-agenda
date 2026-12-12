@@ -807,7 +807,13 @@ function transferInput(){const email=$('transferEmail').value.trim().toLowerCase
  $('transferTo').textContent=email||'—';
  $('transferBtn').disabled=!(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
   &&email!==String(transferSalon.owner_email).toLowerCase());}
-function closeTransfer(){transferSalon=null;$('modalRoot').innerHTML='';}
+function closeTransfer(){transferSalon=null;const b=$('transferBack');
+ if(!b){$('modalRoot').innerHTML='';return;}
+ if(b.classList.contains('saindo'))return;
+ /* fecha deslizando com molinha no fim; enquanto sai não recebe toque */
+ b.classList.add('saindo');
+ const menos=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ setTimeout(()=>{if($('transferBack')===b)$('modalRoot').innerHTML='';},menos?0:390);}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&transferSalon)closeTransfer();});
 async function doTransfer(){if(!transferSalon)return;
  const btn=$('transferBtn'),email=$('transferEmail').value.trim().toLowerCase();
@@ -902,14 +908,29 @@ load();
   quick.appendChild(btn);});
  addMessage('Oi! Eu sou o ajudante do Bella Agenda. Escolha uma pergunta rápida ou digite sua dúvida sobre o painel.','assistant');
 
+ let helpCloseTimer=null;
  function setOpen(open){
-  panel.hidden=!open;
   fab.setAttribute('aria-expanded',open?'true':'false');
-  if(open){messages.scrollTop=messages.scrollHeight;input.focus();}
-  else fab.focus();}
- fab.addEventListener('click',()=>setOpen(panel.hidden));
+  if(open){
+   /* reabrir no meio da saída cancela o fechamento e sobe de novo */
+   clearTimeout(helpCloseTimer);helpCloseTimer=null;
+   panel.classList.remove('saindo');panel.removeAttribute('aria-hidden');
+   panel.hidden=false;
+   panel.style.animation='none';void panel.offsetWidth;panel.style.animation='';
+   messages.scrollTop=messages.scrollHeight;input.focus();}
+  else{
+   if(panel.hidden||panel.classList.contains('saindo'))return;
+   /* fecha deslizando com molinha no fim; enquanto sai não recebe toque */
+   panel.classList.add('saindo');panel.setAttribute('aria-hidden','true');
+   fab.focus();
+   const menos=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+   helpCloseTimer=setTimeout(()=>{
+    panel.hidden=true;panel.classList.remove('saindo');
+    panel.removeAttribute('aria-hidden');helpCloseTimer=null;
+   },menos?0:390);}}
+ fab.addEventListener('click',()=>setOpen(panel.hidden||panel.classList.contains('saindo')));
  closeBtn.addEventListener('click',()=>setOpen(false));
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)setOpen(false);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden&&!panel.classList.contains('saindo'))setOpen(false);});
  form.addEventListener('submit',e=>{
   e.preventDefault();
   const question=input.value.trim();

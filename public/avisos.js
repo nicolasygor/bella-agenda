@@ -4,6 +4,9 @@
    await confirmarAviso({titulo, mensagem, acao}) -> modal próprio, true/false */
 (function () {
   var toastEl = null, toastTimer = null;
+  function menosMovimento() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
 
   function toastAviso(mensagem, tipo) {
     if (!document.body) return;
@@ -35,7 +38,8 @@
     var el = toastEl;
     toastEl = null;
     el.classList.remove('on');
-    setTimeout(function () { el.remove(); }, 420);
+    el.classList.add('saindo'); /* desce com molinha no fim, sem receber toque */
+    setTimeout(function () { el.remove(); }, menosMovimento() ? 0 : 430);
   }
 
   function confirmarAviso(opcoes) {
@@ -102,7 +106,7 @@
         setTimeout(function () {
           fundo.remove();
           if (!document.querySelector('.modal-back')) document.body.classList.remove('modal-aberto');
-        }, 260);
+        }, menosMovimento() ? 0 : 390);
         if (antes && antes.focus) { try { antes.focus(); } catch (e) {} }
         resolve(valor);
       }

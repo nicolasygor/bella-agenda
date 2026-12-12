@@ -124,8 +124,15 @@ function dismissWelcome(){
  welcomeClosedThisLoad=true;
  clearOldWelcomeDismissal();
  closeWelcome();}
-function closeWelcome(){const b=$('welcomeBack');if(b)b.remove();
- if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');}
+function closeWelcome(imediato){const b=$('welcomeBack');if(!b)return;
+ if(imediato||b.classList.contains('saindo')){b.remove();
+  if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');return;}
+ /* fecha deslizando com molinha no fim; enquanto sai não recebe toque */
+ b.classList.add('saindo');
+ const menos=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ setTimeout(()=>{b.remove();
+  if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-aberto');
+ },menos?0:390);}
 /* Entrada limpa, ideia do reel: arte própria no topo, título curto e
    botões grandes embaixo, sem abas — "Continuar com e-mail" abre o
    formulário de entrar e "Criar conta" o de criar. Sem Google/Apple
@@ -161,7 +168,7 @@ const ENTRY_ART=`<div class="entry-art" aria-hidden="true"><svg viewBox="0 0 340
 <path d="M240 219 c-11-9-17-14-17-21 a8.5 8.5 0 0 1 17-3.4 A8.5 8.5 0 0 1 257 198 c0 7-6 12-17 21Z" fill="#7a2436"/></g>
 </svg></div>`;
 function openWelcome(){
- closeWelcome();
+ closeWelcome(true); /* reabrir no meio da saída não duplica a telinha */
  const prof=getProfile();
  /* etiqueta do último jeito usado para entrar, neste aparelho */
  let ultimo='';try{ultimo=localStorage.getItem('ba_ultimo_uso_cliente')||'';}catch{}
