@@ -482,50 +482,56 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const authCli=paginas['auth.html'];
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
-  // tela de abertura (dona e cliente), estilo do exemplo: fundo
-  // vinho cheio, flor-logo e nome em creme no centro, depois as
-  // 6 pétalas grandes se abrem girando para fora e descobrem a
-  // página atrás (o fundo desvanece junto). Leve: só transform
-  // e opacity, cor lisa — nada de filtro/sombra animada, brilho,
-  // faísca ou letra por letra, que travava no celular. Suave e
-  // sofisticada, sem mola/salto (2,8s); toque ou tecla pula sem
-  // acionar o que está atrás; quem já entrou, retorno do Google
-  // e menos movimento nem veem; sem JS termina invisível e sem
-  // pegar toque, nunca trava a página atrás. A mesma flor é a
-  // logo onde ela aparece (flor-bella.svg).
+  // tela de abertura (dona e cliente): fundo vinho cheio,
+  // flor-logo e nome em creme no centro, e muitas pétalas de
+  // rosa (28) no ar caindo como de árvore — balançam, giram e
+  // descobrem a página atrás enquanto o fundo desvanece.
+  // Leve: pétalas simples de cor lisa, só transform e opacity
+  // — nada de efeito pesado, brilho, faísca ou letra por letra,
+  // que travava no celular. Suave e sofisticada, sem mola/salto
+  // (3,6s); toque ou tecla pula sem acionar o que está atrás;
+  // quem já entrou, retorno do Google e menos movimento nem
+  // veem; sem JS termina invisível e sem pegar toque, nunca
+  // trava a página atrás. A mesma flor é a logo onde ela
+  // aparece (flor-bella.svg).
   const aberturaCss=cssCli.slice(cssCli.indexOf('tela de abertura'),
    cssCli.indexOf('.entry-title'));
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 2.8s var(--ease) both')
-   &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;background:var(--vinho-escuro)')
-   &&cssCli.includes('animation:aberturaFundo 2.8s var(--ease) both')
-   &&cssCli.includes('animation:aberturaPetala 2.8s cubic-bezier(.45,0,.2,1) both')
-   &&cssCli.includes('transform:rotate(calc(var(--a) + 14deg)) translateY(-66vmax) scale(.85)')
-   &&cssCli.includes('animation:aberturaFlor 2.8s var(--ease) both')
-   &&cssCli.includes('animation:aberturaNome 2.8s var(--ease) both')
+   &&cssCli.includes('animation:aberturaTela 3.6s var(--ease) both')
+   &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;background:var(--vinho-escuro)')
+   &&cssCli.includes('animation:aberturaFundo 3.6s var(--ease) both')
+   &&cssCli.includes('.abertura-rosa{position:absolute;top:-9vh;z-index:1;width:var(--w);height:var(--h)')
+   &&cssCli.includes('border-radius:88% 7px 88% 7px')
+   &&cssCli.includes('.abertura-rosa.v1{animation-name:aberturaRosaA}')
+   &&cssCli.includes('.abertura-rosa.v2{animation-name:aberturaRosaB}')
+   &&cssCli.includes('.abertura-rosa.v3{animation-name:aberturaRosaC}')
+   &&cssCli.includes('118vh,0) rotate(var(--r))')
+   &&cssCli.includes('animation:aberturaFlor 3.6s var(--ease) both')
+   &&cssCli.includes('animation:aberturaNome 3.6s var(--ease) both')
    &&cssCli.includes('color:#fdf0e9;white-space:nowrap')
-   &&(aberturaCss.match(/@keyframes/g)||[]).length===6
+   &&(aberturaCss.match(/@keyframes/g)||[]).length===8
    &&!aberturaCss.includes('filter:')
    &&!aberturaCss.includes('clip-path')
    &&!aberturaCss.includes('gradient')
    &&!aberturaCss.includes('elastico')
-   &&!cssCli.includes('@keyframes aberturaPetalaAbre')
+   &&!aberturaCss.includes('will-change')
+   &&!cssCli.includes('@keyframes aberturaPetala{')
    &&!cssCli.includes('@keyframes aberturaBrilhoFlor')
    &&!cssCli.includes('@keyframes aberturaFaiscaFlor')
    &&!cssCli.includes('@keyframes aberturaLetra')
    &&!cssCli.includes('@keyframes aberturaArco')
    &&!cssCli.includes('@keyframes aberturaCirculo')
-   &&!cssCli.includes('@keyframes aberturaPetalaCai')
    &&!cssCli.includes('@keyframes aberturaRespira')
    &&cssCli.includes('100%{opacity:0;visibility:hidden;pointer-events:none}')
    &&cssCli.includes('.abertura{display:none!important}')
    &&cssCli.includes('.logo-flor{width:24px'),
-   'petals-uncovering opening: full wine, flower+name center, transform/opacity only, reduced-motion off');
+   'falling rose petals opening: full wine, flower+name center, transform/opacity only, reduced-motion off');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
    &&authCli.includes('<span class="abertura-fundo"></span>')
    &&salaoCli.includes('<span class="abertura-fundo"></span>')
-   &&(authCli.match(/class="abertura-petala p[1-6]"/g)||[]).length===6
-   &&(salaoCli.match(/class="abertura-petala p[1-6]"/g)||[]).length===6
+   &&(authCli.match(/class="abertura-rosa v[1-3] c[1-5]"/g)||[]).length===28
+   &&(salaoCli.match(/class="abertura-rosa v[1-3] c[1-5]"/g)||[]).length===28
+   &&!authCli.includes('abertura-petala')&&!salaoCli.includes('abertura-petala')
    &&authCli.includes('<img class="abertura-flor" src="flor-bella.svg"')
    &&salaoCli.includes('<img class="abertura-flor" src="flor-bella.svg"')
    &&authCli.includes('<div class="abertura-nome">BELLA AGENDA</div>')
@@ -544,8 +550,8 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")
    &&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},2900);')&&salaoCli.includes('},2900);'),
-   'petals opening on owner+client, skipped when logged in/google/reduced, tap/key skips');
+   &&authCli.includes('},3700);')&&salaoCli.includes('},3700);'),
+   'rose petals opening on owner+client, skipped when logged in/google/reduced, tap/key skips');
   const florLogo=await (await fetch(base+'/flor-bella.svg')).text();
   const privLogo=await (await fetch(base+'/privacidade.html')).text();
   const termosLogo=await (await fetch(base+'/termos.html')).text();

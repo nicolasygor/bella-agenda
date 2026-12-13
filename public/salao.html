@@ -1,11 +1,12 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
 <!-- tela de abertura: fundo vinho cheio, flor-logo e nome no
-     centro, pétalas se abrindo e descobrindo a página atrás.
+     centro, muitas pétalas de rosa caindo como de árvore,
+     balançando e girando, descobrindo a página atrás.
      Só transform/opacity pra não travar no celular. Toque/tecla
      pula, quem já entrou e quem prefere menos movimento nem vê.
      A página carrega atrás, sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
-<span class="abertura-fundo"></span><span class="abertura-petala p1"></span><span class="abertura-petala p2"></span><span class="abertura-petala p3"></span><span class="abertura-petala p4"></span><span class="abertura-petala p5"></span><span class="abertura-petala p6"></span>
+<span class="abertura-fundo"></span><span class="abertura-rosa v1 c1" style="left:3%;--w:18px;--h:25px;--t:3.4s;--at:-1.2s;--x:5vw;--r:300deg"></span><span class="abertura-rosa v2 c3" style="left:8%;--w:13px;--h:18px;--t:3.0s;--at:-0.4s;--x:-4vw;--r:-240deg"></span><span class="abertura-rosa v3 c2" style="left:13%;--w:22px;--h:30px;--t:3.7s;--at:-1.8s;--x:6vw;--r:340deg"></span><span class="abertura-rosa v1 c5" style="left:18%;--w:15px;--h:21px;--t:3.2s;--at:-0.9s;--x:-5vw;--r:260deg"></span><span class="abertura-rosa v2 c1" style="left:23%;--w:19px;--h:26px;--t:3.5s;--at:-0.2s;--x:4vw;--r:-320deg"></span><span class="abertura-rosa v3 c4" style="left:28%;--w:12px;--h:17px;--t:2.9s;--at:-1.5s;--x:-6vw;--r:220deg"></span><span class="abertura-rosa v1 c3" style="left:33%;--w:24px;--h:32px;--t:3.8s;--at:-0.7s;--x:5vw;--r:360deg"></span><span class="abertura-rosa v2 c2" style="left:38%;--w:14px;--h:19px;--t:3.1s;--at:-2.0s;--x:-4vw;--r:-260deg"></span><span class="abertura-rosa v3 c1" style="left:43%;--w:17px;--h:24px;--t:3.4s;--at:-0.5s;--x:6vw;--r:300deg"></span><span class="abertura-rosa v1 c5" style="left:47%;--w:12px;--h:16px;--t:2.8s;--at:-1.1s;--x:-5vw;--r:-220deg"></span><span class="abertura-rosa v2 c4" style="left:52%;--w:21px;--h:29px;--t:3.6s;--at:-1.6s;--x:4vw;--r:330deg"></span><span class="abertura-rosa v3 c3" style="left:56%;--w:15px;--h:20px;--t:3.2s;--at:-0.3s;--x:-6vw;--r:250deg"></span><span class="abertura-rosa v1 c2" style="left:61%;--w:18px;--h:25px;--t:3.5s;--at:-1.9s;--x:5vw;--r:-310deg"></span><span class="abertura-rosa v2 c1" style="left:65%;--w:13px;--h:18px;--t:3.0s;--at:-0.8s;--x:-4vw;--r:230deg"></span><span class="abertura-rosa v3 c5" style="left:70%;--w:23px;--h:31px;--t:3.7s;--at:-0.6s;--x:6vw;--r:350deg"></span><span class="abertura-rosa v1 c3" style="left:74%;--w:14px;--h:19px;--t:3.1s;--at:-1.4s;--x:-5vw;--r:-270deg"></span><span class="abertura-rosa v2 c4" style="left:79%;--w:19px;--h:26px;--t:3.4s;--at:-0.1s;--x:4vw;--r:290deg"></span><span class="abertura-rosa v3 c1" style="left:83%;--w:12px;--h:17px;--t:2.9s;--at:-1.7s;--x:-6vw;--r:-230deg"></span><span class="abertura-rosa v1 c5" style="left:87%;--w:20px;--h:28px;--t:3.6s;--at:-0.9s;--x:5vw;--r:320deg"></span><span class="abertura-rosa v2 c2" style="left:91%;--w:15px;--h:21px;--t:3.2s;--at:-0.4s;--x:-4vw;--r:260deg"></span><span class="abertura-rosa v3 c3" style="left:95%;--w:17px;--h:23px;--t:3.3s;--at:-1.3s;--x:-5vw;--r:-300deg"></span><span class="abertura-rosa v2 c4" style="left:6%;--w:11px;--h:15px;--t:2.7s;--at:-2.1s;--x:4vw;--r:210deg"></span><span class="abertura-rosa v1 c3" style="left:30%;--w:11px;--h:15px;--t:2.7s;--at:-0.6s;--x:-4vw;--r:-210deg"></span><span class="abertura-rosa v2 c1" style="left:49%;--w:11px;--h:15px;--t:2.8s;--at:-2.2s;--x:5vw;--r:240deg"></span><span class="abertura-rosa v3 c2" style="left:68%;--w:11px;--h:15px;--t:2.7s;--at:-1.0s;--x:-5vw;--r:-240deg"></span><span class="abertura-rosa v1 c1" style="left:85%;--w:11px;--h:15px;--t:2.8s;--at:-2.0s;--x:4vw;--r:220deg"></span><span class="abertura-rosa v3 c5" style="left:16%;--w:10px;--h:14px;--t:2.6s;--at:-0.3s;--x:3vw;--r:-200deg"></span><span class="abertura-rosa v1 c4" style="left:58%;--w:10px;--h:14px;--t:2.6s;--at:-1.8s;--x:-3vw;--r:200deg"></span>
 <div class="abertura-centro">
 <div class="abertura-flor-wrap"><img class="abertura-flor" src="flor-bella.svg" alt="" aria-hidden="true"></div>
 <div class="abertura-nome">BELLA AGENDA</div>
@@ -14,7 +15,7 @@
 <script>
 /* abertura sem atrasar ninguém: cliente logada, dona logada nesta
    aba, retorno do Google ou menos movimento = nem mostra. Senão, as
-   pétalas abrem e descobrem a página em 2,8s (o CSS já termina
+   pétalas de rosa caem e descobrem a página em 3,6s (o CSS já termina
    invisível) e toque/tecla pula na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
@@ -36,7 +37,7 @@
   if(!tela.isConnected)return;
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
- setTimeout(function(){tela.remove();},2900);
+ setTimeout(function(){tela.remove();},3700);
 })();
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
