@@ -102,6 +102,13 @@ npm test           # teste da API
     público para copiar/compartilhar, relatórios simples (7 dias/mês/
     próximos 7 dias, por serviço e por profissional, recebido x a
     receber), administração (só Nicolas) e criar outro salão.
+  - **Métricas do administrador (só agendamento):** na administração
+    do Perfil, total de agendamentos, hoje, semana (últimos 7 dias),
+    mês (desde o dia 1), concluídos, cancelados e fila de espera, no
+    geral e por salão, com o último login da dona de cada salão
+    (gravado ao entrar por senha, cadastro ou Google; conta antiga
+    mostra "ainda sem registro" até o próximo login). Nada de dinheiro
+    dos salões: o servidor nem seleciona coluna de valor nessa rota.
   - **Transferir salão (só administrador, igual ao MenuFlixx):** na
     administração do Perfil, botão "Transferir" em cada salão abre modal
     próprio (sem diálogo nativo) com resumo de quem para quem. A conta de

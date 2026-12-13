@@ -239,6 +239,68 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   r=await req(`/api/salons/${antigaSalon}/panel?today=${date}`,{headers:HAntiga});ok(r.status===403,'old owner cannot open transferred panel');
   r=await req('/api/salons/mine',{headers:HSara});ok(r.body.length===2,'sara now has both salons, only hers');
   r=await req('/api/admin/salons',{headers:H});ok(r.body.length>=2,'admin sees all salons');
+  // métricas do administrador: só agendamento, nada de dinheiro dos
+  // salões, com último login da dona por salão
+  r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'metricas@teste.com',password:'senha12345'})});
+  const tokMet=r.body.token,HMet={Authorization:'Bearer '+tokMet};
+  ok(r.status===200,'metrics owner account created');
+  r=await req('/api/salons',{method:'POST',headers:HMet,body:JSON.stringify({name:'Salão Métricas',slug:'salao-metricas'})});
+  const metSalon=r.body.id;ok(r.status===200,'metrics salon created');
+  r=await req(`/api/salons/${metSalon}/services`,{method:'POST',headers:HMet,body:JSON.stringify({name:'Corte',price:50,duration:60,category:'Cabelo'})});
+  const metSvc=r.body.id;ok(r.status===200,'metrics service created');
+  const metAppt=async(dia,hora,status)=>{
+   const rr=await req(`/api/salons/${metSalon}/appointments`,{method:'POST',headers:HMet,
+    body:JSON.stringify({service_id:metSvc,date:dia,time:hora,client_name:'Cliente Métrica',client_phone:'41999990000'})});
+   if(status)await req(`/api/salons/${metSalon}/appointments/${rr.body.id}/status`,
+    {method:'POST',headers:HMet,body:JSON.stringify({status})});
+   return rr;};
+  // "hoje" fixo da métrica: 2026-12-14 (segunda); semana desde 08, mês desde 01
+  ok((await metAppt('2026-12-14','09:00')).status===200,'metrics appt today confirmed');
+  ok((await metAppt('2026-12-14','10:00','concluido')).status===200,'metrics appt today completed');
+  ok((await metAppt('2026-12-14','11:00','cancelado')).status===200,'metrics appt today cancelled');
+  ok((await metAppt('2026-12-10','09:00')).status===200,'metrics appt in week');
+  ok((await metAppt('2026-12-02','09:00','concluido')).status===200,'metrics appt in month only');
+  ok((await metAppt('2026-11-25','09:00')).status===200,'metrics appt before month');
+  r=await req('/api/public/s/salao-metricas/waitlist',{method:'POST',body:JSON.stringify({service_id:metSvc,desired_date:date,client_name:'Fila Um',client_phone:'41988881111'})});
+  ok(r.status===200,'metrics waitlist first joins');
+  r=await req('/api/public/s/salao-metricas/waitlist',{method:'POST',body:JSON.stringify({service_id:metSvc,desired_date:date,client_name:'Fila Dois',client_phone:'41988882222'})});
+  ok(r.status===200,'metrics waitlist second joins');
+  r=await req(`/api/salons/${metSalon}/panel?today=${date}`,{headers:HMet});
+  const filaDois=r.body.waitlist.find(w=>w.client_name==='Fila Dois');
+  r=await req(`/api/salons/${metSalon}/waitlist/${filaDois.id}/status`,{method:'POST',headers:HMet,body:JSON.stringify({status:'chamada'})});
+  ok(r.status===200,'metrics waitlist second marked called');
+  r=await req('/api/admin/metrics?today=2026-12-14',{headers:HMet});
+  ok(r.status===403,'common owner cannot see admin metrics');
+  r=await req('/api/admin/metrics?today=2026-12-14');
+  ok(r.status===401,'admin metrics without login refused');
+  r=await req('/api/auth/login',{method:'POST',body:JSON.stringify({email:'metricas@teste.com',password:'senha12345'})});
+  ok(r.status===200,'metrics owner logs in again (last login recorded)');
+  r=await req('/api/admin/metrics?today=2026-12-14',{headers:H});
+  const met=r.body,metRow=(met.salons||[]).find(x=>x.slug==='salao-metricas');
+  ok(r.status===200&&met.today==='2026-12-14'&&met.week_from==='2026-12-08'&&met.month_from==='2026-12-01',
+   'admin metrics periods: today, last 7 days, month from day 1');
+  ok(!!metRow&&metRow.total===6&&metRow.hoje===2&&metRow.semana===3&&metRow.mes===4
+   &&metRow.concluidos===2&&metRow.cancelados===1,
+   'admin metrics per salon: total/today/week/month/completed/cancelled');
+  ok(!!metRow&&metRow.fila===2&&metRow.fila_aguardando===1&&metRow.fila_chamada===1,
+   'admin metrics per salon: waitlist waiting + called');
+  ok(['total','hoje','semana','mes','concluidos','cancelados','fila'].every(k=>
+   met[k]===met.salons.reduce((t,x)=>t+x[k],0)),'admin metrics totals sum the salons');
+  ok(!/cents|price|paid|revenue|money|R\$/i.test(JSON.stringify(met)),
+   'admin metrics carry no money field at all');
+  ok(!!metRow&&metRow.owner_email==='metricas@teste.com'&&!!metRow.owner_last_login_at
+   &&Date.now()-Date.parse(metRow.owner_last_login_at)<10*60e3,
+   'admin metrics show owner last login per salon');
+  r=await req('/api/admin/salons',{headers:H});
+  ok(!!r.body.find(x=>x.slug==='salao-metricas').owner_last_login_at,
+   'admin salon list also shows owner last login');
+  const dashMet=await (await fetch(base+'/dashboard.html')).text();
+  const trechoMet=dashMet.slice(dashMet.indexOf('function adminMetricsHtml'),dashMet.indexOf('function perfilHtml'));
+  ok(dashMet.includes('/api/admin/metrics')&&trechoMet.includes('Agendamentos na plataforma')
+   &&trechoMet.includes('Fila de espera')&&trechoMet.includes('Por salão')
+   &&dashMet.includes('dona entrou por último')&&dashMet.includes('sem entrar há')
+   &&!trechoMet.includes('money(')&&!trechoMet.includes('R$'),
+   'dashboard admin metrics ui: scheduling only, last login, no money');
 
   // pacotes de exemplo + whatsapp flutuante + pacotes na página da cliente
   r=await req('/api/public/s/sa-natural-beauty');

@@ -32,7 +32,7 @@
    (localStorage) é apagado e nunca basta para abrir o painel. */
 try{localStorage.removeItem('ba_token');}catch{}
 const token=sessionStorage.getItem('ba_token');
-let me=null,salons=[],salon=null,panel=null,adminSalons=null;
+let me=null,salons=[],salon=null,panel=null,adminSalons=null,adminMetrics=null;
 let tab='inicio',agendaFilter='hoje',agendaMode='lista',tableStatus='todos',tableQuery='',clientQuery='',reportPeriod='month',editingService=null,editingProf=null,editingPackage=null;
 let transferSalon=null,flashMsg='',editingCoupon=null,editingVoucher=null;
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -60,7 +60,8 @@ async function sair(){try{await api('/api/auth/logout',{method:'POST',body:'{}'}
 async function load(keepTab){
  if(!token){sairParaLogin();return;}
  try{me=await api('/api/auth/me');salons=await api('/api/salons/mine');
-  if(me.role==='admin')adminSalons=await api('/api/admin/salons').catch(()=>null);
+  if(me.role==='admin'){adminSalons=await api('/api/admin/salons').catch(()=>null);
+   adminMetrics=await api('/api/admin/metrics?today='+todayIso()).catch(()=>null);}
   if(!salon||!salons.some(s=>s.id===salon.id))salon=salons[0]||null;
   else salon=salons.find(s=>s.id===salon.id);
   panel=salon?await api(`/api/salons/${salon.id}/panel?today=${todayIso()}`):null;
@@ -644,13 +645,52 @@ function reportsHtml(){const r=panel.reports[reportPeriod];
  (cupons ${money(r.coupon_discount_cents||0)} · vale-presente ${money(r.voucher_cents||0)}) sobre ${money(r.original_cents||r.total_cents)} sem desconto.</p>`:''}
  <h3>Por serviço</h3>${bars(r.by_service,maxS)}
  <h3>Por profissional</h3>${bars(r.by_professional,maxP)}`,false,'perfil');}
+/* último login da dona no painel, em palavras: hoje/ontem/há X dias.
+   Conta antiga sem registro diz isso, sem inventar data. */
+function ultimoLoginHtml(iso){
+ if(!iso)return '<span class="badge off">dona ainda sem registro de login</span>';
+ const d=new Date(iso);if(isNaN(d))return '<span class="badge off">dona ainda sem registro de login</span>';
+ const hora=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ const dia=isoLocal(d),hoje=todayIso();
+ const dias=Math.round((new Date(hoje+'T12:00:00')-new Date(dia+'T12:00:00'))/864e5);
+ const quando=dias<=0?'hoje às '+hora:dias===1?'ontem às '+hora
+  :dias<=30?'há '+dias+' dias':'em '+dia.split('-').reverse().join('/');
+ const selo=dias>=14?' <span class="badge st-pendente">sem entrar há '+dias+' dias</span>':'';
+ return 'dona entrou por último '+quando+selo;}
+/* métricas do administrador: só agendamento, nada de dinheiro dos
+   salões — total, hoje, semana, mês, concluídos, cancelados, fila,
+   por salão com o último login da dona. Números rolam, barras nas
+   cores da página, sem peso novo. */
+function adminMetricsHtml(){
+ if(!adminMetrics)return '';
+ const m=adminMetrics,max=Math.max(1,...m.salons.map(x=>x.total));
+ const stat=(rotulo,chave,valor,sub)=>`<div class="stat"><small>${rotulo}</small><b>${rollInt(chave,valor)}</b>${sub?`<span class="sub">${sub}</span>`:''}</div>`;
+ return `<h3>📅 Agendamentos na plataforma</h3>
+ <div class="stats" style="margin:0">
+ ${stat('Total','adm-total',m.total,'todos os registros')}
+ ${stat('Hoje','adm-hoje',m.hoje,'sem os cancelados')}
+ ${stat('Semana','adm-semana',m.semana,'últimos 7 dias')}
+ ${stat('Mês','adm-mes',m.mes,'desde o dia 1')}
+ ${stat('Concluídos','adm-concluidos',m.concluidos,'')}
+ ${stat('Cancelados','adm-cancelados',m.cancelados,'')}
+ ${stat('Fila de espera','adm-fila',m.fila,m.fila_aguardando+' aguardando · '+m.fila_chamada+' chamada(s)')}
+ ${stat('Salões','adm-saloes',m.salons.length,'na plataforma')}
+ </div>
+ <h3>Por salão</h3>
+ ${m.salons.map((x,i)=>`<div class="bar-row" style="--i:${i}"><span><b>${esc(x.name)}</b><br>
+ <span class="muted">hoje ${x.hoje} · semana ${x.semana} · mês ${x.mes} · concluídos ${x.concluidos} · cancelados ${x.cancelados} · fila ${x.fila}<br>${ultimoLoginHtml(x.owner_last_login_at)}</span></span>
+ <span class="muted">${x.total} agendamento(s)</span>
+ <span class="bar"><i style="width:${Math.round(x.total/max*100)}%"></i></span></div>`).join('')
+ ||'<p class="muted">Nenhum salão ainda.</p>'}`;}
 function perfilHtml(){
  let adminHtml='';
  if(me.role==='admin'&&adminSalons){
   adminHtml=secaoHtml('perfil-administracao','👑 Administração',
-   `${adminSalons.length} salão(ões) na plataforma`,`
+   `${adminSalons.length} salão(ões) na plataforma${adminMetrics?' · '+adminMetrics.total+' agendamento(s) · '+adminMetrics.hoje+' hoje':''}`,`
+  ${adminMetricsHtml()}
+  <h3>Salões</h3>
   ${flashMsg?`<p class="ok">${esc(flashMsg)}</p>`:''}
-  ${adminSalons.map(s=>`<p><b>${esc(s.name)}</b> <span class="muted">/${esc(s.slug)} · dono: ${esc(s.owner_email)} · ${s.appointments} agendamento(s)</span><br>
+  ${adminSalons.map(s=>`<p><b>${esc(s.name)}</b> <span class="muted">/${esc(s.slug)} · dono: ${esc(s.owner_email)} · ${s.appointments} agendamento(s)<br>${ultimoLoginHtml(s.owner_last_login_at)}</span><br>
   <a class="btn small ghost" href="/salao.html?r=${esc(s.slug)}" target="_blank" rel="noopener">Ver página</a>
   <button class="btn small" onclick="openTransfer(${s.id})">Transferir</button>
   <button class="btn small ghost" onclick="blockSalon(${s.id},${s.blocked?0:1})">${s.blocked?'Desbloquear':'Bloquear'}</button></p>`).join('')}`,

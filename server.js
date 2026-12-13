@@ -112,6 +112,10 @@ for(const tbl of ['users','customers']){
 // antigos daquela conta morrem no servidor, mesmo copiados.
 for(const tbl of ['users','customers']){
  try{db.exec(`ALTER TABLE ${tbl} ADD COLUMN session_version INTEGER DEFAULT 0`)}catch(e){}}
+// último login da dona no painel: o administrador vê por salão se as
+// donas estão usando. Conta antiga fica vazia (sem registro) até o
+// próximo login — nunca inventa uma data que não aconteceu.
+try{db.exec("ALTER TABLE users ADD COLUMN last_login_at TEXT DEFAULT ''")}catch(e){}
 // fechamento de caixa do dia: foto dos totais no momento de fechar
 // avaliações reais: uma por agendamento concluído, nunca inventadas
 db.exec(`CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,appointment_id INTEGER UNIQUE NOT NULL,rating INTEGER NOT NULL,comment TEXT DEFAULT '',display_name TEXT DEFAULT 'Cliente',created TEXT DEFAULT (datetime('now')))`);
@@ -427,6 +431,8 @@ function reviewsSummary(salonId){
 const couponOut=c=>({...c,remaining_uses:c.max_uses==null?null:Math.max(0,c.max_uses-c.used_count)});
 const voucherOut=v=>({...v,used_cents:v.amount_cents-v.balance_cents,
  uses:db.prepare('SELECT amount_cents,reversed,created,appointment_id FROM gift_voucher_uses WHERE voucher_id=? ORDER BY id').all(v.id)});
+const marcarUltimoLoginDona=id=>{try{db.prepare('UPDATE users SET last_login_at=? WHERE id=?')
+ .run(new Date().toISOString(),id);}catch{}};
 app.get('/api/health',(req,res)=>res.json({ok:true,app:'bella-agenda'}));
 app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3)){logEvento('cadastro_dona_limitado',{ip:req.ip});return res.status(429).json({error:'Muitas tentativas. Aguarde.'});}
  if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
@@ -442,6 +448,7 @@ app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3)){l
   return res.status(400).json({error:'Não foi possível criar a conta com esses dados.'});}
  const r=db.prepare("INSERT INTO users(email,pass,role,terms_accepted_at,terms_version) VALUES(?,?,'owner',?,?)").run(email,bcrypt.hashSync(pass,10),aceiteAgora(),TERMOS_VERSAO);
  const u=db.prepare('SELECT * FROM users WHERE id=?').get(Number(r.lastInsertRowid));
+ marcarUltimoLoginDona(u.id);
  logEvento('cadastro_dona',{ip:req.ip,user_id:u.id,email});
  res.json({token:signOwner(u),email,role:'owner'});});
 app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toLowerCase();
@@ -452,6 +459,7 @@ app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toL
  const ok=!!(u&&u.pass&&pass.length<=128&&bcrypt.compareSync(pass,u.pass));
  if(!ok){logEvento('login_dona_falha',{ip:req.ip,email});
   return res.status(401).json({error:'E-mail ou senha incorretos.'});}
+ marcarUltimoLoginDona(u.id);
  logEvento('login_dona',{ip:req.ip,user_id:u.id,email,admin:isAdminUser(u)});
  res.json({token:signOwner(u),email:u.email,role:isAdminUser(u)?'admin':'owner'});});
 app.get('/api/auth/me',auth,(req,res)=>{
@@ -551,7 +559,7 @@ function googleAccount(para,profile){
     u=db.prepare('SELECT * FROM users WHERE id=?').get(Number(r.lastInsertRowid));
    }catch{u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
     if(!u||!googleLink('users',u,sub))return null;}}
-  registrarAceiteGoogle('users',u.id);
+  registrarAceiteGoogle('users',u.id);marcarUltimoLoginDona(u.id);
   return {token:signOwner(u),tipo:'dona'};}
  let c=db.prepare('SELECT * FROM customers WHERE google_sub=?').get(sub);
  if(!c){
@@ -562,7 +570,7 @@ function googleAccount(para,profile){
  // e-mail já é de uma dona: entra na conta dela mesma, sem duplicar
  // como cliente (a página do salão reconhece a dona daquele salão)
  let u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
- if(u){if(!googleLink('users',u,sub))return null;registrarAceiteGoogle('users',u.id);return {token:signOwner(u),tipo:'dona'};}
+ if(u){if(!googleLink('users',u,sub))return null;registrarAceiteGoogle('users',u.id);marcarUltimoLoginDona(u.id);return {token:signOwner(u),tipo:'dona'};}
  try{
   const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday,google_sub) VALUES(?,?,?,?,?,?)')
    .run(email,'',name,'','',sub);
@@ -1135,7 +1143,37 @@ app.post('/api/salons/:id/appointments/:aid/payment',auth,(req,res)=>{const s=ow
  db.prepare('UPDATE appointments SET payment_status=?,payment_method=?,paid_cents=?,paid_at=? WHERE id=?')
  .run(status,status==='pago'?method:'',paid,status==='pago'?new Date().toISOString():'',a.id);
  res.json({ok:true,payment_status:status,payment_method:status==='pago'?method:'',paid_cents:paid});});
-app.get('/api/admin/salons',admin,(req,res)=>res.json(db.prepare(`SELECT s.*,u.email owner_email,(SELECT COUNT(*) FROM appointments a WHERE a.salon_id=s.id) appointments FROM salons s JOIN users u ON u.id=s.owner_id ORDER BY s.id`).all()));
+app.get('/api/admin/salons',admin,(req,res)=>res.json(db.prepare(`SELECT s.*,u.email owner_email,u.last_login_at owner_last_login_at,(SELECT COUNT(*) FROM appointments a WHERE a.salon_id=s.id) appointments FROM salons s JOIN users u ON u.id=s.owner_id ORDER BY s.id`).all()));
+// métricas da plataforma para o administrador: SÓ agendamento —
+// total, hoje, semana (últimos 7 dias), mês (desde o dia 1),
+// concluídos, cancelados e fila de espera, no geral e por salão,
+// com o último login da dona de cada salão. Nenhuma coluna de
+// dinheiro é selecionada: o administrador não vê caixa dos salões.
+// "today" vem do aparelho do administrador (fuso dele), como no painel.
+app.get('/api/admin/metrics',admin,(req,res)=>{
+ const today=/^\d{4}-\d{2}-\d{2}$/.test(req.query.today||'')?req.query.today:new Date().toISOString().slice(0,10);
+ const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+ const weekFrom=addDays(today,-6),monthFrom=today.slice(0,8)+'01';
+ const salons=db.prepare(`SELECT s.id,s.name,s.slug,u.email owner_email,
+  u.last_login_at owner_last_login_at,
+  COUNT(a.id) total,
+  COALESCE(SUM(a.date=? AND a.status!='cancelado'),0) hoje,
+  COALESCE(SUM(a.date BETWEEN ? AND ? AND a.status!='cancelado'),0) semana,
+  COALESCE(SUM(a.date BETWEEN ? AND ? AND a.status!='cancelado'),0) mes,
+  COALESCE(SUM(a.status='concluido'),0) concluidos,
+  COALESCE(SUM(a.status='cancelado'),0) cancelados,
+  (SELECT COUNT(*) FROM waitlist w WHERE w.salon_id=s.id AND w.status IN ('aguardando','chamada')) fila,
+  (SELECT COUNT(*) FROM waitlist w WHERE w.salon_id=s.id AND w.status='aguardando') fila_aguardando,
+  (SELECT COUNT(*) FROM waitlist w WHERE w.salon_id=s.id AND w.status='chamada') fila_chamada
+  FROM salons s JOIN users u ON u.id=s.owner_id
+  LEFT JOIN appointments a ON a.salon_id=s.id
+  GROUP BY s.id ORDER BY total DESC,s.name`).all(today,weekFrom,today,monthFrom,today);
+ const soma=k=>salons.reduce((t,x)=>t+(x[k]||0),0);
+ res.json({today,week_from:weekFrom,month_from:monthFrom,
+  total:soma('total'),hoje:soma('hoje'),semana:soma('semana'),mes:soma('mes'),
+  concluidos:soma('concluidos'),cancelados:soma('cancelados'),
+  fila:soma('fila'),fila_aguardando:soma('fila_aguardando'),fila_chamada:soma('fila_chamada'),
+  salons});});
 app.post('/api/admin/salons/:id/block',admin,(req,res)=>{
  db.prepare('UPDATE salons SET blocked=? WHERE id=?').run(req.body.blocked?1:0,req.params.id);
  logEvento('admin_bloqueio',{ip:req.ip,user_id:req.user.id,salon_id:+req.params.id||req.params.id,blocked:!!req.body.blocked});
