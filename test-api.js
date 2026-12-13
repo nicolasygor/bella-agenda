@@ -482,48 +482,48 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const authCli=paginas['auth.html'];
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
-  // tela de abertura (dona e cliente): como as bolhas do
-  // exemplo, mas com pétalas — tela cheia de pétalas soltas de
-  // rosa (64), em muitos tamanhos, espalhadas por todo lado,
-  // flutuando e girando, depois se espalhando e descobrindo a
-  // página atrás, com a corujinha mascote rosa/lilás (avatar
-  // gerada recortada) pulando, balançando, inclinando como
-  // acenando, piscando e sorrindo, e nome em vinho sobre
-  // fundo claro creme/rosa no centro.
-  // Leve: pétalas simples de cor lisa, só transform e opacity
-  // — nada de efeito pesado, brilho, faísca ou letra por letra,
-  // que travava no celular. Suave e sofisticada, sem mola/salto
-  // (3,8s); toque ou tecla pula sem acionar o que está atrás;
-  // quem já entrou, retorno do Google e menos movimento nem
-  // veem; sem JS termina invisível e sem pegar toque, nunca
-  // trava a página atrás. A mesma corujinha é a logo onde
-  // a flor aparecia (corujinha-bella.webp).
+  // tela de abertura (dona e cliente): sem pétalas, só a
+  // corujinha mascote rosa/lilás em 3D e o nome em vinho
+  // sobre fundo claro creme/rosa. Ela vira de um lado pro
+  // outro (rotateY), inclina (rotateX), avança/recua
+  // (translateZ), pula com squash, pisca e sorri; depois o
+  // fundo claro desvanece e descobre a página atrás.
+  // Profundidade com perspectiva, camada atrás e sombra no
+  // chão, animando só transform e opacity — leve no celular,
+  // sem efeito pesado, brilho, faísca ou letra por letra.
+  // Suave (3,8s); toque ou tecla pula sem acionar o que está
+  // atrás; quem já entrou, retorno do Google e menos
+  // movimento nem veem; sem JS termina invisível e sem pegar
+  // toque. A mesma corujinha é a logo onde a flor aparecia
+  // (corujinha-bella.webp).
   const aberturaCss=cssCli.slice(cssCli.indexOf('tela de abertura'),
    cssCli.indexOf('.entry-title'));
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
    &&cssCli.includes('animation:aberturaTela 3.8s var(--ease) both')
    &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;background:#fdf0e9')
    &&cssCli.includes('animation:aberturaFundo 3.8s var(--ease) both')
-   &&cssCli.includes('.abertura-rosa{position:absolute;z-index:1;width:var(--w);height:var(--h)')
-   &&cssCli.includes('border-radius:88% 7px 88% 7px')
-   &&cssCli.includes('.abertura-rosa.v1{animation-name:aberturaRosaA}')
-   &&cssCli.includes('.abertura-rosa.v2{animation-name:aberturaRosaB}')
-   &&cssCli.includes('.abertura-rosa.v3{animation-name:aberturaRosaC}')
-   &&cssCli.includes('.abertura-rosa.v4{animation-name:aberturaRosaD}')
-   &&cssCli.includes('.abertura-rosa.frente{z-index:3}')
-   &&cssCli.includes('translate3d(var(--sx),var(--sy),0)')
-   &&!aberturaCss.includes('top:-9vh')
-   &&!aberturaCss.includes('118vh')
-   &&cssCli.includes('animation:aberturaCorujinha 3.8s var(--ease) both')
+   &&!cssCli.includes('.abertura-rosa')
+   &&!cssCli.includes('@keyframes aberturaRosa')
+   &&!aberturaCss.includes('pétala')
+   &&cssCli.includes('perspective:900px')
+   &&cssCli.includes('transform-style:preserve-3d')
+   &&cssCli.includes('animation:aberturaCorujinha 3.8s cubic-bezier(.45,.05,.55,.95) both')
+   &&cssCli.includes('rotateY(-42deg)')&&cssCli.includes('rotateY(30deg)')
+   &&cssCli.includes('rotateX(14deg)')&&cssCli.includes('translate3d(12px,-12px,36px)')
+   &&cssCli.includes('.abertura-corujinha-wrap::before')
+   &&cssCli.includes('background:url("corujinha-bella.webp") center/contain no-repeat')
+   &&cssCli.includes('.abertura-corujinha-wrap::after')
+   &&cssCli.includes('@keyframes corujinhaProfundidade')
+   &&cssCli.includes('@keyframes corujinhaImagem')
+   &&cssCli.includes('@keyframes corujinhaSombra')
    &&cssCli.includes('@keyframes corujinhaPisca')
    &&cssCli.includes('@keyframes corujinhaSorriso')
    &&cssCli.includes('.corujinha-palpebra.esq{left:24.8%}')
    &&cssCli.includes('animation:aberturaNome 3.8s var(--ease) both')
    &&cssCli.includes('color:var(--vinho-escuro);white-space:nowrap')
-   &&(aberturaCss.match(/@keyframes/g)||[]).length===11
+   &&(aberturaCss.match(/@keyframes/g)||[]).length===10
    &&!aberturaCss.includes('filter:')
    &&!aberturaCss.includes('clip-path')
-   &&!aberturaCss.includes('gradient')
    &&!aberturaCss.includes('elastico')
    &&!aberturaCss.includes('will-change')
    &&!cssCli.includes('@keyframes aberturaPetala{')
@@ -533,15 +533,15 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&!cssCli.includes('@keyframes aberturaArco')
    &&!cssCli.includes('@keyframes aberturaCirculo')
    &&!cssCli.includes('@keyframes aberturaRespira')
-   &&cssCli.includes('100%{opacity:0;visibility:hidden;pointer-events:none}')
+   &&cssCli.includes('100%{opacity:1;visibility:hidden;pointer-events:none}')
    &&cssCli.includes('.abertura{display:none!important}')
    &&cssCli.includes('.logo-corujinha{width:30px'),
-   'loose rose petals opening: light background, owl mascot bounces/sways/waves/blinks/smiles, petals reveal, transform/opacity only, reduced-motion off');
+   '3D owl mascot opening: no petals, light background, turns/bounces/blinks/smiles, depth+shadow, transform/opacity only, reduced-motion off');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
    &&authCli.includes('<span class="abertura-fundo"></span>')
    &&salaoCli.includes('<span class="abertura-fundo"></span>')
-   &&(authCli.match(/class="abertura-rosa v[1-4] c[1-6]( frente)?"/g)||[]).length===64
-   &&(salaoCli.match(/class="abertura-rosa v[1-4] c[1-6]( frente)?"/g)||[]).length===64
+   &&!authCli.includes('abertura-rosa')&&!salaoCli.includes('abertura-rosa')
+   &&!authCli.includes('pétalas')&&!salaoCli.includes('pétalas')
    &&!authCli.includes('abertura-petala')&&!salaoCli.includes('abertura-petala')
    &&authCli.includes('<img class="abertura-corujinha" src="corujinha-bella.webp"')
    &&salaoCli.includes('<img class="abertura-corujinha" src="corujinha-bella.webp"')
@@ -565,7 +565,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&authCli.includes("addEventListener('keydown'")
    &&salaoCli.includes("addEventListener('keydown'")
    &&authCli.includes('},3900);')&&salaoCli.includes('},3900);'),
-   'loose petals opening on owner+client, skipped when logged in/google/reduced, tap/key skips');
+   '3D owl opening on owner+client, no petals, skipped when logged in/google/reduced, tap/key skips');
   const corujinhaLogo=Buffer.from(await (await fetch(base+'/corujinha-bella.webp')).arrayBuffer());
   const privLogo=await (await fetch(base+'/privacidade.html')).text();
   const termosLogo=await (await fetch(base+'/termos.html')).text();
