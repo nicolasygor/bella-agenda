@@ -732,7 +732,11 @@ app.get('/api/salons/mine',auth,(req,res)=>{const salons=db.prepare('SELECT * FR
  res.json(salons.map(s=>s.blocked&&!isAdminUser(req.user)
   ?{id:s.id,name:s.name,slug:s.slug,blocked:1,services:[],professionals:[],packages:[],hero_videos:[]}
   :{...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)}));});
-app.post('/api/salons',auth,(req,res)=>{const name=clean(req.body.name,100),slug=slugify(req.body.slug||name);
+// criar salão é só do administrador por enquanto: a dona comum não
+// cria (senão cria vários); o admin cria e transfere para a conta dela
+app.post('/api/salons',auth,(req,res)=>{
+ if(!isAdminUser(req.user))return res.status(403).json({error:'Só o administrador pode criar salão por enquanto.'});
+ const name=clean(req.body.name,100),slug=slugify(req.body.slug||name);
  if(!name||!slug)return res.status(400).json({error:'Informe o nome do salão.'});
  if(db.prepare('SELECT id FROM salons WHERE slug=?').get(slug))return res.status(400).json({error:'Esse endereço já está em uso, escolha outro.'});
  const instagram=normalizeInstagram(req.body.instagram);

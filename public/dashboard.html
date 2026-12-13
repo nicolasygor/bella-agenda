@@ -277,7 +277,7 @@ function inicioHtml(){const s=panel.summary,f=panel.cashflow;
  <h3>Entradas dos últimos 14 dias</h3>
  <div class="flow">${f.days.map((d,i)=>`<div class="col" style="--i:${i}" title="${fmtDate(d.date)}: ${money(d.paid_cents)}">
  <i style="height:${Math.max(3,Math.round(d.paid_cents/maxDay*86))}%"></i>
- <small>${d.date.slice(8)}/${d.date.slice(5,7)}</small></div>`).join('')}</div>
+ <small>${d.date.slice(8)}</small></div>`).join('')}</div>
  <p class="muted">Pix ${money(f.by_method.pix)} · Cartão ${money(f.by_method.cartao)} · Dinheiro ${money(f.by_method.dinheiro)}</p>
  <p class="muted">O pagamento é registrado por você ao marcar “pago” no agendamento. Cobrança online da cliente fica para depois, com a sua conta.</p></div>
  ${waitlistHtml()}
@@ -759,22 +759,28 @@ function perfilHtml(){
  +secaoHtml('perfil-link','↗ Link do seu salão',
   esc(salonPublicLink()),linkInnerHtml(),false,'perfil')
  +reportsHtml():'';
- return `<h2>Perfil</h2>
- <p class="muted">Toque no título de cada bloco para abrir ou minimizar. Do jeito que você deixar, fica guardado neste aparelho.</p>
- ${visual}${adminHtml}`
- +secaoHtml('perfil-criar-salao',salon?'＋ Criar outro salão':'＋ Criar salão',
-  salon?`${salons.length} salão(ões) nesta conta`:'comece criando o seu salão',`
+ /* criar salão é só do administrador por enquanto: a dona comum não
+    vê o bloco (o servidor também recusa). Sem salão ainda, ela vê o
+    aviso para falar com o administrador, sem tela morta. */
+ const criarHtml=me.role==='admin'
+  ?secaoHtml('perfil-criar-salao',salon?'＋ Criar outro salão':'＋ Criar salão',
+   salon?`${salons.length} salão(ões) nesta conta`:'comece criando o seu salão',`
  <label>Nome do salão</label><input id="sname" placeholder="Ex.: Studio da Ana">
  <label>Endereço na web</label><input id="sslug" placeholder="studio-da-ana">
  <button class="btn" onclick="createSalon()">Criar salão</button><p class="err" id="err"></p>`,
-  !salon,'perfil')
+   !salon,'perfil')
+  :(!salon?`<div class="panel" role="alert"><h2>Seu salão ainda não foi criado</h2>
+ <p class="muted">Quem cria o salão é o administrador do Bella Agenda. Fale com ele para criar o seu e passar para a sua conta — depois é só entrar aqui que o painel abre.</p></div>`:'');
+ return `<h2>Perfil</h2>
+ <p class="muted">Toque no título de cada bloco para abrir ou minimizar. Do jeito que você deixar, fica guardado neste aparelho.</p>
+ ${visual}${adminHtml}${criarHtml}`
  +secaoHtml('perfil-conta','♡ Sua conta',
   `${esc(me.email)}${me.role==='admin'?' · administrador':''}`,`
  <p class="muted">${esc(me.email)}${me.role==='admin'?' · administrador':''}</p>
  <p class="muted"><a href="termos.html" target="_blank" rel="noopener">Termos de uso</a> · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
  <button class="btn ghost" onclick="sair()">Sair</button>`,
   false,'perfil');}
-async function createSalon(){try{const novo=await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});
+async function createSalon(){if(!me||me.role!=='admin')return;try{const novo=await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});
  salon=novo&&novo.id?{id:novo.id}:null;tab='inicio';await load(true);
  toastAviso('Salão criado ✓ Cadastre serviços e profissionais para começar.');}catch(e){$('err').textContent=e.message;}}
 async function uploadPhoto(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);

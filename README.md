@@ -91,7 +91,8 @@ npm test           # teste da API
     funcionamento com dias da semana e **folgas** (salão inteiro ou por
     profissional — bloqueia a disponibilidade).
   - **Perfil:** cada bloco da área (visual do salão, vídeos de fundo,
-    link do salão, relatórios, administração, criar salão e sua conta)
+    link do salão, relatórios, administração, criar salão — só
+    administrador — e sua conta)
     **minimiza e expande tocando no título**, igual a Serviços — setinha,
     resumo embaixo do nome, transição suave, tela abre limpa (tudo
     minimizado na primeira vez) e a escolha fica guardada no aparelho,
@@ -101,7 +102,8 @@ npm test           # teste da API
     endereço, WhatsApp, Instagram), vídeos de fundo tipo story, link
     público para copiar/compartilhar, relatórios simples (7 dias/mês/
     próximos 7 dias, por serviço e por profissional, recebido x a
-    receber), administração (só Nicolas) e criar outro salão.
+    receber), administração (só Nicolas) e criar outro salão (só
+    administrador).
   - **Métricas do administrador (só agendamento):** na administração
     do Perfil, total de agendamentos, hoje, semana (últimos 7 dias),
     mês (desde o dia 1), concluídos, cancelados e fila de espera, no
@@ -117,6 +119,11 @@ npm test           # teste da API
     Só o dono muda: serviços, profissionais, agendamentos, clientes,
     relatórios e fotos acompanham o salão; o dono antigo perde o acesso
     de dono e o administrador continua vendo todos.
+  - **Criar salão (só administrador):** a dona comum não vê o bloco
+    "Criar outro salão" no Perfil e o servidor recusa `POST /api/salons`
+    para quem não é administrador (403) — senão ela cria vários. O
+    administrador cria e transfere para a conta da dona; dona ainda sem
+    salão vê o aviso para falar com o administrador.
   - **Bloquear salão (só administrador):** botão "Bloquear" na
     administração vale de verdade — a dona não entra no painel daquele
     salão (vê só o aviso para regularizar, dados guardados) e a página

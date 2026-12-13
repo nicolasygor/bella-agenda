@@ -232,7 +232,13 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'antiga@teste.com',password:'senha12345'})});
   const tokAntiga=r.body.token,HAntiga={Authorization:'Bearer '+tokAntiga};
   r=await req('/api/salons',{method:'POST',headers:HAntiga,body:JSON.stringify({name:'Salão da Antiga',slug:'salao-da-antiga'})});
-  const antigaSalon=r.body.id;ok(r.status===200,'old owner creates salon');
+  ok(r.status===403&&/administrador/.test(r.body.error),'common owner cannot create salon, only admin');
+  r=await req('/api/salons',{method:'POST',body:JSON.stringify({name:'Sem Login',slug:'sem-login'})});
+  ok(r.status===401,'create salon without login refused');
+  r=await req('/api/salons',{method:'POST',headers:H,body:JSON.stringify({name:'Salão da Antiga',slug:'salao-da-antiga'})});
+  const antigaSalon=r.body.id;ok(r.status===200,'admin creates salon');
+  r=await req(`/api/admin/salons/${antigaSalon}/transfer`,{method:'POST',headers:H,body:JSON.stringify({email:'antiga@teste.com'})});
+  ok(r.status===200&&r.body.to_email==='antiga@teste.com','admin transfers created salon to its owner');
   r=await req(`/api/admin/salons/${antigaSalon}/transfer`,{method:'POST',headers:H,body:JSON.stringify({email:'sara@teste.com'})});
   ok(r.status===200&&r.body.from_email==='antiga@teste.com','admin transfers old owner salon');
   r=await req('/api/salons/mine',{headers:HAntiga});ok(r.body.length===0,'old owner no longer has salon');
@@ -244,8 +250,10 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'metricas@teste.com',password:'senha12345'})});
   const tokMet=r.body.token,HMet={Authorization:'Bearer '+tokMet};
   ok(r.status===200,'metrics owner account created');
-  r=await req('/api/salons',{method:'POST',headers:HMet,body:JSON.stringify({name:'Salão Métricas',slug:'salao-metricas'})});
-  const metSalon=r.body.id;ok(r.status===200,'metrics salon created');
+  r=await req('/api/salons',{method:'POST',headers:H,body:JSON.stringify({name:'Salão Métricas',slug:'salao-metricas'})});
+  const metSalon=r.body.id;ok(r.status===200,'metrics salon created by admin');
+  r=await req(`/api/admin/salons/${metSalon}/transfer`,{method:'POST',headers:H,body:JSON.stringify({email:'metricas@teste.com'})});
+  ok(r.status===200,'metrics salon transferred to its owner');
   r=await req(`/api/salons/${metSalon}/services`,{method:'POST',headers:HMet,body:JSON.stringify({name:'Corte',price:50,duration:60,category:'Cabelo'})});
   const metSvc=r.body.id;ok(r.status===200,'metrics service created');
   const metAppt=async(dia,hora,status)=>{
@@ -304,8 +312,10 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
 
   // bloqueio do administrador vale de verdade: dona fora do painel
   // daquele salão, página pública fechada, admin vendo tudo, nada apagado
-  r=await req('/api/salons',{method:'POST',headers:HMet,body:JSON.stringify({name:'Salão Livre',slug:'salao-livre'})});
-  const livreSalon=r.body.id;ok(r.status===200,'second salon for same owner created');
+  r=await req('/api/salons',{method:'POST',headers:H,body:JSON.stringify({name:'Salão Livre',slug:'salao-livre'})});
+  const livreSalon=r.body.id;ok(r.status===200,'second salon created by admin');
+  r=await req(`/api/admin/salons/${livreSalon}/transfer`,{method:'POST',headers:H,body:JSON.stringify({email:'metricas@teste.com'})});
+  ok(r.status===200,'second salon transferred to same owner');
   r=await req('/api/public/s/salao-metricas/book',{method:'POST',body:JSON.stringify({service_id:metSvc,date,time:'13:00',client_name:'Cliente Bloqueio',client_phone:'41999991111'})});
   ok(r.status===200&&r.body.token,'public booking before block');const bloqueioAppt=r.body;
   r=await req(`/api/admin/salons/${metSalon}/block`,{method:'POST',headers:HMet,body:JSON.stringify({blocked:1})});
@@ -1513,6 +1523,12 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
 
   // ---- cota de upload por salão + segredo forte em produção ----
   const db4=path.join(os.tmpdir(),'bella-test-quota-'+Date.now()+'.db');
+  // conta admin pré-existente semeada (cadastro por senha dela é travado)
+  const seedDb4=new DatabaseSync(db4);
+  seedDb4.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,role TEXT DEFAULT 'owner',created TEXT DEFAULT (datetime('now')));`);
+  seedDb4.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)')
+   .run('admin4@teste.com',require('bcryptjs').hashSync('senha12345',10),'owner');
+  seedDb4.close();
   const up4=path.join(os.tmpdir(),'bella-test-uploads-'+Date.now());
   const PORT4=3482,base4=`http://127.0.0.1:${PORT4}`;
   const srv4=spawn('node',['server.js'],{cwd:__dirname,stdio:'ignore',env:{...process.env,
@@ -1527,8 +1543,13 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    r=await req4('/api/health');ok(r.status===200,'production with strong SESSION_SECRET starts');
    r=await req4('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'dona4@teste.com',password:'senha12345'})});
    const H4={Authorization:'Bearer '+r.body.token};
-   r=await req4('/api/salons',{method:'POST',headers:H4,body:JSON.stringify({name:'Salão Cota',slug:'salao-cota'})});
-   const sid4=r.body.id;ok(r.status===200,'quota salon created');
+   r=await req4('/api/auth/login',{method:'POST',body:JSON.stringify({email:'admin4@teste.com',password:'senha12345'})});
+   const HAdmin4={Authorization:'Bearer '+r.body.token};
+   ok(r.status===200&&r.body.role==='admin','quota admin logs in');
+   r=await req4('/api/salons',{method:'POST',headers:HAdmin4,body:JSON.stringify({name:'Salão Cota',slug:'salao-cota'})});
+   const sid4=r.body.id;ok(r.status===200,'quota salon created by admin');
+   r=await req4(`/api/admin/salons/${sid4}/transfer`,{method:'POST',headers:HAdmin4,body:JSON.stringify({email:'dona4@teste.com'})});
+   ok(r.status===200,'quota salon transferred to owner');
    const png4='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
    r=await req4(`/api/salons/${sid4}/upload`,{method:'POST',headers:H4,body:JSON.stringify({data:png4})});
    ok(r.status===200,'photo upload within quota');
@@ -1580,6 +1601,29 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    'copy voucher code uses fallback and only celebrates when copied');
   ok(dashBtn.includes('salon=novo&&novo.id?{id:novo.id}:null'),
    'creating a salon opens the new salon, not the first of the list');
+  r=await req('/api/auth/signup',{method:'POST',body:JSON.stringify({email:'sem-salao@teste.com',password:'senha12345'})});
+  const HSemSalao={Authorization:'Bearer '+r.body.token};
+  r=await req('/api/salons',{method:'POST',headers:HSemSalao,body:JSON.stringify({name:'Meu Salão',slug:'meu-salao'})});
+  ok(r.status===403,'owner without salon cannot create her own either');
+  r=await req('/api/salons/mine',{headers:HSemSalao});
+  ok(r.status===200&&r.body.length===0,'refused creation leaves owner with no salon');
+  ok(dashBtn.includes("const criarHtml=me.role==='admin'")
+   &&dashBtn.includes('Seu salão ainda não foi criado')
+   &&dashBtn.includes('Quem cria o salão é o administrador'),
+   'panel: create-salon block only for admin, owner without salon sees notice');
+  // largura no celular: página nunca mais larga que a tela e o
+  // gráfico de 14 dias encolhe dentro do cartão, sem rolagem de lado
+  ok(cssBtn.includes('html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}'),
+   'page never wider than the phone screen, no sideways scroll');
+  ok(cssBtn.includes('.flow{display:grid;grid-template-columns:repeat(14,minmax(0,1fr))')
+   &&cssBtn.includes('.flow .col{min-width:0')
+   &&dashBtn.includes('<small>${d.date.slice(8)}</small>'),
+   '14-day chart: 14 shrinkable columns, day-only label fits the phone');
+  ok(cssBtn.includes('.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
+   &&cssBtn.includes('.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
+   &&cssBtn.includes('@media(max-width:480px)')
+   &&cssBtn.includes('.wrap{padding-left:14px;padding-right:14px}'),
+   'phone fit: shrinkable grids and smaller side padding');
   ok(dashBtn.includes("if(e.status===401||e.status===403){sairParaLogin();return;}")
    &&dashBtn.includes('você continua logada')
    &&dashBtn.includes("$('bottomNav').hidden=bloqueada||!salon;"),
