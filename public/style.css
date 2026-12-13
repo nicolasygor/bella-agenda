@@ -63,7 +63,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 @keyframes swapIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .swap .card,.swap .row,.swap .time{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0)*45ms)}
 
-.logo-flor{width:24px;height:24px;vertical-align:-6px;margin-right:2px}
+.logo-corujinha{width:30px;height:30px;object-fit:contain;vertical-align:-9px;margin-right:2px}
 .logo{font-size:15px;letter-spacing:.35em;text-align:center;color:#6d1f2c;margin:14px 0 2px}
 .logo small{display:block;letter-spacing:.25em;font-size:9px;color:#a06a5a;margin-top:4px}
 h1{font-size:34px;line-height:1.15;font-weight:500;margin:18px 0 8px;color:var(--vinho-escuro)}
@@ -597,7 +597,10 @@ body.modal-aberto{overflow:hidden}
    cheia de pétalas soltas de rosa, em muitos tamanhos,
    espalhadas por todo lado, flutuando, girando e virando de
    leve — depois elas se espalham pra fora e vão descobrindo
-   a página atrás, com flor-logo e nome no centro. Leve pra
+   a página atrás, com a corujinha mascote (rosa com leve
+   lilás, a avatar gerada recortada) e nome no centro: ela
+   entra pulando suave, balança, inclina acenando, pisca e
+   sorri, igual mascote de app. Leve pra
    não travar no celular: pétalas simples de cor lisa, tudo só
    transform e opacity (o aparelho acelera sem repintar), nada
    de efeito pesado, brilho ou faísca. Suave e sofisticada,
@@ -609,7 +612,7 @@ body.modal-aberto{overflow:hidden}
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
  animation:aberturaTela 3.8s var(--ease) both}
-.abertura-fundo{position:absolute;inset:0;z-index:0;background:var(--vinho-escuro);
+.abertura-fundo{position:absolute;inset:0;z-index:0;background:#fdf0e9;
  animation:aberturaFundo 3.8s var(--ease) both}
 .abertura-rosa{position:absolute;z-index:1;width:var(--w);height:var(--h);
  border-radius:88% 7px 88% 7px;opacity:0;
@@ -622,16 +625,25 @@ body.modal-aberto{overflow:hidden}
 .abertura-rosa.v4{animation-name:aberturaRosaD}
 .abertura-rosa.c1{background:rgba(232,162,180,.92)}
 .abertura-rosa.c2{background:rgba(217,111,138,.90)}
-.abertura-rosa.c3{background:rgba(242,196,206,.94)}
+.abertura-rosa.c3{background:rgba(232,150,175,.94)}
 .abertura-rosa.c4{background:rgba(201,79,109,.88)}
-.abertura-rosa.c5{background:rgba(247,217,220,.92)}
-.abertura-rosa.c6{background:rgba(253,240,233,.85)}
+.abertura-rosa.c5{background:rgba(201,167,235,.90)}
+.abertura-rosa.c6{background:rgba(217,111,138,.88)}
 .abertura-centro{position:relative;z-index:2;text-align:center;padding:20px}
-.abertura-flor-wrap{width:min(190px,50vw);aspect-ratio:1;margin:0 auto 28px;
- animation:aberturaFlor 3.8s var(--ease) both}
-.abertura-flor{display:block;width:100%;height:100%}
+.abertura-corujinha-wrap{position:relative;width:min(220px,58vw);aspect-ratio:401/440;margin:0 auto 24px;
+ transform-origin:50% 92%;animation:aberturaCorujinha 3.8s var(--ease) both}
+.abertura-corujinha{display:block;width:100%;height:100%;object-fit:contain}
+.corujinha-palpebra{position:absolute;top:29.5%;width:21.5%;height:19%;
+ border-radius:50%;background:#ef87ad;border-bottom:3px solid #8a3a5f;
+ transform:scaleY(0);transform-origin:50% 0;opacity:.96;
+ animation:corujinhaPisca 3.8s var(--ease) both}
+.corujinha-palpebra.esq{left:24.8%}
+.corujinha-palpebra.dir{left:53.8%}
+.corujinha-sorriso{position:absolute;left:41.5%;top:51.5%;width:17%;height:9%;
+ border-bottom:4px solid #8a3a5f;border-radius:50%;opacity:0;
+ transform-origin:50% 0;animation:corujinhaSorriso 3.8s var(--ease) both}
 .abertura-nome{font-size:clamp(25px,7.4vw,36px);letter-spacing:.18em;
- color:#fdf0e9;white-space:nowrap;
+ color:var(--vinho-escuro);white-space:nowrap;
  animation:aberturaNome 3.8s var(--ease) both}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
 @keyframes aberturaTela{
@@ -675,10 +687,22 @@ body.modal-aberto{overflow:hidden}
  56%{opacity:var(--o);transform:translate3d(calc(var(--dx)*.55),calc(var(--dy)*1.4),0) rotate(calc(var(--a) + var(--r)*.66)) scaleX(1)}
  76%{transform:translate3d(calc(var(--sx)*.4),calc(var(--sy)*.4),0) rotate(calc(var(--a) + var(--r)*.85)) scaleX(.72)}
  100%{opacity:0;transform:translate3d(var(--sx),var(--sy),0) rotate(calc(var(--a) + var(--r))) scaleX(.88)}}
-@keyframes aberturaFlor{
- 0%{opacity:0;transform:scale(.94) rotate(-6deg)}
- 16%,54%{opacity:1;transform:scale(1) rotate(0)}
- 78%,100%{opacity:0;transform:scale(1.08) rotate(4deg)}}
+@keyframes aberturaCorujinha{
+ 0%{opacity:0;transform:translateY(34px) scale(.82,.88) rotate(-5deg)}
+ 13%{opacity:1;transform:translateY(-10px) scale(1.03,.97) rotate(-3deg)}
+ 21%{transform:translateY(3px) scale(.98,1.02) rotate(3deg)}
+ 30%{transform:translateY(-8px) scale(1.02,.98) rotate(-6deg)}
+ 39%{transform:translateY(-2px) rotate(5deg)}
+ 48%{transform:translateY(-7px) rotate(-4deg)}
+ 58%,68%{opacity:1;transform:translateY(0) scale(1) rotate(0)}
+ 84%,100%{opacity:0;transform:translateY(-16px) scale(1.07) rotate(3deg)}}
+@keyframes corujinhaPisca{
+ 0%,24%,31%,54%,61%,100%{transform:scaleY(0)}
+ 27%,28%,57%,58%{transform:scaleY(1)}}
+@keyframes corujinhaSorriso{
+ 0%,34%{opacity:0;transform:scale(.6)}
+ 46%,68%{opacity:1;transform:scale(1)}
+ 82%,100%{opacity:0;transform:scale(1.08)}}
 @keyframes aberturaNome{
  0%{opacity:0;transform:translateY(14px)}
  20%,54%{opacity:1;transform:none}
