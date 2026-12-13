@@ -1,21 +1,22 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura: só a corujinha mascote em 3D e o nome
-     sobre fundo claro; ela vira, inclina, pula, pisca e sorri,
-     depois o fundo desvanece e descobre a página atrás.
-     Só transform/opacity pra não travar no celular.
+<!-- tela de abertura: só aqui a corujinha aparece, viva como
+     avatar animado em 3D sobre fundo claro: respira, pisca,
+     olha pros lados, balança a cabeça e as asinhas e sorri;
+     depois some de vez e descobre a página atrás, onde a
+     logo é a flor. Só transform/opacity pra não travar.
      Toque/tecla pula, quem já entrou e quem prefere menos
      movimento nem vê. A página carrega atrás, sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
 <span class="abertura-fundo"></span>
 <div class="abertura-centro">
-<div class="abertura-corujinha-wrap"><img class="abertura-corujinha" src="corujinha-bella.webp" alt="" aria-hidden="true"><span class="corujinha-palpebra esq"></span><span class="corujinha-palpebra dir"></span><span class="corujinha-sorriso"></span></div>
+<div class="abertura-corujinha-wrap"><div class="corujinha-viva"><img class="abertura-corujinha" src="corujinha-bella-2.webp" alt="" aria-hidden="true"><span class="corujinha-asa esq"></span><span class="corujinha-asa dir"></span><span class="corujinha-peito"></span><span class="corujinha-olho esq"><i></i></span><span class="corujinha-olho dir"><i></i></span><span class="corujinha-palpebra esq"></span><span class="corujinha-palpebra dir"></span><span class="corujinha-sorriso"></span></div></div>
 <div class="abertura-nome">BELLA AGENDA</div>
 </div>
 </div>
 <script>
 /* abertura sem atrasar ninguém: cliente logada, dona logada nesta
    aba, retorno do Google ou menos movimento = nem mostra. Senão, a
-   corujinha mascote se mexe em 3D e descobre a página em 3,8s
+   corujinha mascote vive em 3D e some descobrindo a página em 4,4s
    (o CSS já termina invisível) e toque/tecla pula na hora, sem
    acionar o que está atrás. */
 (function(){
@@ -38,7 +39,7 @@
   if(!tela.isConnected)return;
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
- setTimeout(function(){tela.remove();},3900);
+ setTimeout(function(){tela.remove();},4500);
 })();
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
@@ -386,7 +387,7 @@ function showMyAppts(){
  const others=merged.filter(a=>a.slug!==slug);
  const card=a=>`<a class="row" href="meu-agendamento.html?id=${a.id}&t=${encodeURIComponent(a.token)}"><span class="av">◷</span><span><h3>${esc(a.service)}</h3><span class="muted">${esc(a.salon)} · ${a.date.split('-').reverse().join('/')} às ${esc(a.time)}${a.status==='cancelado'?' · cancelado':''}</span></span><span class="plus">›</span></a>`;
  $('app').innerHTML=`<div class="${classeTela(2)}">
- <div class="logo"><img class="logo-corujinha" src="corujinha-bella.webp" alt=""> ${esc(salon.name.toUpperCase())}<small>MEUS AGENDAMENTOS</small></div>
+ <div class="logo"><img class="logo-flor" src="flor-bella.svg" alt=""> ${esc(salon.name.toUpperCase())}<small>MEUS AGENDAMENTOS</small></div>
  <h1 style="font-size:28px">Meus agendamentos</h1>
  ${customer?`<p class="muted">Conta de ${esc(customer.name)} — seus agendamentos ficam salvos aqui, em qualquer celular.</p>`
   :'<div class="panel"><h3>Tem conta?</h3><p class="muted">Entre para ver seus agendamentos em qualquer celular.</p><button class="btn" onclick="openWelcome()">Entrar / Criar conta</button></div>'}
@@ -436,7 +437,7 @@ async function showProfile(){
     itens nem formulário solto — isso é só da cliente logada. */
  if(!customer){
   $('app').innerHTML=`<div class="${classeTela(3)} profile-entry-screen">
-  <div class="logo"><img class="logo-corujinha" src="corujinha-bella.webp" alt=""> ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
+  <div class="logo"><img class="logo-flor" src="flor-bella.svg" alt=""> ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
   <section class="entry-view" aria-label="Entrar ou criar conta">
   ${ENTRY_ART}
   <h1 class="entry-title">Que bom te ver aqui ♡</h1>
@@ -489,7 +490,7 @@ async function showProfile(){
   <button class="btn ghost danger" onclick="deleteCustomerAccount()">Apagar minha conta</button>
  </div></div>`;
  $('app').innerHTML=`<div class="${classeTela(3)} profile-screen">
- <div class="logo"><img class="logo-corujinha" src="corujinha-bella.webp" alt=""> ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
+ <div class="logo"><img class="logo-flor" src="flor-bella.svg" alt=""> ${esc(salon.name.toUpperCase())}<small>MEU PERFIL</small></div>
  <h1 style="font-size:28px">Meu perfil</h1>
  <section class="panel account-card profile-head" style="--i:0" aria-label="Resumo do perfil">
   <span class="profile-avatar" id="profileInitial" aria-hidden="true">${esc(initial)}</span>
@@ -661,7 +662,7 @@ function showHome(back){
   ${heroVids.length>1?`<div class="story-bars" aria-hidden="true">${heroVids.map((v,i)=>`<i data-i="${i}"></i>`).join('')}</div>`:''}`:''}
   <div class="salon-head-shade"></div>
   <div class="salon-head-in">
-   <div class="logo light"><img class="logo-corujinha" src="corujinha-bella.webp" alt=""> ${esc(salon.name.toUpperCase())}<small>BELEZA QUE TE CONECTA</small></div>
+   <div class="logo light"><img class="logo-flor" src="flor-bella.svg" alt=""> ${esc(salon.name.toUpperCase())}<small>BELEZA QUE TE CONECTA</small></div>
    <h1 class="light">Olá,<br>que bom te ver aqui</h1>
    <p class="salon-head-sub">${esc(salon.description||'Reserve seus serviços de beleza de forma fácil e rápida.')}</p>
    ${salon.reviews&&salon.reviews.count?`<p><span class="badge rating-badge">★ <span data-roll="nota" data-roll-key="nota-topo" data-value="${salon.reviews.average}">${String(salon.reviews.average).replace('.',',')}</span> · ${salon.reviews.count} avaliação(ões)</span></p>`:''}

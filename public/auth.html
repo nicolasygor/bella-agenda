@@ -1,21 +1,22 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — Bella Agenda</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura: só a corujinha mascote em 3D e o nome
-     sobre fundo claro; ela vira, inclina, pula, pisca e sorri,
-     depois o fundo desvanece e descobre a página atrás.
-     Só transform/opacity pra não travar no celular.
+<!-- tela de abertura: só aqui a corujinha aparece, viva como
+     avatar animado em 3D sobre fundo claro: respira, pisca,
+     olha pros lados, balança a cabeça e as asinhas e sorri;
+     depois some de vez e descobre a página atrás, onde a
+     logo é a flor. Só transform/opacity pra não travar.
      Toque/tecla pula, quem já entrou e quem prefere menos
      movimento nem vê. A página carrega atrás, sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
 <span class="abertura-fundo"></span>
 <div class="abertura-centro">
-<div class="abertura-corujinha-wrap"><img class="abertura-corujinha" src="corujinha-bella.webp" alt="" aria-hidden="true"><span class="corujinha-palpebra esq"></span><span class="corujinha-palpebra dir"></span><span class="corujinha-sorriso"></span></div>
+<div class="abertura-corujinha-wrap"><div class="corujinha-viva"><img class="abertura-corujinha" src="corujinha-bella-2.webp" alt="" aria-hidden="true"><span class="corujinha-asa esq"></span><span class="corujinha-asa dir"></span><span class="corujinha-peito"></span><span class="corujinha-olho esq"><i></i></span><span class="corujinha-olho dir"><i></i></span><span class="corujinha-palpebra esq"></span><span class="corujinha-palpebra dir"></span><span class="corujinha-sorriso"></span></div></div>
 <div class="abertura-nome">BELLA AGENDA</div>
 </div>
 </div>
 <script>
 /* abertura sem atrasar ninguém: dona já logada nesta aba, retorno do
    Google ou menos movimento = nem mostra. Senão, a corujinha mascote
-   se mexe em 3D e descobre a página em 3,8s (o CSS já termina
+   vive em 3D e some descobrindo a página em 4,4s (o CSS já termina
    invisível) e toque/tecla pula na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
@@ -36,11 +37,11 @@
   if(!tela.isConnected)return;
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
- setTimeout(function(){tela.remove();},3900);
+ setTimeout(function(){tela.remove();},4500);
 })();
 </script>
 <main class="entry-screen">
-<div class="logo"><img class="logo-corujinha" src="corujinha-bella.webp" alt=""> BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
+<div class="logo"><img class="logo-flor" src="flor-bella.svg" alt=""> BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
 
 <!-- entrada limpa: arte no topo, botões grandes embaixo, sem abas.
      Google só aparece se estiver ligado no servidor (variáveis);

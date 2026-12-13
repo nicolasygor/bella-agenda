@@ -483,47 +483,60 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
   // tela de abertura (dona e cliente): sem pétalas, só a
-  // corujinha mascote rosa/lilás em 3D e o nome em vinho
-  // sobre fundo claro creme/rosa. Ela vira de um lado pro
-  // outro (rotateY), inclina (rotateX), avança/recua
-  // (translateZ), pula com squash, pisca e sorri; depois o
-  // fundo claro desvanece e descobre a página atrás.
-  // Profundidade com perspectiva, camada atrás e sombra no
-  // chão, animando só transform e opacity — leve no celular,
-  // sem efeito pesado, brilho, faísca ou letra por letra.
-  // Suave (3,8s); toque ou tecla pula sem acionar o que está
+  // corujinha rosa/lilás VIVA em 3D e o nome em vinho sobre
+  // fundo claro. Ela entra virando (rotateY/rotateX/
+  // translateZ) e fica como avatar animado: respira
+  // (corujinhaViva/peito), pisca, olha pros lados
+  // (corujinhaOlhar), balança a cabeça e as asinhas
+  // recortadas da própria imagem e sorri; depois some de
+  // vez e descobre a página atrás. A corujinha SÓ aparece
+  // na abertura: nas páginas a logo volta a ser a flor
+  // (flor-bella.svg). Só transform/opacity, leve no celular.
+  // Suave (4,4s); toque ou tecla pula sem acionar o que está
   // atrás; quem já entrou, retorno do Google e menos
   // movimento nem veem; sem JS termina invisível e sem pegar
-  // toque. A mesma corujinha é a logo onde a flor aparecia
-  // (corujinha-bella.webp).
+  // toque.
   const aberturaCss=cssCli.slice(cssCli.indexOf('tela de abertura'),
    cssCli.indexOf('.entry-title'));
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 3.8s var(--ease) both')
+   &&cssCli.includes('animation:aberturaTela 4.4s var(--ease) both')
    &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;background:#fdf0e9')
-   &&cssCli.includes('animation:aberturaFundo 3.8s var(--ease) both')
+   &&cssCli.includes('animation:aberturaFundo 4.4s var(--ease) both')
    &&!cssCli.includes('.abertura-rosa')
    &&!cssCli.includes('@keyframes aberturaRosa')
    &&!aberturaCss.includes('pétala')
    &&cssCli.includes('perspective:900px')
    &&cssCli.includes('transform-style:preserve-3d')
-   &&cssCli.includes('animation:aberturaCorujinha 3.8s cubic-bezier(.45,.05,.55,.95) both')
-   &&cssCli.includes('rotateY(-42deg)')&&cssCli.includes('rotateY(30deg)')
-   &&cssCli.includes('rotateX(14deg)')&&cssCli.includes('translate3d(12px,-12px,36px)')
+   &&cssCli.includes('animation:aberturaCorujinha 4.4s cubic-bezier(.45,.05,.55,.95) both')
+   &&cssCli.includes('rotateY(-42deg)')&&cssCli.includes('rotateY(26deg)')
+   &&cssCli.includes('rotateX(14deg)')&&cssCli.includes('translate3d(10px,-14px,30px)')
+   &&cssCli.includes('.corujinha-viva{position:absolute;inset:0')
+   &&cssCli.includes('animation:corujinhaViva 4.4s')
+   &&cssCli.includes('@keyframes corujinhaViva')
+   &&cssCli.includes('rotateZ(-3deg)')&&cssCli.includes('scale(1.018,1.03)')
+   &&cssCli.includes('.corujinha-asa{position:absolute;top:51%')
+   &&cssCli.includes('clip-path:polygon(38% 0')
+   &&cssCli.includes('@keyframes corujinhaAsaEsq')
+   &&cssCli.includes('@keyframes corujinhaAsaDir')
+   &&cssCli.includes('.corujinha-peito{position:absolute;left:31%')
+   &&cssCli.includes('@keyframes corujinhaPeito')
+   &&cssCli.includes('.corujinha-olho{position:absolute;top:23.9%')
+   &&cssCli.includes('@keyframes corujinhaOlhar')
+   &&cssCli.includes('transform:translate(-40%,6%)')
+   &&cssCli.includes('transform:translate(40%,6%)')
    &&cssCli.includes('.abertura-corujinha-wrap::before')
-   &&cssCli.includes('background:url("corujinha-bella.webp") center/contain no-repeat')
+   &&cssCli.includes('background:url("corujinha-bella-2.webp") center/contain no-repeat')
    &&cssCli.includes('.abertura-corujinha-wrap::after')
    &&cssCli.includes('@keyframes corujinhaProfundidade')
    &&cssCli.includes('@keyframes corujinhaImagem')
    &&cssCli.includes('@keyframes corujinhaSombra')
    &&cssCli.includes('@keyframes corujinhaPisca')
    &&cssCli.includes('@keyframes corujinhaSorriso')
-   &&cssCli.includes('.corujinha-palpebra.esq{left:24.8%}')
-   &&cssCli.includes('animation:aberturaNome 3.8s var(--ease) both')
+   &&cssCli.includes('.corujinha-palpebra.esq{left:28.9%}')
+   &&cssCli.includes('animation:aberturaNome 4.4s var(--ease) both')
    &&cssCli.includes('color:var(--vinho-escuro);white-space:nowrap')
-   &&(aberturaCss.match(/@keyframes/g)||[]).length===10
+   &&(aberturaCss.match(/@keyframes/g)||[]).length===15
    &&!aberturaCss.includes('filter:')
-   &&!aberturaCss.includes('clip-path')
    &&!aberturaCss.includes('elastico')
    &&!aberturaCss.includes('will-change')
    &&!cssCli.includes('@keyframes aberturaPetala{')
@@ -535,19 +548,28 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&!cssCli.includes('@keyframes aberturaRespira')
    &&cssCli.includes('100%{opacity:1;visibility:hidden;pointer-events:none}')
    &&cssCli.includes('.abertura{display:none!important}')
-   &&cssCli.includes('.logo-corujinha{width:30px'),
-   '3D owl mascot opening: no petals, light background, turns/bounces/blinks/smiles, depth+shadow, transform/opacity only, reduced-motion off');
+   &&cssCli.includes('.logo-flor{width:30px')
+   &&!cssCli.includes('.logo-corujinha'),
+   'live 3D owl opening only: breathes, blinks, looks around, head+wings move, flower logo back, reduced-motion off');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
    &&authCli.includes('<span class="abertura-fundo"></span>')
    &&salaoCli.includes('<span class="abertura-fundo"></span>')
    &&!authCli.includes('abertura-rosa')&&!salaoCli.includes('abertura-rosa')
    &&!authCli.includes('pétalas')&&!salaoCli.includes('pétalas')
    &&!authCli.includes('abertura-petala')&&!salaoCli.includes('abertura-petala')
-   &&authCli.includes('<img class="abertura-corujinha" src="corujinha-bella.webp"')
-   &&salaoCli.includes('<img class="abertura-corujinha" src="corujinha-bella.webp"')
+   &&authCli.includes('<div class="corujinha-viva">')
+   &&salaoCli.includes('<div class="corujinha-viva">')
+   &&authCli.includes('<img class="abertura-corujinha" src="corujinha-bella-2.webp"')
+   &&salaoCli.includes('<img class="abertura-corujinha" src="corujinha-bella-2.webp"')
+   &&authCli.includes('corujinha-asa esq')&&salaoCli.includes('corujinha-asa dir')
+   &&authCli.includes('corujinha-peito')&&salaoCli.includes('corujinha-peito')
+   &&authCli.includes('corujinha-olho esq')&&salaoCli.includes('corujinha-olho dir')
    &&authCli.includes('corujinha-palpebra esq')&&salaoCli.includes('corujinha-palpebra dir')
    &&authCli.includes('corujinha-sorriso')&&salaoCli.includes('corujinha-sorriso')
-   &&!authCli.includes('flor-bella.svg')&&!salaoCli.includes('flor-bella.svg')
+   &&(authCli.match(/corujinha-bella-2\.webp/g)||[]).length===1
+   &&(salaoCli.match(/corujinha-bella-2\.webp/g)||[]).length===1
+   &&authCli.includes('class="logo-flor" src="flor-bella.svg"')
+   &&salaoCli.includes('class="logo-flor" src="flor-bella.svg"')
    &&authCli.includes('<div class="abertura-nome">BELLA AGENDA</div>')
    &&salaoCli.includes('<div class="abertura-nome">BELLA AGENDA</div>')
    &&!authCli.includes('abertura-brilho')&&!salaoCli.includes('abertura-brilho')
@@ -564,19 +586,25 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")
    &&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},3900);')&&salaoCli.includes('},3900);'),
-   '3D owl opening on owner+client, no petals, skipped when logged in/google/reduced, tap/key skips');
-  const corujinhaLogo=Buffer.from(await (await fetch(base+'/corujinha-bella.webp')).arrayBuffer());
+   &&authCli.includes('},4500);')&&salaoCli.includes('},4500);'),
+   'live owl opening on owner+client, owl only there, flower logo on pages, tap/key skips');
+  const corujinhaAbertura=Buffer.from(await (await fetch(base+'/corujinha-bella-2.webp')).arrayBuffer());
+  const florLogo=await (await fetch(base+'/flor-bella.svg')).text();
   const privLogo=await (await fetch(base+'/privacidade.html')).text();
   const termosLogo=await (await fetch(base+'/termos.html')).text();
-  ok(corujinhaLogo.subarray(0,4).toString()==='RIFF'
-   &&corujinhaLogo.subarray(8,12).toString()==='WEBP'
+  ok(corujinhaAbertura.subarray(0,4).toString()==='RIFF'
+   &&corujinhaAbertura.subarray(8,12).toString()==='WEBP'
+   &&florLogo.includes('<svg')
    &&['auth.html','index.html','dashboard.html','meu-agendamento.html','salao.html']
-     .every(n=>paginas[n].includes('class="logo-corujinha" src="corujinha-bella.webp"'))
-   &&privLogo.includes('class="logo-corujinha" src="corujinha-bella.webp"')
-   &&termosLogo.includes('class="logo-corujinha" src="corujinha-bella.webp"')
-   &&!Object.values(paginas).join('').includes('flor-bella.svg'),
-   'pink owl mascot is the Bella logo wherever the flower appeared');
+     .every(n=>paginas[n].includes('class="logo-flor" src="flor-bella.svg"'))
+   &&privLogo.includes('class="logo-flor" src="flor-bella.svg"')
+   &&termosLogo.includes('class="logo-flor" src="flor-bella.svg"')
+   &&!['index.html','dashboard.html','meu-agendamento.html']
+     .some(n=>paginas[n].includes('corujinha-bella-2.webp'))
+   &&!privLogo.includes('corujinha-bella-2.webp')&&!Object.values(paginas).join('').includes('"corujinha-bella.webp"')
+   &&!termosLogo.includes('corujinha-bella-2.webp')
+   &&!Object.values(paginas).join('').includes('logo-corujinha'),
+   'owl only in the opening; flower is the Bella logo on every page');
   ok(authCli.includes('Continuar com Google')&&salaoCli.includes('Continuar com Google')
    &&authCli.includes('/api/auth/opcoes')&&salaoCli.includes('/api/auth/opcoes')
    &&authCli.includes('id="btnGoogle"')&&authCli.includes('hidden')
