@@ -1,4 +1,50 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
+<!-- tela de abertura: a flor da arte respira e abre revelando a página.
+     Curta, toque/tecla pula, quem já entrou e quem prefere menos
+     movimento nem vê. O salão carrega atrás, sem esperar por ela. -->
+<div class="abertura" id="abertura" aria-hidden="true"><div class="abertura-centro">
+<svg class="abertura-flor" viewBox="0 0 200 200" aria-hidden="true">
+<circle class="abertura-halo" cx="100" cy="100" r="74"/>
+<g class="abertura-petala" style="--r:0deg"><ellipse cx="100" cy="60" rx="25" ry="43"/></g>
+<g class="abertura-petala" style="--r:60deg"><ellipse cx="100" cy="60" rx="25" ry="43"/></g>
+<g class="abertura-petala" style="--r:120deg"><ellipse cx="100" cy="60" rx="25" ry="43"/></g>
+<g class="abertura-petala" style="--r:180deg"><ellipse cx="100" cy="60" rx="25" ry="43"/></g>
+<g class="abertura-petala" style="--r:240deg"><ellipse cx="100" cy="60" rx="25" ry="43"/></g>
+<g class="abertura-petala" style="--r:300deg"><ellipse cx="100" cy="60" rx="25" ry="43"/></g>
+<circle class="abertura-miolo" cx="100" cy="100" r="21" fill="#c98a2d"/>
+<circle cx="93" cy="95" r="3" fill="#fff3d6"/><circle cx="107" cy="95" r="3" fill="#fff3d6"/><circle cx="100" cy="106" r="3" fill="#fff3d6"/>
+</svg>
+<div class="abertura-nome">✿ BELLA AGENDA</div>
+<div class="abertura-sub">beleza que te conecta</div>
+</div></div>
+<script>
+/* abertura sem atrasar ninguém: cliente logada, dona logada nesta
+   aba, retorno do Google ou menos movimento = nem mostra. Senão,
+   some sozinha em 1,65s (o CSS já termina invisível) e toque/tecla
+   pula na hora, sem acionar o que está atrás. */
+(function(){
+ var tela=document.getElementById('abertura');if(!tela)return;
+ function payload(t){try{var b=String(t||'').split('.')[0];if(!b)return null;
+  var s=b.replace(/-/g,'+').replace(/_/g,'/');
+  return JSON.parse(atob(s+'='.repeat((4-s.length%4)%4)));}catch(e){return null;}}
+ function valido(t,cliente){var p=payload(t);
+  return !!(p&&p.exp>Date.now()&&(cliente?(p.kind==='cliente'&&p.cid):(!p.kind&&p.id)));}
+ var jaEntrou=false;
+ try{jaEntrou=valido(localStorage.getItem('ba_client_token'),true)
+  ||valido(sessionStorage.getItem('ba_token'),false);}catch(e){}
+ var menos=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(menos||jaEntrou||/google_(token|erro)=/.test(location.hash)){tela.remove();return;}
+ var saiu=false;
+ function sair(){if(saiu)return;saiu=true;tela.classList.add('saindo');
+  setTimeout(function(){tela.remove();},230);}
+ tela.addEventListener('pointerdown',sair);
+ document.addEventListener('keydown',function(e){
+  if(!tela.isConnected)return;
+  if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
+  sair();},{once:true});
+ setTimeout(function(){tela.remove();},1750);
+})();
+</script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
 <div id="sideActions"></div>
 <nav class="nav" id="bottomNav" aria-label="Navegação">

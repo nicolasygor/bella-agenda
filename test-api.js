@@ -482,6 +482,32 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const authCli=paginas['auth.html'];
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
+  // tela de abertura (dona e cliente): flor da arte respira (cresce e
+  // diminui) e abre as pétalas revelando a página em 1,65s; toque ou
+  // tecla pula sem acionar o que está atrás; quem já entrou, retorno
+  // do Google e menos movimento nem veem; sem JS termina invisível
+  // e sem pegar toque, então nunca trava a página
+  ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
+   &&cssCli.includes('animation:aberturaTela 1.65s')
+   &&cssCli.includes('@keyframes aberturaRespira')
+   &&cssCli.includes('transform:scale(1.09) rotate(0)')
+   &&cssCli.includes('transform:scale(.985) rotate(0)')
+   &&cssCli.includes('@keyframes aberturaPetala')
+   &&cssCli.includes('rotate(calc(var(--r) + 20deg)) scale(1.16)')
+   &&cssCli.includes('100%{opacity:0;visibility:hidden;pointer-events:none}')
+   &&cssCli.includes('.abertura{display:none!important}'),
+   'opening flower breathes in/out, petals open, reveals page, reduced-motion off');
+  ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
+   &&authCli.includes('abertura-petala')&&salaoCli.includes('abertura-petala')
+   &&authCli.includes("valido(sessionStorage.getItem('ba_token'),false)")
+   &&salaoCli.includes("valido(localStorage.getItem('ba_client_token'),true)")
+   &&salaoCli.includes("valido(sessionStorage.getItem('ba_token'),false)")
+   &&authCli.includes('google_(token|erro)=')&&salaoCli.includes('google_(token|erro)=')
+   &&authCli.includes("addEventListener('pointerdown',sair)")
+   &&salaoCli.includes("addEventListener('pointerdown',sair)")
+   &&authCli.includes("addEventListener('keydown'")&&salaoCli.includes("addEventListener('keydown'")
+   &&authCli.includes('},1750);')&&salaoCli.includes('},1750);'),
+   'opening on owner+client, skipped when logged in/google/reduced, tap/key skips');
   ok(authCli.includes('Continuar com Google')&&salaoCli.includes('Continuar com Google')
    &&authCli.includes('/api/auth/opcoes')&&salaoCli.includes('/api/auth/opcoes')
    &&authCli.includes('id="btnGoogle"')&&authCli.includes('hidden')
