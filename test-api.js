@@ -482,23 +482,27 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const authCli=paginas['auth.html'];
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
-  // tela de abertura (dona e cliente): flor da arte respira (cresce e
-  // diminui) e abre as pétalas revelando a página em 1,65s; toque ou
+  // tela de abertura (dona e cliente): pétalas caem balançando,
+  // giram devagar e somem revelando a página em 1,9s; toque ou
   // tecla pula sem acionar o que está atrás; quem já entrou, retorno
   // do Google e menos movimento nem veem; sem JS termina invisível
   // e sem pegar toque, então nunca trava a página
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 1.65s')
-   &&cssCli.includes('@keyframes aberturaRespira')
-   &&cssCli.includes('transform:scale(1.09) rotate(0)')
-   &&cssCli.includes('transform:scale(.985) rotate(0)')
-   &&cssCli.includes('@keyframes aberturaPetala')
-   &&cssCli.includes('rotate(calc(var(--r) + 20deg)) scale(1.16)')
+   &&cssCli.includes('animation:aberturaTela 1.9s')
+   &&cssCli.includes('@keyframes aberturaPetalaCai')
+   &&cssCli.includes('translate3d(calc(var(--deriva)*-.48),31vh,0)')
+   &&cssCli.includes('translate3d(var(--deriva),67vh,0)')
+   &&cssCli.includes('translate3d(calc(var(--deriva)*.52),118vh,0) rotate(var(--giro))')
+   &&cssCli.includes('border-radius:92% 7% 92% 7%')
+   &&!cssCli.includes('@keyframes aberturaRespira')
    &&cssCli.includes('100%{opacity:0;visibility:hidden;pointer-events:none}')
    &&cssCli.includes('.abertura{display:none!important}'),
-   'opening flower breathes in/out, petals open, reveals page, reduced-motion off');
+   'opening petals fall, sway, fade and reveal page, reduced-motion off');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
-   &&authCli.includes('abertura-petala')&&salaoCli.includes('abertura-petala')
+   &&authCli.includes('abertura-petalas')&&salaoCli.includes('abertura-petalas')
+   &&(authCli.match(/class="abertura-petala"/g)||[]).length===18
+   &&(salaoCli.match(/class="abertura-petala"/g)||[]).length===18
+   &&!authCli.includes('abertura-flor')&&!salaoCli.includes('abertura-flor')
    &&authCli.includes("valido(sessionStorage.getItem('ba_token'),false)")
    &&salaoCli.includes("valido(localStorage.getItem('ba_client_token'),true)")
    &&salaoCli.includes("valido(sessionStorage.getItem('ba_token'),false)")
@@ -506,7 +510,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&authCli.includes("addEventListener('pointerdown',sair)")
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")&&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},1750);')&&salaoCli.includes('},1750);'),
+   &&authCli.includes('},2000);')&&salaoCli.includes('},2000);'),
    'opening on owner+client, skipped when logged in/google/reduced, tap/key skips');
   ok(authCli.includes('Continuar com Google')&&salaoCli.includes('Continuar com Google')
    &&authCli.includes('/api/auth/opcoes')&&salaoCli.includes('/api/auth/opcoes')
