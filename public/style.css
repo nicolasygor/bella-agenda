@@ -592,83 +592,97 @@ body.modal-aberto{overflow:hidden}
 .entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
 .welcome-modal .entry-art{margin-top:2px}
 .welcome-modal .entry-art svg{width:min(250px,72vw);max-height:24dvh}
-/* ---------- tela de abertura: pétalas de rosa caindo ----------
-   Fundo vinho cheio, flor-logo e nome em creme no centro, e
-   muitas pétalas de rosa no ar caindo como de árvore: balançam
-   de um lado pro outro, giram devagar e vão descobrindo a
-   página atrás enquanto o fundo vinho desvanece — as últimas
-   pétalas ainda caem por cima da página já revelada.
-   Leve pra não travar no celular: pétalas simples de cor lisa,
-   tudo só transform e opacity (o aparelho acelera sem
-   repintar), nada de efeito pesado, brilho ou faísca. Suave e
-   sofisticada, sem salto nem mola; pode demorar um pouquinho
-   (3,6s). Toque ou tecla pula na hora; mesmo sem JavaScript
-   termina invisível e sem pegar toque — nunca trava a página
-   atrás. Quem já entrou nem vê (o script da página tira
-   antes), e quem prefere menos movimento também não. */
+/* ---------- tela de abertura: pétalas soltas flutuando ----------
+   Como as bolhas do exemplo, mas com pétalas: a tela abre
+   cheia de pétalas soltas de rosa, em muitos tamanhos,
+   espalhadas por todo lado, flutuando, girando e virando de
+   leve — depois elas se espalham pra fora e vão descobrindo
+   a página atrás, com flor-logo e nome no centro. Leve pra
+   não travar no celular: pétalas simples de cor lisa, tudo só
+   transform e opacity (o aparelho acelera sem repintar), nada
+   de efeito pesado, brilho ou faísca. Suave e sofisticada,
+   sem salto nem mola; pode demorar um pouquinho (3,8s).
+   Toque ou tecla pula na hora; mesmo sem JavaScript termina
+   invisível e sem pegar toque — nunca trava a página atrás.
+   Quem já entrou nem vê (o script da página tira antes), e
+   quem prefere menos movimento também não. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
- animation:aberturaTela 3.6s var(--ease) both}
+ animation:aberturaTela 3.8s var(--ease) both}
 .abertura-fundo{position:absolute;inset:0;z-index:0;background:var(--vinho-escuro);
- animation:aberturaFundo 3.6s var(--ease) both}
-.abertura-rosa{position:absolute;top:-9vh;z-index:1;width:var(--w);height:var(--h);
- border-radius:88% 7px 88% 7px;border:1px solid rgba(253,240,233,.16);
- animation-duration:var(--t);animation-delay:var(--at);
- animation-timing-function:cubic-bezier(.45,.05,.55,.95);
- animation-fill-mode:both}
+ animation:aberturaFundo 3.8s var(--ease) both}
+.abertura-rosa{position:absolute;z-index:1;width:var(--w);height:var(--h);
+ border-radius:88% 7px 88% 7px;opacity:0;
+ animation-duration:3.8s;animation-fill-mode:both;
+ animation-timing-function:cubic-bezier(.45,.05,.55,.95)}
+.abertura-rosa.frente{z-index:3}
 .abertura-rosa.v1{animation-name:aberturaRosaA}
 .abertura-rosa.v2{animation-name:aberturaRosaB}
 .abertura-rosa.v3{animation-name:aberturaRosaC}
+.abertura-rosa.v4{animation-name:aberturaRosaD}
 .abertura-rosa.c1{background:rgba(232,162,180,.92)}
 .abertura-rosa.c2{background:rgba(217,111,138,.90)}
 .abertura-rosa.c3{background:rgba(242,196,206,.94)}
 .abertura-rosa.c4{background:rgba(201,79,109,.88)}
 .abertura-rosa.c5{background:rgba(247,217,220,.92)}
+.abertura-rosa.c6{background:rgba(253,240,233,.85)}
 .abertura-centro{position:relative;z-index:2;text-align:center;padding:20px}
 .abertura-flor-wrap{width:min(190px,50vw);aspect-ratio:1;margin:0 auto 28px;
- animation:aberturaFlor 3.6s var(--ease) both}
+ animation:aberturaFlor 3.8s var(--ease) both}
 .abertura-flor{display:block;width:100%;height:100%}
 .abertura-nome{font-size:clamp(25px,7.4vw,36px);letter-spacing:.18em;
  color:#fdf0e9;white-space:nowrap;
- animation:aberturaNome 3.6s var(--ease) both}
+ animation:aberturaNome 3.8s var(--ease) both}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
 @keyframes aberturaTela{
- 0%,68%{opacity:1;visibility:visible;pointer-events:auto}
- 72%,92%{opacity:1;visibility:visible;pointer-events:none}
+ 0%,66%{opacity:1;visibility:visible;pointer-events:auto}
+ 70%,93%{opacity:1;visibility:visible;pointer-events:none}
  100%{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaSai{
  to{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaFundo{
- 0%,30%{opacity:1}
- 72%,100%{opacity:0}}
+ 0%,32%{opacity:1}
+ 74%,100%{opacity:0}}
 @keyframes aberturaRosaA{
- 0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg) scaleX(1)}
- 10%{opacity:1}
- 28%{transform:translate3d(calc(var(--x)*.7),32vh,0) rotate(calc(var(--r)*.3)) scaleX(.55)}
- 55%{transform:translate3d(calc(var(--x)*-.55),62vh,0) rotate(calc(var(--r)*.6)) scaleX(1)}
- 82%{opacity:1;transform:translate3d(calc(var(--x)*.45),94vh,0) rotate(calc(var(--r)*.85)) scaleX(.65)}
- 100%{opacity:0;transform:translate3d(var(--x),118vh,0) rotate(var(--r)) scaleX(.9)}}
+ 0%{opacity:calc(var(--o)*.35);transform:translate3d(0,0,0) rotate(var(--a)) scaleX(1)}
+ 8%{opacity:var(--o)}
+ 22%{transform:translate3d(calc(var(--dx)*.6),var(--dy),0) rotate(calc(var(--a) + var(--r)*.22)) scaleX(.62)}
+ 40%{transform:translate3d(calc(var(--dx)*-.45),calc(var(--dy)*1.7),0) rotate(calc(var(--a) + var(--r)*.46)) scaleX(1)}
+ 58%{opacity:var(--o);transform:translate3d(calc(var(--dx)*.3),calc(var(--dy)*2.1),0) rotate(calc(var(--a) + var(--r)*.68)) scaleX(.7)}
+ 78%{transform:translate3d(calc(var(--sx)*.42),calc(var(--sy)*.42),0) rotate(calc(var(--a) + var(--r)*.86)) scaleX(1)}
+ 100%{opacity:0;transform:translate3d(var(--sx),var(--sy),0) rotate(calc(var(--a) + var(--r))) scaleX(.85)}}
 @keyframes aberturaRosaB{
- 0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg) scaleX(.7)}
- 10%{opacity:1}
- 30%{transform:translate3d(calc(var(--x)*-.8),34vh,0) rotate(calc(var(--r)*.32)) scaleX(1)}
- 58%{transform:translate3d(calc(var(--x)*.6),66vh,0) rotate(calc(var(--r)*.62)) scaleX(.5)}
- 84%{opacity:1;transform:translate3d(calc(var(--x)*-.4),96vh,0) rotate(calc(var(--r)*.86)) scaleX(1)}
- 100%{opacity:0;transform:translate3d(var(--x),118vh,0) rotate(var(--r)) scaleX(.75)}}
+ 0%{opacity:calc(var(--o)*.35);transform:translate3d(0,0,0) rotate(var(--a)) scaleX(.68)}
+ 8%{opacity:var(--o)}
+ 24%{transform:translate3d(calc(var(--dx)*-.7),calc(var(--dy)*.8),0) rotate(calc(var(--a) + var(--r)*.24)) scaleX(1)}
+ 42%{transform:translate3d(calc(var(--dx)*.5),calc(var(--dy)*1.8),0) rotate(calc(var(--a) + var(--r)*.48)) scaleX(.55)}
+ 60%{opacity:var(--o);transform:translate3d(calc(var(--dx)*-.3),calc(var(--dy)*2.2),0) rotate(calc(var(--a) + var(--r)*.7)) scaleX(1)}
+ 80%{transform:translate3d(calc(var(--sx)*.45),calc(var(--sy)*.45),0) rotate(calc(var(--a) + var(--r)*.88)) scaleX(.7)}
+ 100%{opacity:0;transform:translate3d(var(--sx),var(--sy),0) rotate(calc(var(--a) + var(--r))) scaleX(.9)}}
 @keyframes aberturaRosaC{
- 0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg) scaleX(1)}
- 12%{opacity:1}
- 38%{transform:translate3d(calc(var(--x)*.5),44vh,0) rotate(calc(var(--r)*.45)) scaleX(.6)}
- 70%{opacity:1;transform:translate3d(calc(var(--x)*-.45),82vh,0) rotate(calc(var(--r)*.75)) scaleX(1)}
- 100%{opacity:0;transform:translate3d(var(--x),118vh,0) rotate(var(--r)) scaleX(.8)}}
+ 0%{opacity:calc(var(--o)*.35);transform:translate3d(0,0,0) rotate(var(--a)) scaleX(1)}
+ 8%{opacity:var(--o)}
+ 26%{transform:translate3d(var(--dx),calc(var(--dy)*-.6),0) rotate(calc(var(--a) + var(--r)*.26)) scaleX(.6)}
+ 44%{transform:translate3d(calc(var(--dx)*-.6),calc(var(--dy)*.9),0) rotate(calc(var(--a) + var(--r)*.5)) scaleX(1)}
+ 62%{opacity:var(--o);transform:translate3d(calc(var(--dx)*.35),calc(var(--dy)*1.6),0) rotate(calc(var(--a) + var(--r)*.72)) scaleX(.65)}
+ 82%{transform:translate3d(calc(var(--sx)*.48),calc(var(--sy)*.48),0) rotate(calc(var(--a) + var(--r)*.9)) scaleX(1)}
+ 100%{opacity:0;transform:translate3d(var(--sx),var(--sy),0) rotate(calc(var(--a) + var(--r))) scaleX(.8)}}
+@keyframes aberturaRosaD{
+ 0%{opacity:calc(var(--o)*.35);transform:translate3d(0,0,0) rotate(var(--a)) scaleX(.75)}
+ 8%{opacity:var(--o)}
+ 20%{transform:translate3d(calc(var(--dx)*.4),calc(var(--dy)*1.2),0) rotate(calc(var(--a) + var(--r)*.2)) scaleX(1)}
+ 38%{transform:translate3d(calc(var(--dx)*-.8),calc(var(--dy)*-.4),0) rotate(calc(var(--a) + var(--r)*.44)) scaleX(.58)}
+ 56%{opacity:var(--o);transform:translate3d(calc(var(--dx)*.55),calc(var(--dy)*1.4),0) rotate(calc(var(--a) + var(--r)*.66)) scaleX(1)}
+ 76%{transform:translate3d(calc(var(--sx)*.4),calc(var(--sy)*.4),0) rotate(calc(var(--a) + var(--r)*.85)) scaleX(.72)}
+ 100%{opacity:0;transform:translate3d(var(--sx),var(--sy),0) rotate(calc(var(--a) + var(--r))) scaleX(.88)}}
 @keyframes aberturaFlor{
  0%{opacity:0;transform:scale(.94) rotate(-6deg)}
- 18%,52%{opacity:1;transform:scale(1) rotate(0)}
- 76%,100%{opacity:0;transform:scale(1.08) rotate(4deg)}}
+ 16%,54%{opacity:1;transform:scale(1) rotate(0)}
+ 78%,100%{opacity:0;transform:scale(1.08) rotate(4deg)}}
 @keyframes aberturaNome{
  0%{opacity:0;transform:translateY(14px)}
- 22%,52%{opacity:1;transform:none}
- 76%,100%{opacity:0;transform:translateY(-10px)}}
+ 20%,54%{opacity:1;transform:none}
+ 78%,100%{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){
  .abertura{display:none!important}
 }
