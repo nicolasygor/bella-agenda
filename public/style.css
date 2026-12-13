@@ -592,41 +592,63 @@ body.modal-aberto{overflow:hidden}
 .entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
 .welcome-modal .entry-art{margin-top:2px}
 .welcome-modal .entry-art svg{width:min(250px,72vw);max-height:24dvh}
-/* ---------- tela de abertura: leve, só flor e nome ----------
-   Versão leve (a anterior travava no celular): só 3 animações,
-   todas só com transform e opacity, que o aparelho acelera sem
-   repintar a tela — a flor inteira (imagem pronta da logo) surge
-   girando de leve e assentando, o nome sobe macio embaixo e no
-   fim a tela some desvanecendo. Nada de filtro/sombra animada,
-   pétala por pétala, brilho, faísca ou letra por letra. Fundo
-   liso, sem degradê de tela cheia. Suave e sofisticada, sem
-   salto nem mola. Toque ou tecla pula na hora; mesmo sem
-   JavaScript termina invisível e sem pegar toque — nunca trava
-   a página atrás. Quem já entrou nem vê (o script da página
-   tira antes), e quem prefere menos movimento também não. */
+/* ---------- tela de abertura: pétalas descobrindo ----------
+   Estilo do exemplo que o Nicolas mandou (logo no centro sobre
+   fundo de cor cheia, depois revela a entrada), mas com pétalas
+   descobrindo: fundo vinho cheio formado por 6 pétalas grandes
+   em tons de vinho/rosa escuro, flor-logo e nome em creme no
+   centro; depois as pétalas se abrem girando para fora e a
+   página atrás aparece pelo centro, como flor abrindo.
+   Leve pra não travar no celular: tudo só transform e opacity
+   (o aparelho acelera sem repintar), cor lisa, nada de filtro,
+   sombra animada, brilho ou faísca. Suave e sofisticada, sem
+   salto nem mola; pode demorar um pouquinho (2,8s). Toque ou
+   tecla pula na hora; mesmo sem JavaScript termina invisível
+   e sem pegar toque — nunca trava a página atrás. Quem já
+   entrou nem vê (o script da página tira antes), e quem
+   prefere menos movimento também não. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
- background:#fdf0e9;animation:aberturaTela 2.4s var(--ease) both}
-.abertura-centro{text-align:center;padding:20px}
-.abertura-flor-wrap{width:min(168px,44vw);aspect-ratio:1;margin:0 auto 26px;
- will-change:transform,opacity;
- animation:aberturaFlor 1.6s var(--ease) both}
+ animation:aberturaTela 2.8s var(--ease) both}
+.abertura-fundo{position:absolute;inset:0;background:var(--vinho-escuro);
+ animation:aberturaFundo 2.8s var(--ease) both}
+.abertura-petala{position:absolute;left:50%;top:50%;width:78vmax;height:122vmax;
+ margin:-61vmax 0 0 -39vmax;border-radius:50%;
+ border:1px solid rgba(253,240,233,.10);
+ animation:aberturaPetala 2.8s cubic-bezier(.45,0,.2,1) both}
+.abertura-petala.p1{--a:0deg;background:#641e2e}
+.abertura-petala.p2{--a:60deg;background:#72263a}
+.abertura-petala.p3{--a:120deg;background:#5c1a26}
+.abertura-petala.p4{--a:180deg;background:#7a2c40}
+.abertura-petala.p5{--a:240deg;background:#681f31}
+.abertura-petala.p6{--a:300deg;background:#75283c}
+.abertura-centro{position:relative;text-align:center;padding:20px}
+.abertura-flor-wrap{width:min(190px,50vw);aspect-ratio:1;margin:0 auto 28px;
+ animation:aberturaFlor 2.8s var(--ease) both}
 .abertura-flor{display:block;width:100%;height:100%}
-.abertura-nome{font-size:clamp(25px,7.4vw,36px);letter-spacing:.16em;
- color:var(--vinho-escuro);white-space:nowrap;
- animation:aberturaNome 1.1s var(--ease) .45s both}
+.abertura-nome{font-size:clamp(25px,7.4vw,36px);letter-spacing:.18em;
+ color:#fdf0e9;white-space:nowrap;
+ animation:aberturaNome 2.8s var(--ease) both}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
 @keyframes aberturaTela{
- 0%,82%{opacity:1;visibility:visible}
+ 0%,78%{opacity:1;visibility:visible}
  100%{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaSai{
  to{opacity:0;visibility:hidden;pointer-events:none}}
+@keyframes aberturaFundo{
+ 0%,42%{opacity:1}
+ 78%,100%{opacity:0}}
+@keyframes aberturaPetala{
+ 0%,36%{transform:rotate(var(--a)) translateY(0) scale(1)}
+ 100%{transform:rotate(calc(var(--a) + 14deg)) translateY(-66vmax) scale(.85)}}
 @keyframes aberturaFlor{
- 0%{opacity:0;transform:scale(.9) rotate(-10deg)}
- 100%{opacity:1;transform:scale(1) rotate(0)}}
+ 0%{opacity:0;transform:scale(.92) rotate(-8deg)}
+ 30%,62%{opacity:1;transform:scale(1) rotate(0)}
+ 84%,100%{opacity:0;transform:scale(1.12) rotate(6deg)}}
 @keyframes aberturaNome{
- 0%{opacity:0;transform:translateY(12px)}
- 100%{opacity:1;transform:none}}
+ 0%{opacity:0;transform:translateY(14px)}
+ 34%,62%{opacity:1;transform:none}
+ 84%,100%{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){
  .abertura{display:none!important}
 }

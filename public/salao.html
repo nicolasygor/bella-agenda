@@ -1,9 +1,11 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura leve: só a flor-logo e o nome, animação
-     curta só com transform/opacity pra não travar no celular.
-     toque/tecla pula, quem já entrou e quem prefere menos
-     movimento nem vê. A página carrega atrás, sem esperar. -->
+<!-- tela de abertura: fundo vinho cheio, flor-logo e nome no
+     centro, pétalas se abrindo e descobrindo a página atrás.
+     Só transform/opacity pra não travar no celular. Toque/tecla
+     pula, quem já entrou e quem prefere menos movimento nem vê.
+     A página carrega atrás, sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
+<span class="abertura-fundo"></span><span class="abertura-petala p1"></span><span class="abertura-petala p2"></span><span class="abertura-petala p3"></span><span class="abertura-petala p4"></span><span class="abertura-petala p5"></span><span class="abertura-petala p6"></span>
 <div class="abertura-centro">
 <div class="abertura-flor-wrap"><img class="abertura-flor" src="flor-bella.svg" alt="" aria-hidden="true"></div>
 <div class="abertura-nome">BELLA AGENDA</div>
@@ -11,9 +13,9 @@
 </div>
 <script>
 /* abertura sem atrasar ninguém: cliente logada, dona logada nesta
-   aba, retorno do Google ou menos movimento = nem mostra. Senão,
-   some sozinha em 2,4s (o CSS já termina invisível) e toque/tecla
-   pula na hora, sem acionar o que está atrás. */
+   aba, retorno do Google ou menos movimento = nem mostra. Senão, as
+   pétalas abrem e descobrem a página em 2,8s (o CSS já termina
+   invisível) e toque/tecla pula na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
  function payload(t){try{var b=String(t||'').split('.')[0];if(!b)return null;
@@ -34,7 +36,7 @@
   if(!tela.isConnected)return;
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
- setTimeout(function(){tela.remove();},2500);
+ setTimeout(function(){tela.remove();},2900);
 })();
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
