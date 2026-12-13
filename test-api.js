@@ -483,59 +483,43 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
   // tela de abertura (dona e cliente): sem pétalas, só a
-  // corujinha rosa/lilás VIVA em 3D e o nome em vinho sobre
-  // fundo claro. Ela entra virando (rotateY/rotateX/
-  // translateZ) e fica como avatar animado: respira
-  // (corujinhaViva/peito), pisca, olha pros lados
-  // (corujinhaOlhar), balança a cabeça e as asinhas
-  // recortadas da própria imagem e sorri; depois some de
-  // vez e descobre a página atrás. A corujinha SÓ aparece
-  // na abertura: nas páginas a logo volta a ser a flor
-  // (flor-bella.svg). Só transform/opacity, leve no celular.
-  // Suave (4,4s); toque ou tecla pula sem acionar o que está
-  // atrás; quem já entrou, retorno do Google e menos
-  // movimento nem veem; sem JS termina invisível e sem pegar
-  // toque.
+  // corujinha rosa/lilás em VÍDEO animado de verdade (acena,
+  // olha pros lados e sorri) e o nome em vinho sobre fundo
+  // claro creme combinando com o fundo do vídeo, bordas do
+  // vídeo desvanecendo no fundo. Ela some por completo
+  // primeiro (centro até 88%) e só depois o fundo desvanece
+  // (88%->98%) e descobre a página atrás, igual Duolingo. A
+  // corujinha SÓ aparece na abertura: nas páginas a logo é a
+  // flor (flor-bella.svg). Vídeo curto e leve, sem som, e só
+  // carrega se a abertura for mostrar (data-src + preload
+  // none; quem já entrou nem baixa). Suave (4,1s); toque ou
+  // tecla pula sem acionar o que está atrás; quem já entrou,
+  // retorno do Google e menos movimento nem veem; sem JS
+  // termina invisível e sem pegar toque.
   const aberturaCss=cssCli.slice(cssCli.indexOf('tela de abertura'),
    cssCli.indexOf('.entry-title'));
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 4.4s var(--ease) both')
-   &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;background:#fdf0e9')
-   &&cssCli.includes('animation:aberturaFundo 4.4s var(--ease) both')
+   &&cssCli.includes('animation:aberturaTela 4.1s var(--ease) both')
+   &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;')
+   &&cssCli.includes('background:radial-gradient(120% 90% at 50% 38%,#f7ecdd 0%,#f1e2d2 55%,#e9d7c6 100%)')
+   &&cssCli.includes('animation:aberturaFundo 4.1s var(--ease) both')
    &&!cssCli.includes('.abertura-rosa')
    &&!cssCli.includes('@keyframes aberturaRosa')
    &&!aberturaCss.includes('pétala')
-   &&cssCli.includes('perspective:900px')
-   &&cssCli.includes('transform-style:preserve-3d')
-   &&cssCli.includes('animation:aberturaCorujinha 4.4s cubic-bezier(.45,.05,.55,.95) both')
-   &&cssCli.includes('rotateY(-42deg)')&&cssCli.includes('rotateY(26deg)')
-   &&cssCli.includes('rotateX(14deg)')&&cssCli.includes('translate3d(10px,-14px,30px)')
-   &&cssCli.includes('.corujinha-viva{position:absolute;inset:0')
-   &&cssCli.includes('animation:corujinhaViva 4.4s')
-   &&cssCli.includes('@keyframes corujinhaViva')
-   &&cssCli.includes('rotateZ(-3deg)')&&cssCli.includes('scale(1.018,1.03)')
-   &&cssCli.includes('.corujinha-asa{position:absolute;top:51%')
-   &&cssCli.includes('clip-path:polygon(38% 0')
-   &&cssCli.includes('@keyframes corujinhaAsaEsq')
-   &&cssCli.includes('@keyframes corujinhaAsaDir')
-   &&cssCli.includes('.corujinha-peito{position:absolute;left:31%')
-   &&cssCli.includes('@keyframes corujinhaPeito')
-   &&cssCli.includes('.corujinha-olho{position:absolute;top:23.9%')
-   &&cssCli.includes('@keyframes corujinhaOlhar')
-   &&cssCli.includes('transform:translate(-40%,6%)')
-   &&cssCli.includes('transform:translate(40%,6%)')
-   &&cssCli.includes('.abertura-corujinha-wrap::before')
-   &&cssCli.includes('background:url("corujinha-bella-2.webp") center/contain no-repeat')
-   &&cssCli.includes('.abertura-corujinha-wrap::after')
-   &&cssCli.includes('@keyframes corujinhaProfundidade')
-   &&cssCli.includes('@keyframes corujinhaImagem')
-   &&cssCli.includes('@keyframes corujinhaSombra')
-   &&cssCli.includes('@keyframes corujinhaPisca')
-   &&cssCli.includes('@keyframes corujinhaSorriso')
-   &&cssCli.includes('.corujinha-palpebra.esq{left:28.9%}')
-   &&cssCli.includes('animation:aberturaNome 4.4s var(--ease) both')
+   &&cssCli.includes('.abertura-video{display:block;width:min(330px,82vw);aspect-ratio:1')
+   &&cssCli.includes('mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,#000 60%,transparent 98%)')
+   &&cssCli.includes('animation:aberturaVideo 4.1s var(--ease) both')
+   &&!cssCli.includes('.corujinha-viva')
+   &&!cssCli.includes('.corujinha-asa')
+   &&!cssCli.includes('.corujinha-peito')
+   &&!cssCli.includes('.corujinha-olho')
+   &&!cssCli.includes('.corujinha-palpebra')
+   &&!cssCli.includes('.corujinha-sorriso')
+   &&!cssCli.includes('@keyframes corujinhaViva')
+   &&!cssCli.includes('@keyframes aberturaCorujinha')
+   &&cssCli.includes('animation:aberturaNome 4.1s var(--ease) both')
    &&cssCli.includes('color:var(--vinho-escuro);white-space:nowrap')
-   &&(aberturaCss.match(/@keyframes/g)||[]).length===15
+   &&(aberturaCss.match(/@keyframes/g)||[]).length===6
    &&!aberturaCss.includes('filter:')
    &&!aberturaCss.includes('elastico')
    &&!aberturaCss.includes('will-change')
@@ -547,27 +531,30 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&!cssCli.includes('@keyframes aberturaCirculo')
    &&!cssCli.includes('@keyframes aberturaRespira')
    &&cssCli.includes('100%{opacity:1;visibility:hidden;pointer-events:none}')
+   &&cssCli.includes('.abertura-centro{position:relative;z-index:2;text-align:center;padding:20px;opacity:0')
+   &&cssCli.includes('animation:aberturaCentro 4.1s var(--ease) both')
+   &&cssCli.includes('@keyframes aberturaCentro{\n 0%,78%{opacity:1;visibility:visible}\n 88%,100%{opacity:0;visibility:hidden}}')
+   &&cssCli.includes('@keyframes aberturaFundo{\n 0%,88%{opacity:1}\n 98%,100%{opacity:0}}')
+   &&cssCli.includes('.abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}')
    &&cssCli.includes('.abertura{display:none!important}')
    &&cssCli.includes('.logo-flor{width:30px')
    &&!cssCli.includes('.logo-corujinha'),
-   'live 3D owl opening only: breathes, blinks, looks around, head+wings move, flower logo back, reduced-motion off');
+   'video owl opening only: waves and smiles on light cream, gone before page shows, flower logo back, reduced-motion off');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
    &&authCli.includes('<span class="abertura-fundo"></span>')
    &&salaoCli.includes('<span class="abertura-fundo"></span>')
    &&!authCli.includes('abertura-rosa')&&!salaoCli.includes('abertura-rosa')
    &&!authCli.includes('pétalas')&&!salaoCli.includes('pétalas')
    &&!authCli.includes('abertura-petala')&&!salaoCli.includes('abertura-petala')
-   &&authCli.includes('<div class="corujinha-viva">')
-   &&salaoCli.includes('<div class="corujinha-viva">')
-   &&authCli.includes('<img class="abertura-corujinha" src="corujinha-bella-2.webp"')
-   &&salaoCli.includes('<img class="abertura-corujinha" src="corujinha-bella-2.webp"')
-   &&authCli.includes('corujinha-asa esq')&&salaoCli.includes('corujinha-asa dir')
-   &&authCli.includes('corujinha-peito')&&salaoCli.includes('corujinha-peito')
-   &&authCli.includes('corujinha-olho esq')&&salaoCli.includes('corujinha-olho dir')
-   &&authCli.includes('corujinha-palpebra esq')&&salaoCli.includes('corujinha-palpebra dir')
-   &&authCli.includes('corujinha-sorriso')&&salaoCli.includes('corujinha-sorriso')
-   &&(authCli.match(/corujinha-bella-2\.webp/g)||[]).length===1
-   &&(salaoCli.match(/corujinha-bella-2\.webp/g)||[]).length===1
+   &&authCli.includes('<video class="abertura-video" id="aberturaVideo" data-src="corujinha-abertura.mp4" poster="corujinha-bella-2.webp" muted playsinline preload="none"')
+   &&salaoCli.includes('<video class="abertura-video" id="aberturaVideo" data-src="corujinha-abertura.mp4" poster="corujinha-bella-2.webp" muted playsinline preload="none"')
+   &&!authCli.includes('corujinha-viva')&&!salaoCli.includes('corujinha-viva')
+   &&!authCli.includes('corujinha-asa')&&!salaoCli.includes('corujinha-asa')
+   &&(authCli.match(/corujinha-abertura\.mp4/g)||[]).length===1
+   &&(salaoCli.match(/corujinha-abertura\.mp4/g)||[]).length===1
+   &&authCli.includes('video.src=video.dataset.src')&&salaoCli.includes('video.src=video.dataset.src')
+   &&authCli.includes('video.play()')&&salaoCli.includes('video.play()')
+   &&authCli.includes('video.pause()')&&salaoCli.includes('video.pause()')
    &&authCli.includes('class="logo-flor" src="flor-bella.svg"')
    &&salaoCli.includes('class="logo-flor" src="flor-bella.svg"')
    &&authCli.includes('<div class="abertura-nome">BELLA AGENDA</div>')
@@ -586,25 +573,34 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")
    &&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},4500);')&&salaoCli.includes('},4500);'),
-   'live owl opening on owner+client, owl only there, flower logo on pages, tap/key skips');
+   &&authCli.includes('},4100);')&&salaoCli.includes('},4100);')
+   &&authCli.includes("addEventListener('animationend'")&&salaoCli.includes("addEventListener('animationend'"),
+   'video owl opening on owner+client, muted, loads only when shown, owl only there, flower logo on pages, tap/key skips');
   const corujinhaAbertura=Buffer.from(await (await fetch(base+'/corujinha-bella-2.webp')).arrayBuffer());
+  const videoAberturaRes=await fetch(base+'/corujinha-abertura.mp4');
+  const videoAbertura=Buffer.from(await videoAberturaRes.arrayBuffer());
   const florLogo=await (await fetch(base+'/flor-bella.svg')).text();
   const privLogo=await (await fetch(base+'/privacidade.html')).text();
   const termosLogo=await (await fetch(base+'/termos.html')).text();
   ok(corujinhaAbertura.subarray(0,4).toString()==='RIFF'
    &&corujinhaAbertura.subarray(8,12).toString()==='WEBP'
+   &&videoAberturaRes.status===200
+   &&videoAbertura.subarray(4,8).toString()==='ftyp'
+   &&videoAbertura.length>50000&&videoAbertura.length<400000
    &&florLogo.includes('<svg')
    &&['auth.html','index.html','dashboard.html','meu-agendamento.html','salao.html']
      .every(n=>paginas[n].includes('class="logo-flor" src="flor-bella.svg"'))
    &&privLogo.includes('class="logo-flor" src="flor-bella.svg"')
    &&termosLogo.includes('class="logo-flor" src="flor-bella.svg"')
    &&!['index.html','dashboard.html','meu-agendamento.html']
+     .some(n=>paginas[n].includes('corujinha-abertura.mp4'))
+   &&!privLogo.includes('corujinha-abertura.mp4')&&!termosLogo.includes('corujinha-abertura.mp4')
+   &&!['index.html','dashboard.html','meu-agendamento.html']
      .some(n=>paginas[n].includes('corujinha-bella-2.webp'))
    &&!privLogo.includes('corujinha-bella-2.webp')&&!Object.values(paginas).join('').includes('"corujinha-bella.webp"')
    &&!termosLogo.includes('corujinha-bella-2.webp')
    &&!Object.values(paginas).join('').includes('logo-corujinha'),
-   'owl only in the opening; flower is the Bella logo on every page');
+   'owl video only in the opening, light mp4 served; flower is the Bella logo on every page');
   ok(authCli.includes('Continuar com Google')&&salaoCli.includes('Continuar com Google')
    &&authCli.includes('/api/auth/opcoes')&&salaoCli.includes('/api/auth/opcoes')
    &&authCli.includes('id="btnGoogle"')&&authCli.includes('hidden')

@@ -592,175 +592,55 @@ body.modal-aberto{overflow:hidden}
 .entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
 .welcome-modal .entry-art{margin-top:2px}
 .welcome-modal .entry-art svg{width:min(250px,72vw);max-height:24dvh}
-/* ---------- tela de abertura: corujinha viva em 3D ----------
-   A corujinha rosa com leve lilás SÓ aparece aqui, como
-   avatar animado: entra em 3D e fica viva respirando,
-   piscando, olhando pros lados, balançando a cabeça e as
-   asinhas e sorrindo sobre fundo claro; depois some de vez
-   e descobre a página atrás, onde a logo volta a ser a
-   flor. Profundidade com perspectiva, camadas recortadas
-   da própria corujinha (asinhas e olhos) e sombra no chão,
-   animando só transform e opacity pra ficar leve no
-   celular. Suave, sem salto seco; toque ou tecla pula,
+/* ---------- tela de abertura: corujinha em vídeo ----------
+   A corujinha rosa com leve lilás SÓ aparece aqui, em vídeo
+   animado de verdade: acena com a asinha, olha pros lados e
+   sorri sobre fundo claro creme combinando com o fundo do
+   vídeo (as bordas do vídeo desvanecem no fundo, sem caixa).
+   Ela some por completo primeiro e só depois o fundo
+   desvanece e descobre a página atrás, onde a logo volta a
+   ser a flor. Animando só transform e opacity pra ficar leve
+   no celular. Suave, sem salto seco; toque ou tecla pula,
    quem já entrou e quem prefere menos movimento nem vê.
    Mesmo sem JavaScript termina invisível e sem pegar toque. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
- animation:aberturaTela 4.4s var(--ease) both}
-.abertura-fundo{position:absolute;inset:0;z-index:0;background:#fdf0e9;
- animation:aberturaFundo 4.4s var(--ease) both}
-.abertura-centro{position:relative;z-index:2;text-align:center;padding:20px;
- perspective:900px;perspective-origin:50% 42%}
-.abertura-corujinha-wrap{position:relative;width:min(220px,58vw);aspect-ratio:627/701;margin:0 auto 24px;
- transform-origin:50% 88%;transform-style:preserve-3d;
- animation:aberturaCorujinha 4.4s cubic-bezier(.45,.05,.55,.95) both}
-.abertura-corujinha-wrap::before{content:"";position:absolute;inset:0;
- background:url("corujinha-bella-2.webp") center/contain no-repeat;opacity:0;
- transform:translate3d(0,9px,-26px) scale(.99);pointer-events:none;
- animation:corujinhaProfundidade 4.4s cubic-bezier(.45,.05,.55,.95) both}
-.abertura-corujinha-wrap::after{content:"";position:absolute;left:17%;right:17%;bottom:-18px;height:30px;
- border-radius:50%;background:radial-gradient(ellipse at center,rgba(122,36,54,.24),rgba(122,36,54,0) 68%);
- transform:translateY(-24px) rotateX(72deg) translateZ(-34px) scale(.72);opacity:0;pointer-events:none;
- animation:corujinhaSombra 4.4s cubic-bezier(.45,.05,.55,.95) both}
-/* corpo vivo: respira e balança a cabeça o tempo todo */
-.corujinha-viva{position:absolute;inset:0;transform-style:preserve-3d;
- transform-origin:50% 86%;
- animation:corujinhaViva 4.4s cubic-bezier(.45,.05,.55,.95) both}
-.abertura-corujinha{display:block;width:100%;height:100%;object-fit:contain;opacity:0;
- transform:translateZ(24px);
- animation:corujinhaImagem 4.4s cubic-bezier(.45,.05,.55,.95) both}
-/* asinhas recortadas da própria imagem, batendo dos ombros */
-.corujinha-asa{position:absolute;top:51%;width:19%;height:38%;opacity:0;
- background:url("corujinha-bella-2.webp") no-repeat;background-size:526% 263%;
- animation:corujinhaAsaEsq 4.4s cubic-bezier(.45,.05,.55,.95) both}
-.corujinha-asa.esq{left:0;background-position:0% 82%;
- clip-path:polygon(38% 0,84% 7%,100% 34%,90% 82%,56% 100%,18% 89%,0 56%,7% 18%);
- transform-origin:84% 10%}
-.corujinha-asa.dir{right:0;background-position:100% 82%;
- clip-path:polygon(62% 0,16% 7%,0 34%,10% 82%,44% 100%,82% 89%,100% 56%,93% 18%);
- transform-origin:16% 10%;animation-name:corujinhaAsaDir}
-/* peitinho subindo e descendo com a respiração */
-.corujinha-peito{position:absolute;left:31%;top:60%;width:38%;height:27%;
- border-radius:50%;opacity:0;pointer-events:none;
- background:radial-gradient(ellipse at 50% 38%,rgba(255,244,230,.75),rgba(255,244,230,0) 68%);
- transform:translateZ(27px) scale(.94);transform-origin:50% 20%;
- animation:corujinhaPeito 4.4s cubic-bezier(.45,.05,.55,.95) both}
-/* olhos vivos: pupila olha pros lados dentro do olhinho */
-.corujinha-olho{position:absolute;top:23.9%;width:15.2%;height:13.6%;
- border-radius:50%;overflow:hidden;opacity:0;
- transform:translateZ(30px);
- animation:corujinhaImagem 4.4s cubic-bezier(.45,.05,.55,.95) both}
-.corujinha-olho.esq{left:28.9%}
-.corujinha-olho.dir{left:57.6%}
-.corujinha-olho i{position:absolute;left:28%;top:26%;width:44%;height:48%;
- border-radius:50%;background:#1a0f14;
- animation:corujinhaOlhar 4.4s cubic-bezier(.45,.05,.55,.95) both}
-.corujinha-olho i::after{content:"";position:absolute;left:18%;top:12%;
- width:34%;height:30%;border-radius:50%;background:#fff7ec}
-.corujinha-palpebra{position:absolute;top:23.9%;width:15.2%;height:13.6%;
- border-radius:50%;background:#f3cdd8;border-bottom:3px solid #a85a78;
- transform:translateZ(32px) scaleY(0);transform-origin:50% 0;opacity:.96;
- animation:corujinhaPisca 4.4s var(--ease) both}
-.corujinha-palpebra.esq{left:28.9%}
-.corujinha-palpebra.dir{left:57.6%}
-.corujinha-sorriso{position:absolute;left:43%;top:44.5%;width:14%;height:7%;
- border-bottom:3px solid rgba(138,58,95,.55);border-radius:50%;opacity:0;
- transform:translateZ(34px) scale(.6);transform-origin:50% 0;
- animation:corujinhaSorriso 4.4s var(--ease) both}
+ animation:aberturaTela 4.1s var(--ease) both}
+.abertura-fundo{position:absolute;inset:0;z-index:0;
+ background:radial-gradient(120% 90% at 50% 38%,#f7ecdd 0%,#f1e2d2 55%,#e9d7c6 100%);
+ animation:aberturaFundo 4.1s var(--ease) both}
+.abertura-centro{position:relative;z-index:2;text-align:center;padding:20px;opacity:0;
+ animation:aberturaCentro 4.1s var(--ease) both}
+.abertura-video{display:block;width:min(330px,82vw);aspect-ratio:1;margin:0 auto 6px;
+ object-fit:cover;pointer-events:none;background:transparent;
+ -webkit-mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,#000 60%,transparent 98%);
+ mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,#000 60%,transparent 98%);
+ animation:aberturaVideo 4.1s var(--ease) both}
 .abertura-nome{font-size:clamp(25px,7.4vw,36px);letter-spacing:.18em;
  color:var(--vinho-escuro);white-space:nowrap;
- animation:aberturaNome 4.4s var(--ease) both}
+ animation:aberturaNome 4.1s var(--ease) both}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
+.abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}
 @keyframes aberturaTela{
- 0%,74%{opacity:1;visibility:visible;pointer-events:auto}
- 78%,95%{opacity:1;visibility:visible;pointer-events:none}
+ 0%,80%{opacity:1;visibility:visible;pointer-events:auto}
+ 84%,96%{opacity:1;visibility:visible;pointer-events:none}
  100%{opacity:1;visibility:hidden;pointer-events:none}}
 @keyframes aberturaSai{
  to{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaFundo{
- 0%,66%{opacity:1}
- 90%,100%{opacity:0}}
-@keyframes aberturaCorujinha{
- 0%{transform:translate3d(-18px,42px,-90px) rotateX(14deg) rotateY(-42deg) rotateZ(-7deg) scale(.82,.88)}
- 8%{transform:translate3d(10px,-14px,30px) rotateX(-5deg) rotateY(26deg) rotateZ(4deg) scale(1.04,.96)}
- 15%{transform:translate3d(-5px,3px,12px) rotateX(3deg) rotateY(-16deg) rotateZ(-3deg) scale(.99,1.02)}
- 22%,70%{transform:translate3d(0,0,24px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1,1)}
- 82%{transform:translate3d(0,-8px,42px) rotateX(-4deg) rotateY(10deg) rotateZ(2deg) scale(1.04,1.04)}
- 100%{transform:translate3d(0,-24px,72px) rotateX(-8deg) rotateY(20deg) rotateZ(3deg) scale(1.09,1.09)}}
-@keyframes corujinhaViva{
- 0%,14%{transform:translateY(0) rotateY(0deg) rotateZ(0deg) scale(1,1)}
- 22%{transform:translateY(-3px) rotateY(-7deg) rotateZ(-3deg) scale(1.018,1.03)}
- 30%{transform:translateY(1px) rotateY(5deg) rotateZ(2.4deg) scale(.995,.99)}
- 38%{transform:translateY(-3px) rotateY(8deg) rotateZ(3deg) scale(1.018,1.03)}
- 46%{transform:translateY(1px) rotateY(-5deg) rotateZ(-2.4deg) scale(.995,.99)}
- 54%{transform:translateY(-3px) rotateY(-8deg) rotateZ(-3deg) scale(1.018,1.03)}
- 62%{transform:translateY(1px) rotateY(4deg) rotateZ(2deg) scale(.997,.993)}
- 70%{transform:translateY(-2px) rotateY(0deg) rotateZ(0deg) scale(1.012,1.02)}
- 82%,100%{transform:translateY(0) rotateY(0deg) rotateZ(0deg) scale(1,1)}}
-@keyframes corujinhaAsaEsq{
- 0%,14%{opacity:0;transform:translateZ(28px) rotate(0deg)}
- 18%,70%{opacity:1}
- 24%{transform:translateZ(28px) rotate(9deg)}
- 32%{transform:translateZ(28px) rotate(-4deg)}
- 40%{transform:translateZ(28px) rotate(11deg)}
- 48%{transform:translateZ(28px) rotate(-4deg)}
- 56%{transform:translateZ(28px) rotate(9deg)}
- 64%{transform:translateZ(28px) rotate(-2deg)}
- 74%{opacity:1;transform:translateZ(28px) rotate(14deg)}
- 84%,100%{opacity:0;transform:translateZ(28px) rotate(18deg)}}
-@keyframes corujinhaAsaDir{
- 0%,14%{opacity:0;transform:translateZ(28px) rotate(0deg)}
- 18%,70%{opacity:1}
- 24%{transform:translateZ(28px) rotate(-9deg)}
- 32%{transform:translateZ(28px) rotate(4deg)}
- 40%{transform:translateZ(28px) rotate(-11deg)}
- 48%{transform:translateZ(28px) rotate(4deg)}
- 56%{transform:translateZ(28px) rotate(-9deg)}
- 64%{transform:translateZ(28px) rotate(2deg)}
- 74%{opacity:1;transform:translateZ(28px) rotate(-14deg)}
- 84%,100%{opacity:0;transform:translateZ(28px) rotate(-18deg)}}
-@keyframes corujinhaPeito{
- 0%,14%{opacity:0;transform:translateZ(27px) scale(.94)}
- 22%{opacity:.8;transform:translateZ(27px) scale(1.04)}
- 30%{opacity:.35;transform:translateZ(27px) scale(.96)}
- 38%{opacity:.8;transform:translateZ(27px) scale(1.04)}
- 46%{opacity:.35;transform:translateZ(27px) scale(.96)}
- 54%{opacity:.8;transform:translateZ(27px) scale(1.04)}
- 62%{opacity:.4;transform:translateZ(27px) scale(.97)}
- 70%{opacity:.7;transform:translateZ(27px) scale(1.02)}
- 82%,100%{opacity:0;transform:translateZ(27px) scale(1)}}
-@keyframes corujinhaOlhar{
- 0%,18%{transform:translate(0,0)}
- 26%,34%{transform:translate(-40%,6%)}
- 42%,50%{transform:translate(40%,6%)}
- 58%,64%{transform:translate(0,-14%)}
- 70%,100%{transform:translate(0,0)}}
-@keyframes corujinhaProfundidade{
- 0%{opacity:0;transform:translate3d(0,9px,-26px) scale(.99)}
- 10%,82%{opacity:.16;transform:translate3d(0,9px,-26px) scale(.99)}
- 100%{opacity:0;transform:translate3d(0,9px,-26px) scale(.99)}}
-@keyframes corujinhaImagem{
- 0%{opacity:0;transform:translateZ(24px)}
- 10%,82%{opacity:1;transform:translateZ(24px)}
- 100%{opacity:0;transform:translateZ(24px)}}
-@keyframes corujinhaSombra{
- 0%{opacity:0;transform:translateY(-24px) rotateX(72deg) translateZ(-34px) scale(.72)}
- 8%{opacity:.45;transform:translateY(11px) rotateX(72deg) translateZ(-34px) scale(.8)}
- 15%{opacity:.8;transform:translateY(-2px) rotateX(72deg) translateZ(-34px) scale(1.03)}
- 22%,70%{opacity:.72;transform:translateY(0) rotateX(72deg) translateZ(-34px) scale(.96)}
- 82%{opacity:.5;transform:translateY(7px) rotateX(72deg) translateZ(-34px) scale(.88)}
- 100%{opacity:0;transform:translateY(14px) rotateX(72deg) translateZ(-34px) scale(.8)}}
-@keyframes corujinhaPisca{
- 0%,19%,25%,39%,45%,59%,65%,100%{transform:translateZ(32px) scaleY(0)}
- 21.5%,22.5%,41.5%,42.5%,61.5%,62.5%{transform:translateZ(32px) scaleY(1)}}
-@keyframes corujinhaSorriso{
- 0%,26%{opacity:0;transform:translateZ(34px) scale(.6)}
- 36%,70%{opacity:1;transform:translateZ(34px) scale(1)}
- 82%,100%{opacity:0;transform:translateZ(34px) scale(1.08)}}
+ 0%,88%{opacity:1}
+ 98%,100%{opacity:0}}
+@keyframes aberturaCentro{
+ 0%,78%{opacity:1;visibility:visible}
+ 88%,100%{opacity:0;visibility:hidden}}
+@keyframes aberturaVideo{
+ 0%{opacity:0;transform:scale(.96)}
+ 8%,78%{opacity:1;transform:scale(1)}
+ 88%,100%{opacity:0;transform:scale(1.02)}}
 @keyframes aberturaNome{
- 0%{opacity:0;transform:translateY(14px) translateZ(-20px) rotateX(18deg)}
- 16%,70%{opacity:1;transform:translateY(0) translateZ(0) rotateX(0deg)}
- 90%,100%{opacity:0;transform:translateY(-10px) translateZ(20px) rotateX(-10deg)}}
+ 0%{opacity:0;transform:translateY(14px)}
+ 14%,78%{opacity:1;transform:translateY(0)}
+ 88%,100%{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){
  .abertura{display:none!important}
 }
