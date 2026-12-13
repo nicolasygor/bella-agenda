@@ -2,9 +2,9 @@
 <!-- tela de abertura: logo se desenha, igual app.
      Fundo claro e só o calendário no centro, sem nome
      nem nada: o traço se desenha, os dias e o
-     check entram e a logo pronta some
-     por completo antes de a página atrás ser
-     descoberta. Toque/tecla pula, quem já entrou
+     check entram, a logo pronta espera um pouco
+     e desmancha (peças se soltando e sumindo)
+     antes de a página atrás ser descoberta. Toque/tecla pula, quem já entrou
      e quem prefere menos movimento nem vê. A
      página carrega atrás, sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
@@ -20,7 +20,7 @@
 /* abertura sem atrasar ninguém: cliente logada, dona logada
    nesta aba, retorno do Google ou menos movimento = nem mostra.
    Senão, só o calendário se desenhando no centro, sem nome,
-   e ela some de vez antes de a página aparecer, em 2,2s
+   espera um pouco, desmancha e some de vez antes de a página aparecer, em 3,4s
    (o CSS já termina invisível); toque/tecla pula na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
@@ -43,7 +43,7 @@
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
  tela.addEventListener('animationend',function(e){if(e.target===tela)tela.remove();});
- setTimeout(function(){tela.remove();},2200);
+ setTimeout(function(){tela.remove();},3400);
 })();
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>

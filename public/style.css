@@ -594,49 +594,79 @@ body.modal-aberto{overflow:hidden}
    calendário vazado no centro, sem nome nem nada.
    O traço se desenha com movimento suave, os dias
    nascem um a um e o check fecha por último; a
-   logo pronta fica um instante, some por completo
-   primeiro e só então o fundo desvanece e descobre
-   a página atrás. O calendário também é a logo nas
-   páginas. Leve pra não travar: sem vídeo, sem
-   filtro, sem sombra animada; só traço, transform
-   e opacity em poucos elementos. Toque ou tecla
-   pula, quem já entrou e quem prefere menos
-   movimento nem vê. Mesmo sem JavaScript termina
-   invisível e sem pegar toque. */
+   logo pronta espera um pouco na tela e, quando
+   vai abrir, desmancha: cada peça se solta pra
+   fora, gira de leve e some, e só então o fundo
+   desvanece e descobre a página atrás. O
+   calendário também é a logo nas páginas. Leve
+   pra não travar: sem vídeo, sem filtro, sem
+   sombra animada; só traço, transform e opacity
+   em poucos elementos. Toque ou tecla pula, quem
+   já entrou e quem prefere menos movimento nem
+   vê. Mesmo sem JavaScript termina invisível e
+   sem pegar toque. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
- animation:aberturaTela 2.2s var(--ease) both}
+ animation:aberturaTela 3.4s var(--ease) both}
 .abertura-fundo{position:absolute;inset:0;z-index:0;
  background:linear-gradient(180deg,#fffaf3,#fbeef0 60%,#f4e0e4);
- animation:aberturaFundo 2.2s var(--ease) both}
+ animation:aberturaFundo 3.4s var(--ease) both}
 .abertura-centro{position:relative;z-index:2;display:flex;
  align-items:center;justify-content:center;padding:0 20px;
- animation:aberturaCentro 2.2s var(--ease) both}
+ animation:aberturaCentro 3.4s var(--ease) both}
 .abertura-logo{flex:none;width:clamp(150px,44vw,200px);aspect-ratio:6/5;
  pointer-events:none}
 .abertura-calendario{display:block;width:100%;height:100%;pointer-events:none}
 .abertura-traco{stroke-dasharray:1;stroke-dashoffset:1;
- animation:aberturaDesenha .55s var(--ease) both;
- animation-delay:calc(.05s + var(--i,0)*.09s)}
+ transform-box:fill-box;transform-origin:center;
+ animation:aberturaDesenha .55s var(--ease) both,
+  aberturaDesmancha .55s var(--ease) forwards;
+ animation-delay:calc(.05s + var(--i,0)*.09s),
+  calc(2.5s + var(--s,0)*.015s)}
 .abertura-dia{transform-box:fill-box;transform-origin:center;opacity:0;
- animation:aberturaDia .35s var(--ease) both;
- animation-delay:calc(.65s + var(--i)*.05s)}
-.abertura-check-circulo{animation-duration:.45s;animation-delay:1.05s}
-.abertura-check{animation-duration:.35s;animation-delay:1.35s}
+ animation:aberturaDia .35s var(--ease) both,
+  aberturaDesmancha .55s var(--ease) forwards;
+ animation-delay:calc(.65s + var(--i)*.05s),
+  calc(2.5s + var(--s,0)*.015s)}
+.abertura-check-circulo{animation-duration:.45s,.55s;
+ animation-delay:1.05s,calc(2.5s + var(--s,0)*.015s)}
+.abertura-check{animation-duration:.35s,.55s;
+ animation-delay:1.35s,calc(2.5s + var(--s,0)*.015s)}
+/* pra onde cada peça se solta ao desmanchar */
+.abertura-calendario>:nth-child(1){--dx:-14px;--dy:10px;--r:-8deg;--s:5}
+.abertura-calendario>:nth-child(2){--dx:0px;--dy:14px;--r:-2deg;--s:6}
+.abertura-calendario>:nth-child(3){--dx:-12px;--dy:-16px;--r:-18deg;--s:2}
+.abertura-calendario>:nth-child(4){--dx:0px;--dy:-20px;--r:6deg;--s:3}
+.abertura-calendario>:nth-child(5){--dx:12px;--dy:-16px;--r:18deg;--s:4}
+.abertura-calendario>:nth-child(6){--dx:16px;--dy:-4px;--r:4deg;--s:5}
+.abertura-calendario>:nth-child(7){--dx:-16px;--dy:-4px;--r:-18deg;--s:0}
+.abertura-calendario>:nth-child(8){--dx:0px;--dy:-6px;--r:12deg;--s:1}
+.abertura-calendario>:nth-child(9){--dx:16px;--dy:-4px;--r:20deg;--s:2}
+.abertura-calendario>:nth-child(10){--dx:-18px;--dy:6px;--r:16deg;--s:1}
+.abertura-calendario>:nth-child(11){--dx:0px;--dy:8px;--r:-14deg;--s:2}
+.abertura-calendario>:nth-child(12){--dx:18px;--dy:6px;--r:-20deg;--s:3}
+.abertura-calendario>:nth-child(13){--dx:-16px;--dy:16px;--r:20deg;--s:2}
+.abertura-calendario>:nth-child(14){--dx:0px;--dy:18px;--r:-12deg;--s:3}
+.abertura-calendario>:nth-child(15){--dx:18px;--dy:12px;--r:24deg;--s:4}
+.abertura-calendario>:nth-child(16){--dx:24px;--dy:2px;--r:-24deg;--s:0}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
 .abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}
 @keyframes aberturaTela{
- 0%,88%{opacity:1;visibility:visible;pointer-events:auto}
- 92%,98%{opacity:1;visibility:visible;pointer-events:none}
+ 0%,93%{opacity:1;visibility:visible;pointer-events:auto}
+ 95%,98%{opacity:1;visibility:visible;pointer-events:none}
  100%{opacity:1;visibility:hidden;pointer-events:none}}
 @keyframes aberturaSai{
  to{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaFundo{
- 0%,88%{opacity:1}
- 97%,100%{opacity:0}}
+ 0%,93%{opacity:1}
+ 99%,100%{opacity:0}}
 @keyframes aberturaCentro{
- 0%,78%{opacity:1;visibility:visible}
- 88%,100%{opacity:0;visibility:hidden}}
+ 0%,92%{opacity:1;visibility:visible}
+ 94%,100%{opacity:0;visibility:hidden}}
+@keyframes aberturaDesmancha{
+ 0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}
+ 35%{opacity:1;transform:translate(calc(var(--dx)*.3),calc(var(--dy)*.3)) rotate(calc(var(--r)*.4)) scale(1.02)}
+ 100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.82)}}
 @keyframes aberturaDesenha{
  0%{stroke-dashoffset:1;fill-opacity:0}
  70%{fill-opacity:0}

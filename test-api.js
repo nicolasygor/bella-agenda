@@ -487,9 +487,11 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   // centro, sem nome nem nada: o traço se desenha, os
   // dias nascem um a um e o check fecha por último.
   // Sem flor, sem coruja, sem vídeo.
-  // Tudo some por completo primeiro (centro até 88%) e
-  // só depois o fundo desvanece (88%->97%) e descobre a
-  // página. Calendário é a logo nas páginas.
+  // Logo pronta espera um pouco (check fecha ~1,7s,
+  // desmancha só aos 2,5s): cada peça se solta pra
+  // fora e some, centro some até 94% e só depois o
+  // fundo desvanece (93%->99%) e descobre a página.
+  // Total 3,4s. Calendário é a logo nas páginas.
   // Leve pra não travar: sem filtro/sombra animada, só traço, transform e
   // opacity. Toque/tecla pula; quem já entrou, retorno
   // do Google e menos movimento nem veem; sem JS
@@ -497,31 +499,34 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const aberturaCss=cssCli.slice(cssCli.indexOf('tela de abertura'),
    cssCli.indexOf('.entry-title'));
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 2.2s var(--ease) both')
+   &&cssCli.includes('animation:aberturaTela 3.4s var(--ease) both')
    &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;')
    &&cssCli.includes('background:linear-gradient(180deg,#fffaf3,#fbeef0 60%,#f4e0e4)')
-   &&cssCli.includes('animation:aberturaFundo 2.2s var(--ease) both')
+   &&cssCli.includes('animation:aberturaFundo 3.4s var(--ease) both')
    &&!cssCli.includes('.abertura-rosa')
    &&!cssCli.includes('@keyframes aberturaRosa')
    &&!aberturaCss.includes('pétala')
    &&cssCli.includes('.abertura-centro{position:relative;z-index:2;display:flex;')
    &&cssCli.includes('align-items:center;justify-content:center;padding:0 20px;')
-   &&cssCli.includes('animation:aberturaCentro 2.2s var(--ease) both')
+   &&cssCli.includes('animation:aberturaCentro 3.4s var(--ease) both')
    &&cssCli.includes('.abertura-logo{flex:none;width:clamp(150px,44vw,200px);aspect-ratio:6/5;')
    &&cssCli.includes('.abertura-calendario{display:block;width:100%;height:100%;pointer-events:none}')
    &&!cssCli.includes('.abertura-flor')
    &&!cssCli.includes('.abertura-corujinha')
    &&!cssCli.includes('.abertura-entrada')
    &&cssCli.includes('.abertura-traco{stroke-dasharray:1;stroke-dashoffset:1;')
-   &&cssCli.includes('animation:aberturaDesenha .55s var(--ease) both;')
-   &&cssCli.includes('animation-delay:calc(.05s + var(--i,0)*.09s)}')
+   &&cssCli.includes('animation:aberturaDesenha .55s var(--ease) both,\n  aberturaDesmancha .55s var(--ease) forwards;')
+   &&cssCli.includes('animation-delay:calc(.05s + var(--i,0)*.09s),\n  calc(2.5s + var(--s,0)*.015s)}')
+   &&cssCli.includes('@keyframes aberturaDesmancha{\n 0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}')
+   &&cssCli.includes('100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.82)}}')
+   &&(aberturaCss.match(/\.abertura-calendario>:nth-child\(/g)||[]).length===16
    &&cssCli.includes('@keyframes aberturaDesenha{\n 0%{stroke-dashoffset:1;fill-opacity:0}\n 70%{fill-opacity:0}\n 100%{stroke-dashoffset:0;fill-opacity:1}}')
    &&cssCli.includes('.abertura-dia{transform-box:fill-box;transform-origin:center;opacity:0;')
-   &&cssCli.includes('animation:aberturaDia .35s var(--ease) both;')
-   &&cssCli.includes('animation-delay:calc(.65s + var(--i)*.05s)}')
+   &&cssCli.includes('animation:aberturaDia .35s var(--ease) both,\n  aberturaDesmancha .55s var(--ease) forwards;')
+   &&cssCli.includes('animation-delay:calc(.65s + var(--i)*.05s),\n  calc(2.5s + var(--s,0)*.015s)}')
    &&cssCli.includes('@keyframes aberturaDia{\n 0%{opacity:0;transform:scale(.3)}\n 70%{opacity:1;transform:scale(1.15)}\n 100%{opacity:1;transform:scale(1)}}')
-   &&cssCli.includes('.abertura-check-circulo{animation-duration:.45s;animation-delay:1.05s}')
-   &&cssCli.includes('.abertura-check{animation-duration:.35s;animation-delay:1.35s}')
+   &&cssCli.includes('.abertura-check-circulo{animation-duration:.45s,.55s;\n animation-delay:1.05s,calc(2.5s + var(--s,0)*.015s)}')
+   &&cssCli.includes('.abertura-check{animation-duration:.35s,.55s;\n animation-delay:1.35s,calc(2.5s + var(--s,0)*.015s)}')
    &&!cssCli.includes('.abertura-peca')
    &&!cssCli.includes('.abertura-miolo')
    &&!cssCli.includes('@keyframes aberturaMonta')
@@ -548,7 +553,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&!cssCli.includes('.abertura-letra')
    &&!cssCli.includes('@keyframes aberturaLetra')
    &&!cssCli.includes('@keyframes aberturaEntrada')
-   &&(aberturaCss.match(/@keyframes/g)||[]).length===6
+   &&(aberturaCss.match(/@keyframes/g)||[]).length===7
    &&!aberturaCss.includes('filter:')
    &&!aberturaCss.includes('box-shadow')
    &&!aberturaCss.includes('elastico')
@@ -560,15 +565,15 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&!cssCli.includes('@keyframes aberturaCirculo')
    &&!cssCli.includes('@keyframes aberturaRespira')
    &&cssCli.includes('100%{opacity:1;visibility:hidden;pointer-events:none}')
-   &&cssCli.includes('@keyframes aberturaCentro{\n 0%,78%{opacity:1;visibility:visible}\n 88%,100%{opacity:0;visibility:hidden}}')
-   &&cssCli.includes('@keyframes aberturaFundo{\n 0%,88%{opacity:1}\n 97%,100%{opacity:0}}')
+   &&cssCli.includes('@keyframes aberturaCentro{\n 0%,92%{opacity:1;visibility:visible}\n 94%,100%{opacity:0;visibility:hidden}}')
+   &&cssCli.includes('@keyframes aberturaFundo{\n 0%,93%{opacity:1}\n 99%,100%{opacity:0}}')
    &&cssCli.includes('.abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}')
    &&cssCli.includes('.abertura{display:none!important}')
    &&cssCli.includes('.logo-calendario{width:36px;height:30px')
    &&cssCli.includes('.logo.light .logo-calendario{background:#fff8f0')
    &&!cssCli.includes('.logo-flor')
    &&!cssCli.includes('.logo-corujinha'),
-   'app-like opening: hollow calendar draws itself, no name, light, gone before page shows');
+   'app-like opening: hollow calendar draws itself, waits, dismantles piece by piece, no name, light, gone before page shows');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
    &&authCli.includes('<span class="abertura-fundo"></span>')
    &&salaoCli.includes('<span class="abertura-fundo"></span>')
@@ -618,7 +623,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")
    &&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},2200);')&&salaoCli.includes('},2200);')
+   &&authCli.includes('},3400);')&&salaoCli.includes('},3400);')
    &&authCli.includes("addEventListener('animationend'")&&salaoCli.includes("addEventListener('animationend'"),
    'calendar drawing opening on owner+client, no name/flower/owl/video, calendar logo on pages, tap/key skips');
   // tudo liso no celular, não só a abertura: vídeo só depois dela e
