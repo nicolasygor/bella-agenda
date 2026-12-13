@@ -15,11 +15,12 @@
 </div>
 </div>
 </div>
+<noscript><style>.abertura{display:none!important}</style></noscript>
 <script>
 /* abertura sem atrasar ninguém: cliente logada, dona logada
    nesta aba, retorno do Google ou menos movimento = nem mostra.
    Senão, só o calendário se desenhando no centro, sem nome,
-   e ela some de vez antes de a página aparecer, em 3s
+   e ela some de vez antes de a página aparecer, em 2,2s
    (o CSS já termina invisível); toque/tecla pula na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
@@ -42,7 +43,7 @@
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
  tela.addEventListener('animationend',function(e){if(e.target===tela)tela.remove();});
- setTimeout(function(){tela.remove();},3000);
+ setTimeout(function(){tela.remove();},2200);
 })();
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
@@ -579,6 +580,15 @@ async function saveProfileUI(){
    degradê. Mudo, sem controles, foto de capa de reserva embaixo.
    Quem prefere menos movimento ou está economizando dados fica na foto. */
 let heroIdx=0,heroTimer=null,heroObserver=null;
+/* vídeo só depois que a abertura sai: decodificar atrás dela travava
+   o desenho da logo no celular. Sem abertura, roda já. */
+function depoisDaAbertura(fn){
+ const tela=document.getElementById('abertura');
+ if(!tela){fn();return;}
+ let feito=false;const vai=()=>{if(feito)return;feito=true;fn();};
+ const obs=new MutationObserver(()=>{if(!document.getElementById('abertura')){obs.disconnect();vai();}});
+ obs.observe(document.body,{childList:true});
+ setTimeout(()=>{obs.disconnect();vai();},2400);}
 function heroVideosAllowed(){
  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
  const c=navigator.connection;
@@ -589,10 +599,10 @@ function heroVideosAllowed(){
    Quem prefere menos movimento ou economiza dados fica só na foto.
    Tocar no cartão continua abrindo o agendamento. */
 function itemMedia(x,cls){
- const photo=x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:'';
+ const photo=x.photo_url?`<img src="${esc(x.photo_url)}" alt="" loading="lazy" decoding="async">`:'';
  if(!x.video_url||!heroVideosAllowed())
   return `<span class="item-media ${cls}">${photo}</span>`;
- return `<span class="item-media ${cls}">${photo}<video class="item-video" src="${esc(x.video_url)}"${x.photo_url?` poster="${esc(x.photo_url)}"`:''} muted playsinline loop autoplay preload="metadata" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;}
+ return `<span class="item-media ${cls}">${photo}<video class="item-video" src="${esc(x.video_url)}"${x.photo_url?` poster="${esc(x.photo_url)}"`:''} muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;}
 let itemVideoObserver=null;
 function observeItemVideos(){
  const vids=[...document.querySelectorAll('.item-video')];
@@ -601,7 +611,9 @@ function observeItemVideos(){
  if(!window.IntersectionObserver){vids.forEach(v=>v.play().catch(()=>{}));return;}
  // fora da tela, pausa (bateria/dados); na tela, toca
  itemVideoObserver=new IntersectionObserver(es=>{es.forEach(e=>{
-  if(e.isIntersecting&&!document.hidden)e.target.play().catch(()=>{});
+  if(e.isIntersecting&&!document.hidden){
+   const tocando=vids.filter(v=>!v.paused).length;
+   if(tocando<3)e.target.play().catch(()=>{});}
   else e.target.pause();});},{threshold:.2});
  vids.forEach(v=>itemVideoObserver.observe(v));}
 document.addEventListener('visibilitychange',()=>{
@@ -660,8 +672,8 @@ function showHome(back){
  const heroVids=salon.hero_videos||[];
  $('app').innerHTML=`<div class="${classeTela(tab==='servicos'?1:0)}">
  <header class="salon-head" id="salonHead">
-  <img class="salon-head-bg" src="${esc(cover)}" alt="">
-  ${heroVids.length?`<video class="salon-head-video" id="heroVideo" muted playsinline autoplay loop preload="auto" poster="${esc(cover)}" aria-hidden="true" tabindex="-1"></video>
+  <img class="salon-head-bg" src="${esc(cover)}" alt="" decoding="async" fetchpriority="high">
+  ${heroVids.length?`<video class="salon-head-video" id="heroVideo" muted playsinline loop preload="none" poster="${esc(cover)}" aria-hidden="true" tabindex="-1"></video>
   ${heroVids.length>1?`<div class="story-bars" aria-hidden="true">${heroVids.map((v,i)=>`<i data-i="${i}"></i>`).join('')}</div>`:''}`:''}
   <div class="salon-head-shade"></div>
   <div class="salon-head-in">
@@ -681,10 +693,10 @@ function showHome(back){
  <div id="list"></div>
  <div id="reviews">${reviewsHtml()}</div>
  <p class="muted center">${esc(salon.address||'')}</p></div>`;
- $('q').oninput=e=>{query=e.target.value;renderLists();};
+ let buscaTimer=null;$('q').oninput=e=>{query=e.target.value;clearTimeout(buscaTimer);buscaTimer=setTimeout(renderLists,140);};
  renderLists();
  animarNumeros($('app'));
- startHeroVideos();
+ depoisDaAbertura(startHeroVideos);
  window.scrollTo(0,0);
 }
 function pickCat(btn){
@@ -712,7 +724,7 @@ function renderLists(){
  rec.innerHTML=list.slice(0,4).map((s,i)=>`<button class="card" style="--i:${i}" onclick="book(${s.id},this,event)">${itemMedia(s,'card-media')}<div class="b"><h3>${esc(s.name)}</h3><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></div></button>`).join('')||'<p class="muted">Nenhum serviço encontrado.</p>';
  box.innerHTML=list.map((s,i)=>`<button class="row" style="--i:${i}" onclick="book(${s.id},this,event)">${itemMedia(s,'row-media')}<span><h3>${esc(s.name)}</h3><span class="muted">${esc(s.description)}</span><br><span class="price">${money(s.price_cents)}</span> <span class="muted">· ${s.duration} min</span></span><span class="plus">+</span></button>`).join('');
  [rec,box].forEach(el=>{el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap');});
- observeItemVideos();
+ depoisDaAbertura(observeItemVideos);
 }
 function days(){const out=[],names=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],months=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
  for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=d.toISOString().slice(0,10);

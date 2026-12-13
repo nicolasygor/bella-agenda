@@ -55,8 +55,8 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   ok(css.includes('.nav button.on')&&css.includes('safe-area-inset-bottom'),'bottom nav active tab wine + safe area');
   // vidro tipo Apple na barra (cliente e painel usam a mesma .nav):
   // translúcido com desfoque, brilho na borda e fallback sem desfoque
-  ok(css.includes('backdrop-filter:blur(22px) saturate(1.7)')
-   &&css.includes('-webkit-backdrop-filter:blur(22px)')
+  ok(css.includes('backdrop-filter:blur(12px) saturate(1.35)')
+   &&css.includes('-webkit-backdrop-filter:blur(12px)')
    &&css.includes('inset 0 1px 0 rgba(255,255,255,.95)')
    &&css.includes('.nav::before')&&css.includes('@supports not ((backdrop-filter:blur(1px))')
    &&css.includes('prefers-reduced-transparency')
@@ -497,31 +497,31 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const aberturaCss=cssCli.slice(cssCli.indexOf('tela de abertura'),
    cssCli.indexOf('.entry-title'));
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 3s var(--ease) both')
+   &&cssCli.includes('animation:aberturaTela 2.2s var(--ease) both')
    &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;')
-   &&cssCli.includes('background:radial-gradient(120% 90% at 50% 42%,#fffaf3 0%,#fbeef0 55%,#f4e0e4 100%)')
-   &&cssCli.includes('animation:aberturaFundo 3s var(--ease) both')
+   &&cssCli.includes('background:linear-gradient(180deg,#fffaf3,#fbeef0 60%,#f4e0e4)')
+   &&cssCli.includes('animation:aberturaFundo 2.2s var(--ease) both')
    &&!cssCli.includes('.abertura-rosa')
    &&!cssCli.includes('@keyframes aberturaRosa')
    &&!aberturaCss.includes('pétala')
    &&cssCli.includes('.abertura-centro{position:relative;z-index:2;display:flex;')
    &&cssCli.includes('align-items:center;justify-content:center;padding:0 20px;')
-   &&cssCli.includes('animation:aberturaCentro 3s var(--ease) both')
-   &&cssCli.includes('.abertura-logo{flex:none;width:clamp(170px,48vw,230px);aspect-ratio:6/5;')
+   &&cssCli.includes('animation:aberturaCentro 2.2s var(--ease) both')
+   &&cssCli.includes('.abertura-logo{flex:none;width:clamp(150px,44vw,200px);aspect-ratio:6/5;')
    &&cssCli.includes('.abertura-calendario{display:block;width:100%;height:100%;pointer-events:none}')
    &&!cssCli.includes('.abertura-flor')
    &&!cssCli.includes('.abertura-corujinha')
    &&!cssCli.includes('.abertura-entrada')
    &&cssCli.includes('.abertura-traco{stroke-dasharray:1;stroke-dashoffset:1;')
-   &&cssCli.includes('animation:aberturaDesenha .7s var(--ease) both;')
-   &&cssCli.includes('animation-delay:calc(.1s + var(--i,0)*.12s)}')
+   &&cssCli.includes('animation:aberturaDesenha .55s var(--ease) both;')
+   &&cssCli.includes('animation-delay:calc(.05s + var(--i,0)*.09s)}')
    &&cssCli.includes('@keyframes aberturaDesenha{\n 0%{stroke-dashoffset:1;fill-opacity:0}\n 70%{fill-opacity:0}\n 100%{stroke-dashoffset:0;fill-opacity:1}}')
    &&cssCli.includes('.abertura-dia{transform-box:fill-box;transform-origin:center;opacity:0;')
-   &&cssCli.includes('animation:aberturaDia .45s var(--ease) both;')
-   &&cssCli.includes('animation-delay:calc(.9s + var(--i)*.06s)}')
+   &&cssCli.includes('animation:aberturaDia .35s var(--ease) both;')
+   &&cssCli.includes('animation-delay:calc(.65s + var(--i)*.05s)}')
    &&cssCli.includes('@keyframes aberturaDia{\n 0%{opacity:0;transform:scale(.3)}\n 70%{opacity:1;transform:scale(1.15)}\n 100%{opacity:1;transform:scale(1)}}')
-   &&cssCli.includes('.abertura-check-circulo{animation-duration:.55s;animation-delay:1.4s}')
-   &&cssCli.includes('.abertura-check{animation-duration:.45s;animation-delay:1.8s}')
+   &&cssCli.includes('.abertura-check-circulo{animation-duration:.45s;animation-delay:1.05s}')
+   &&cssCli.includes('.abertura-check{animation-duration:.35s;animation-delay:1.35s}')
    &&!cssCli.includes('.abertura-peca')
    &&!cssCli.includes('.abertura-miolo')
    &&!cssCli.includes('@keyframes aberturaMonta')
@@ -618,9 +618,29 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")
    &&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},3000);')&&salaoCli.includes('},3000);')
+   &&authCli.includes('},2200);')&&salaoCli.includes('},2200);')
    &&authCli.includes("addEventListener('animationend'")&&salaoCli.includes("addEventListener('animationend'"),
    'calendar drawing opening on owner+client, no name/flower/owl/video, calendar logo on pages, tap/key skips');
+  // tudo liso no celular, não só a abertura: vídeo só depois dela e
+  // só visível (máx. 3), foto preguiçosa, busca com espera, sem sombra
+  // animada, sem desfoque pesado fora da barra, fora da tela não pinta
+  ok(salaoCli.includes('depoisDaAbertura(startHeroVideos)')
+   &&salaoCli.includes('depoisDaAbertura(observeItemVideos)')
+   &&salaoCli.includes('preload="none"')&&!salaoCli.includes('autoplay preload')
+   &&salaoCli.includes('tocando<3')&&salaoCli.includes('loading="lazy"')
+   &&salaoCli.includes('buscaTimer')&&salaoCli.includes('<noscript>')
+   &&authCli.includes('<noscript>')
+   &&!cssCli.includes('transition:transform .35s var(--ease),box-shadow')
+   &&!cssCli.includes('backdrop-filter:blur(22px)')
+   &&!cssCli.includes('backdrop-filter:blur(14px)')
+   &&!cssCli.includes('backdrop-filter:blur(8px)')
+   &&!cssCli.includes('backdrop-filter:blur(6px)')
+   &&cssCli.includes('content-visibility:auto')
+   &&cssCli.includes('@media(hover:none)')
+   &&cssCli.includes('@keyframes skelBrilho{0%,100%{opacity:.55}50%{opacity:1}}')
+   &&!cssCli.includes('animation:heroZoom')
+   &&!cssCli.includes('html{scroll-behavior:smooth}'),
+   'smooth everywhere: video after opening, max 3 playing, lazy photos, light glass, no animated shadow');
   const calendarioLogo=await (await fetch(base+'/calendario-bella.svg')).text();
   const privLogo=await (await fetch(base+'/privacidade.html')).text();
   const termosLogo=await (await fetch(base+'/termos.html')).text();
@@ -980,7 +1000,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&dashPromo.includes('de 6 vídeo(s) no topo da página')
    &&dashPromo.includes('Toque no título de cada bloco para abrir ou minimizar'),
    'perfil minimize: own storage per salon, flash/no-salon opens alone, summaries');
-  ok(cssMin.includes('.min-section.minimizada .min-body')&&cssMin.includes('grid-template-rows:0fr')
+  ok(cssMin.includes('.min-section.minimizada .min-body')&&cssMin.includes('.min-section.minimizada .min-body{display:none}')&&!cssMin.includes('transition:grid-template-rows')
    &&cssMin.includes('.min-seta')&&cssMin.includes('rotate(180deg)'),'minimize css: smooth height, chevron rotates, rounded');
   // compartilhar o link do salão: botão no Início e no Perfil, compartilhamento
   // nativo do celular, copiar (com jeito antigo de reserva) e WhatsApp

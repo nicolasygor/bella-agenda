@@ -403,7 +403,7 @@ async function itemVideoValue(prefix){
  return video;}
 function itemThumb(x){
  if(x.video_url)return `<span class="item-media row-media"><video src="${esc(x.video_url)}" ${x.photo_url?`poster="${esc(x.photo_url)}"`:''} muted playsinline loop autoplay preload="metadata" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;
- return x.photo_url?`<img src="${esc(x.photo_url)}" alt="">`:'';}
+ return x.photo_url?`<img src="${esc(x.photo_url)}" alt="" loading="lazy" decoding="async">`:'';}
 /* ---------- blocos minimizáveis do painel (Serviços e Perfil) ----------
    Cada bloco abre e minimiza tocando no título, com setinha,
    resumo embaixo do nome e transição suave. A tela abre limpa:
@@ -654,7 +654,7 @@ function perfilHtml(){
    !!flashMsg,'perfil');}
  const visual=salon?secaoHtml('perfil-visual','✿ Visual do salão',
   `${esc(salon.name)}${salon.instagram?' · @'+esc(salon.instagram):''}`,`
- ${salon.logo_url?`<img class="cover-prev" src="${esc(salon.logo_url)}" alt="">`:''}
+ ${salon.logo_url?`<img class="cover-prev" src="${esc(salon.logo_url)}" alt="" loading="lazy" decoding="async">`:''}
  <label>Nome do salão</label><input id="sname2" value="${esc(salon.name)}">
  <label>Descrição</label><textarea id="sdesc" rows="3">${esc(salon.description)}</textarea>
  <label>Foto de capa (galeria/pasta)</label><input type="file" accept="image/*" id="scover">

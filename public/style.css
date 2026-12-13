@@ -13,12 +13,11 @@
  --sombra-alta:0 20px 44px rgba(109,31,44,.16),0 4px 14px rgba(109,31,44,.07);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
 body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--creme);color:#4a2320;
- animation:pageIn .5s var(--ease) both}
+}
 a{color:var(--vinho);transition:color .25s var(--ease),opacity .25s var(--ease)}
 a:hover{opacity:.75}
-button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
  outline:2px solid var(--vinho);outline-offset:2px}
 .wrap{max-width:480px;margin:0 auto;padding:20px 18px calc(118px + env(safe-area-inset-bottom))}
@@ -61,7 +60,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 /* lista que troca (busca/categoria/horários): só ela se move, a tela fica */
 .swap{animation:swapIn .4s var(--ease) both}
 @keyframes swapIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.swap .card,.swap .row,.swap .time{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0)*45ms)}
+.swap .card,.swap .row,.swap .time{animation:rise .5s var(--ease) both;animation-delay:calc(min(var(--i,0),6)*45ms)}
 
 .logo-calendario{width:36px;height:30px;object-fit:contain;vertical-align:-9px;margin-right:2px}
 .logo.light .logo-calendario{background:#fff8f0;border-radius:9px;padding:2px 3px}
@@ -72,7 +71,7 @@ h2{font-size:22px;font-weight:500;color:var(--vinho-escuro)}
 .muted{color:var(--texto-suave);font-family:system-ui,sans-serif;font-size:14px;line-height:1.5}
 .search{width:100%;padding:14px 18px;border:1px solid var(--borda);border-radius:var(--r-pill);background:#fff;
  font-size:15px;font-family:system-ui,sans-serif;outline:none;
- transition:border-color .3s var(--ease),box-shadow .3s var(--ease)}
+ transition:border-color .3s var(--ease)}
 .search:focus{border-color:var(--vinho);box-shadow:0 0 0 4px rgba(122,36,54,.12)}
 
 /* ---------- categorias ---------- */
@@ -93,7 +92,7 @@ h2{font-size:22px;font-weight:500;color:var(--vinho-escuro)}
 @media(min-width:900px){.rec{grid-template-columns:repeat(3,1fr)}}
 .card{background:#fff;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sombra);
  border:1px solid #f0e0d4;text-align:left;padding:0;width:100%;
- transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+ transition:transform .35s var(--ease)}
 .card img{width:100%;height:130px;object-fit:cover;display:block;background:#e8d5c8;
  animation:fadeIn .7s var(--ease) both;transition:transform .6s var(--ease)}
 .card:hover{transform:translateY(-4px);box-shadow:var(--sombra-alta)}
@@ -103,7 +102,7 @@ h2{font-size:22px;font-weight:500;color:var(--vinho-escuro)}
 .price{color:var(--vinho);font-weight:700;font-family:system-ui,sans-serif}
 .row{display:flex;gap:14px;background:#fff;border:1px solid #f0e0d4;border-radius:var(--r-lg);padding:14px;
  margin:12px 0;align-items:center;width:100%;text-align:left;box-shadow:var(--sombra);
- transition:transform .35s var(--ease),box-shadow .35s var(--ease),border-color .35s var(--ease)}
+ transition:transform .35s var(--ease),border-color .35s var(--ease)}
 button.row:hover{transform:translateY(-2px);box-shadow:var(--sombra-alta);border-color:#e3c8bd}
 button.row:active{transform:scale(.985)}
 .row img{width:74px;height:74px;border-radius:var(--r-md);object-fit:cover;background:#e8d5c8;flex:none;
@@ -118,7 +117,7 @@ button.row:hover .plus{transform:rotate(90deg) scale(1.08)}
 .btn{display:block;width:100%;padding:16px;border:0;border-radius:var(--r-pill);background:var(--vinho);color:#fff;
  font-size:16px;font-family:system-ui,sans-serif;font-weight:600;text-align:center;text-decoration:none;
  box-shadow:0 8px 22px rgba(122,36,54,.25);
- transition:transform .25s var(--ease),box-shadow .35s var(--ease),background .3s var(--ease),opacity .3s var(--ease)}
+ transition:transform .25s var(--ease),background .3s var(--ease),opacity .3s var(--ease)}
 .btn:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(122,36,54,.32)}
 .btn:active{transform:scale(.97);box-shadow:0 4px 14px rgba(122,36,54,.25)}
 .btn.ghost{background:#fff;color:var(--vinho);border:1px solid #e3c8bd;box-shadow:none}
@@ -126,7 +125,7 @@ button.row:hover .plus{transform:rotate(90deg) scale(1.08)}
 .btn.small{width:auto;display:inline-block;padding:9px 16px;font-size:13px;box-shadow:none}
 input,select,textarea{width:100%;padding:14px 18px;border:1px solid #e3c8bd;border-radius:var(--r-md);background:#fff;box-shadow:inset 0 1px 3px rgba(109,31,44,.04);
  font-size:15px;font-family:system-ui,sans-serif;margin:5px 0 12px;outline:none;
- transition:border-color .3s var(--ease),box-shadow .3s var(--ease)}
+ transition:border-color .3s var(--ease)}
 input:focus,select:focus,textarea:focus{border-color:var(--vinho);box-shadow:0 0 0 4px rgba(122,36,54,.12)}
 label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
 
@@ -153,7 +152,7 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
  box-shadow:0 8px 20px rgba(122,36,54,.3)}
 .prof{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #f0e0d4;border-radius:var(--r-lg);
  padding:14px;box-shadow:var(--sombra);margin:8px 0;width:100%;text-align:left;
- transition:border-color .35s var(--ease),box-shadow .35s var(--ease),transform .35s var(--ease)}
+ transition:border-color .35s var(--ease),transform .35s var(--ease)}
 .prof .av{width:46px;height:46px;border-radius:50%;background:#f3e2d8;display:flex;align-items:center;
  justify-content:center;font-size:19px;color:var(--vinho);flex:none;
  transition:background .35s var(--ease),transform .35s var(--ease-pop)}
@@ -211,9 +210,9 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
    transparência pedida no aparelho), volta ao creme quase opaco. */
 .nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;
  max-width:456px;margin:0 auto;
- background:linear-gradient(160deg,rgba(255,252,248,.62),rgba(250,243,236,.48) 55%,rgba(247,217,220,.42));
- backdrop-filter:blur(22px) saturate(1.7) brightness(1.06);
- -webkit-backdrop-filter:blur(22px) saturate(1.7) brightness(1.06);
+ background:linear-gradient(160deg,rgba(255,252,248,.80),rgba(250,243,236,.70) 55%,rgba(247,217,220,.64));
+ backdrop-filter:blur(12px) saturate(1.35);
+ -webkit-backdrop-filter:blur(12px) saturate(1.35);
  border:1px solid rgba(255,255,255,.65);border-radius:32px;
  display:flex;justify-content:space-around;padding:7px;
  font-family:system-ui,sans-serif;font-size:11px;animation:rise .6s var(--ease) .25s both;z-index:20;
@@ -262,7 +261,7 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
 .salon-head{position:relative;border-radius:var(--r-xl);overflow:hidden;margin:2px 0 8px;
  box-shadow:0 22px 48px rgba(60,12,22,.35);isolation:isolate}
 .salon-head-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;
- animation:heroZoom 1.6s var(--ease) both}
+ animation:fadeIn .8s var(--ease) both}
 .salon-head-shade{position:absolute;inset:0;z-index:-1;
  background:
   radial-gradient(120% 90% at 85% 0%,rgba(247,217,220,.20),transparent 55%),
@@ -279,7 +278,7 @@ h1.light{color:#fff8f0;text-shadow:0 3px 20px rgba(43,10,16,.7);margin:26px 0 8p
 
 .hero{border-radius:var(--r-xl);overflow:hidden;position:relative;margin:14px 0;
  box-shadow:var(--sombra-alta)}
-.hero img{width:100%;height:220px;object-fit:cover;display:block;animation:heroZoom 1.2s var(--ease) both}
+.hero img{width:100%;height:220px;object-fit:cover;display:block;animation:fadeIn .8s var(--ease) both}
 @keyframes heroZoom{from{transform:scale(1.08)}to{transform:scale(1)}}
 .hero .cap{position:absolute;left:0;right:0;bottom:0;padding:38px 18px 14px;color:#fff;
  background:linear-gradient(transparent,rgba(60,12,22,.72));font-size:15px}
@@ -312,7 +311,7 @@ input[type=file]::file-selector-button:hover{background:#f3cdd2}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
 @media(min-width:900px){.stats{grid-template-columns:repeat(4,1fr)}}
 .stat{background:#fff;border:1px solid #f0e0d4;border-radius:var(--r-lg);padding:16px;
- box-shadow:var(--sombra);animation:rise .55s var(--ease) both;animation-delay:calc(var(--i,0)*60ms)}
+ box-shadow:var(--sombra);animation:rise .55s var(--ease) both;animation-delay:calc(min(var(--i,0),6)*60ms)}
 .stat small{display:block;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.08em;
  text-transform:uppercase;color:var(--texto-suave);margin-bottom:5px}
 .stat b{font-size:22px;font-weight:600;color:var(--vinho-escuro)}
@@ -337,9 +336,9 @@ input[type=file]::file-selector-button:hover{background:#f3cdd2}
 .bar-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin:10px 0;
  font-family:system-ui,sans-serif;font-size:14px}
 .bar{grid-column:1/-1;height:9px;border-radius:var(--r-pill);background:#f3e2d8;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:var(--r-pill);
+.bar i{display:block;height:100%;transform-origin:left;border-radius:var(--r-pill);
  background:linear-gradient(90deg,#a8435a,var(--vinho));animation:barGrow .8s var(--ease) both}
-@keyframes barGrow{from{width:0}}
+@keyframes barGrow{from{transform:scaleX(0)}}
 .weekdays{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0 14px}
 .weekdays button{width:44px;height:44px;border-radius:50%;border:1px solid #e3c8bd;background:#fff;
  font-family:system-ui,sans-serif;font-size:12px;color:#6d3a34;
@@ -363,9 +362,9 @@ table.appts tbody tr:hover{background:#fdf6ef}
 .flow{display:flex;align-items:flex-end;gap:6px;height:130px;padding:14px 4px 0}
 .flow .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
 .flow .col i{display:block;width:100%;max-width:26px;border-radius:9px 9px 4px 4px;
- background:linear-gradient(180deg,#a8435a,var(--vinho));animation:flowGrow .8s var(--ease) both;min-height:3px}
+ background:linear-gradient(180deg,#a8435a,var(--vinho));animation:flowGrow .8s var(--ease) both;min-height:3px;transform-origin:bottom}
 .flow .col small{font-family:system-ui,sans-serif;font-size:10px;color:var(--texto-suave)}
-@keyframes flowGrow{from{height:0}}
+@keyframes flowGrow{from{transform:scaleY(0)}}
 .pay-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 16px}
 .pay-row select{width:auto;margin:0;padding:9px 14px}
 
@@ -373,8 +372,7 @@ table.appts tbody tr:hover{background:#fdf6ef}
    A telinha sobe com leve impulso, passa um pouquinho do lugar e
    assenta; ao fechar, desliza para baixo com uma molinha no fim.
    Enquanto sai, não recebe toque, para nunca travar a tela. */
-.modal-back{position:fixed;inset:0;z-index:60;background:rgba(43,10,16,.55);
- backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+.modal-back{position:fixed;inset:0;z-index:60;background:rgba(43,10,16,.62);
  display:flex;align-items:flex-end;justify-content:center;padding:14px;
  animation:fadeIn .3s var(--ease) both;transition:opacity .38s var(--ease)}
 .modal-back.saindo{opacity:0;pointer-events:none}
@@ -427,10 +425,9 @@ body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bott
  animation:rise .6s var(--ease) .35s both}
 .side-action{width:42px;height:42px;border-radius:50%;flex:none;
  display:flex;align-items:center;justify-content:center;text-decoration:none;
- background:rgba(255,248,240,.88);border:1px solid rgba(234,217,206,.9);
+ background:rgba(255,248,240,.96);border:1px solid rgba(234,217,206,.9);
  box-shadow:0 8px 22px rgba(109,31,44,.16),0 2px 6px rgba(109,31,44,.08);
- backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
- transition:transform .3s var(--ease-pop),box-shadow .3s var(--ease),background .3s var(--ease)}
+ transition:transform .3s var(--ease-pop),background .3s var(--ease)}
 .side-action svg{width:21px;height:21px;flex:none}
 .side-action:hover{transform:translateY(-2px) scale(1.05);opacity:1;
  box-shadow:0 12px 28px rgba(109,31,44,.20),0 3px 8px rgba(109,31,44,.10)}
@@ -450,8 +447,8 @@ body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bott
 @media(min-width:900px){.packs{grid-template-columns:1fr 1fr}}
 .pack{display:flex;gap:0;background:#fff;border:1px solid #ecd9c8;border-radius:var(--r-xl);
  overflow:hidden;text-align:left;padding:0;width:100%;box-shadow:var(--sombra-alta);
- animation:rise .55s var(--ease) both;animation-delay:calc(var(--i,0)*70ms);
- transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+ animation:rise .55s var(--ease) both;animation-delay:calc(min(var(--i,0),6)*70ms);
+ transition:transform .35s var(--ease)}
 .pack:hover{transform:translateY(-4px)}
 .pack:active{transform:scale(.985)}
 .pack img{width:38%;max-width:190px;object-fit:cover;border-radius:0;flex:none;
@@ -519,7 +516,7 @@ body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bott
 .video-badge{position:absolute;right:8px;bottom:8px;z-index:2;width:26px;height:26px;
  border-radius:50%;background:rgba(92,26,38,.55);color:#fff8f0;font-size:12px;
  display:flex;align-items:center;justify-content:center;pointer-events:none;
- backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+}
 .row-media .video-badge{right:5px;bottom:5px;width:20px;height:20px;font-size:10px}
 /* painel: prévia do vídeo do produto no formulário */
 .item-video-prev{position:relative;border-radius:var(--r-lg);overflow:hidden;
@@ -539,7 +536,6 @@ body.modal-aberto{overflow:hidden}
  border:1px solid #ecd9c8;border-radius:var(--r-pill);padding:13px 20px 13px 14px;
  font-family:system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.35;
  box-shadow:0 20px 44px rgba(92,26,38,.24),0 4px 14px rgba(92,26,38,.12);
- backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);
  transition:opacity .38s var(--ease),transform .52s var(--ease-elastico);cursor:pointer}
 .toast-aviso.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
 .toast-aviso.saindo{pointer-events:none;animation:toastOut .42s var(--ease) both}
@@ -609,24 +605,24 @@ body.modal-aberto{overflow:hidden}
    invisível e sem pegar toque. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
- animation:aberturaTela 3s var(--ease) both}
+ animation:aberturaTela 2.2s var(--ease) both}
 .abertura-fundo{position:absolute;inset:0;z-index:0;
- background:radial-gradient(120% 90% at 50% 42%,#fffaf3 0%,#fbeef0 55%,#f4e0e4 100%);
- animation:aberturaFundo 3s var(--ease) both}
+ background:linear-gradient(180deg,#fffaf3,#fbeef0 60%,#f4e0e4);
+ animation:aberturaFundo 2.2s var(--ease) both}
 .abertura-centro{position:relative;z-index:2;display:flex;
  align-items:center;justify-content:center;padding:0 20px;
- animation:aberturaCentro 3s var(--ease) both}
-.abertura-logo{flex:none;width:clamp(170px,48vw,230px);aspect-ratio:6/5;
+ animation:aberturaCentro 2.2s var(--ease) both}
+.abertura-logo{flex:none;width:clamp(150px,44vw,200px);aspect-ratio:6/5;
  pointer-events:none}
 .abertura-calendario{display:block;width:100%;height:100%;pointer-events:none}
 .abertura-traco{stroke-dasharray:1;stroke-dashoffset:1;
- animation:aberturaDesenha .7s var(--ease) both;
- animation-delay:calc(.1s + var(--i,0)*.12s)}
+ animation:aberturaDesenha .55s var(--ease) both;
+ animation-delay:calc(.05s + var(--i,0)*.09s)}
 .abertura-dia{transform-box:fill-box;transform-origin:center;opacity:0;
- animation:aberturaDia .45s var(--ease) both;
- animation-delay:calc(.9s + var(--i)*.06s)}
-.abertura-check-circulo{animation-duration:.55s;animation-delay:1.4s}
-.abertura-check{animation-duration:.45s;animation-delay:1.8s}
+ animation:aberturaDia .35s var(--ease) both;
+ animation-delay:calc(.65s + var(--i)*.05s)}
+.abertura-check-circulo{animation-duration:.45s;animation-delay:1.05s}
+.abertura-check{animation-duration:.35s;animation-delay:1.35s}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
 .abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}
 @keyframes aberturaTela{
@@ -724,7 +720,7 @@ a.entry-btn{text-decoration:none}
    dentro de cartões arredondados. Só itens reais, tudo dela ali.
    Sem logar, o perfil é a entrada limpa (.profile-entry-screen). */
 .profile-head,.profile-group{animation:rise .55s var(--ease) both;
- animation-delay:calc(var(--i,0)*70ms)}
+ animation-delay:calc(min(var(--i,0),6)*70ms)}
 .profile-head{padding:22px;background:linear-gradient(145deg,#fff 45%,#fdf1e7);
  border-color:#ecd7c8}
 .profile-avatar{width:64px;height:64px;border-radius:50%;flex:none;
@@ -773,12 +769,9 @@ a.entry-btn{text-decoration:none}
 .profile-item.danger:hover{background:#fff7f7}
 /* formulário que abre no lugar (Meus dados / Apagar conta), com a
    mesma molinha dos blocos minimizáveis do painel */
-.profile-expand{display:grid;grid-template-rows:0fr;opacity:0;
- transition:grid-template-rows .55s var(--ease-elastico-suave),opacity .35s var(--ease)}
-.profile-expand.open{grid-template-rows:1fr;opacity:1;border-top:1px solid #f3e4d8}
-.profile-expand-inner{min-height:0;overflow:hidden;padding:0 18px;
- transition:padding .45s var(--ease-elastico-suave)}
-.profile-expand.open .profile-expand-inner{padding:16px 18px 20px}
+.profile-expand{display:none}
+.profile-expand.open{display:block;border-top:1px solid #f3e4d8;animation:rise .35s var(--ease) both}
+.profile-expand-inner{padding:16px 18px 20px}
 .profile-expand-inner .muted{margin-top:0}
 .profile-expand-inner .btn{margin-top:6px}
 @media(max-width:380px){
@@ -826,10 +819,9 @@ a.entry-btn{text-decoration:none}
  transition:transform .45s var(--ease-pop),background .3s var(--ease)}
 .min-head:hover .min-seta{background:var(--rosa)}
 .min-section.minimizada .min-seta{transform:rotate(0deg)}
-.min-body{display:grid;grid-template-rows:1fr;opacity:1;
- transition:grid-template-rows .55s var(--ease-elastico-suave),opacity .35s var(--ease)}
-.min-inner{min-height:0;overflow:hidden;padding:2px 2px 16px}
-.min-section.minimizada .min-body{grid-template-rows:0fr;opacity:0}
+.min-body{display:block}
+.min-inner{padding:2px 2px 16px;animation:rise .35s var(--ease) both}
+.min-section.minimizada .min-body{display:none}
 /* formulário dentro do bloco: sem caixa dentro de caixa pesada */
 .min-inner>.panel{background:#fdf6ef;box-shadow:none;margin:14px 0 2px}
 .min-inner>.row{margin:10px 0}
@@ -844,7 +836,7 @@ a.entry-btn{text-decoration:none}
  font-family:system-ui,sans-serif;font-size:15px;font-weight:700;
  box-shadow:0 16px 36px rgba(92,26,38,.36),0 4px 12px rgba(92,26,38,.22);
  animation:fabIn .62s var(--ease-elastico) .3s both;
- transition:transform .35s var(--ease-elastico),box-shadow .35s var(--ease)}
+ transition:transform .35s var(--ease-elastico)}
 @keyframes fabIn{
  0%{opacity:0;transform:translateY(24px) scale(.92)}
  60%{opacity:1;transform:translateY(-4px) scale(1.03)}
@@ -962,9 +954,9 @@ button.row:active,.prof:active{transform:scale(.99,.965)}
 
 /* tela esqueleto: mostra a forma da página enquanto carrega,
    em vez de tela vazia ou só um "carregando" */
-.skel{border-radius:var(--r-lg);background:linear-gradient(100deg,#f3e2d8 40%,#fdf0e9 50%,#f3e2d8 60%);
- background-size:200% 100%;animation:skelBrilho 1.3s var(--ease) infinite}
-@keyframes skelBrilho{from{background-position:120% 0}to{background-position:-80% 0}}
+.skel{border-radius:var(--r-lg);background:linear-gradient(100deg,#f3e2d8,#fdf0e9 55%,#f3e2d8);
+ animation:skelBrilho 1.3s var(--ease) infinite}
+@keyframes skelBrilho{0%,100%{opacity:.55}50%{opacity:1}}
 .skel-head{height:280px;border-radius:var(--r-xl);margin:2px 0 18px}
 .skel-line{height:16px;border-radius:var(--r-pill);margin:12px 0}
 .skel-line.curta{width:46%}.skel-line.media{width:72%}
@@ -983,7 +975,7 @@ button.row:active,.prof:active{transform:scale(.99,.965)}
 .view>*{animation:rise .55s var(--ease) both}
 .view>:nth-child(2){animation-delay:.05s}.view>:nth-child(3){animation-delay:.1s}
 .view>:nth-child(4){animation-delay:.15s}.view>:nth-child(5){animation-delay:.2s}
-.view>:nth-child(6){animation-delay:.25s}.view>:nth-child(n+7){animation-delay:.3s}
+.view>:nth-child(6){animation-delay:.25s}.view>:nth-child(n+7){animation:none}
 .entry-actions>*{animation:rise .5s var(--ease-elastico-suave) both}
 .entry-actions>:nth-child(2){animation-delay:.07s}
 .entry-actions>:nth-child(3){animation-delay:.14s}
@@ -992,7 +984,7 @@ button.row:active,.prof:active{transform:scale(.99,.965)}
 .stats .stat:nth-child(3){animation-delay:.12s}
 .stats .stat:nth-child(4){animation-delay:.18s}
 .flow .col i{animation-delay:calc(var(--i,0)*35ms)}
-.bar i{animation-delay:calc(var(--i,0)*60ms)}
+.bar i{animation-delay:calc(min(var(--i,0),6)*60ms)}
 
 /* destaque do item certo: o selecionado salta uma vez e fica claro */
 .day.on,.time.on,.chip.on,.weekdays button.on{animation:selecionou .48s var(--ease-elastico) both}
@@ -1014,10 +1006,9 @@ button.row:active,.prof:active{transform:scale(.99,.965)}
 /* mudança visível: o item que mudou pulsa com anel vinho uma vez */
 .mudou{animation:mudouPulso 1.4s var(--ease-elastico-suave) both!important}
 @keyframes mudouPulso{
- 0%{box-shadow:0 0 0 0 rgba(122,36,54,.5),var(--sombra)}
- 35%{box-shadow:0 0 0 7px rgba(122,36,54,.22),var(--sombra-alta);transform:scale(1.012,.995)}
- 70%{box-shadow:0 0 0 3px rgba(122,36,54,.14),var(--sombra)}
- 100%{box-shadow:0 0 0 0 rgba(122,36,54,0),var(--sombra)}}
+ 0%{outline:2px solid rgba(122,36,54,.55);outline-offset:0}
+ 35%{outline:2px solid rgba(122,36,54,.25);outline-offset:5px;transform:scale(1.012,.995)}
+ 100%{outline:2px solid rgba(122,36,54,0);outline-offset:8px}}
 .discount-line{animation:rise .45s var(--ease-elastico-suave) both}
 
 /* elemento compartilhado: clone do card voando até virar a tela */
@@ -1033,3 +1024,15 @@ button.row:active,.prof:active{transform:scale(.99,.965)}
 
 /* ícone do aviso entra com mola (auge do recado) */
 .toast-icone{animation:checkPop .55s var(--ease-pop) both}
+
+/* ---------- rolagem lisa no celular ----------
+   Cartão/linha fora da tela não pinta nem ocupa a GPU; hover (que no
+   toque fica grudado e repinta sombra/zoom) só onde há mouse de verdade. */
+.card,.row,.pack{content-visibility:auto;contain-intrinsic-size:auto 120px}
+.card{contain-intrinsic-size:auto 250px}
+@media(hover:none){
+ .card:hover,.row:hover,button.row:hover,.pack:hover,.btn:hover,.cat:hover .ic,
+ .side-action:hover,.help-fab:hover{transform:none}
+ .card:hover img,.pack:hover img,.card:hover .card-media video,
+ .pack:hover .pack-media video{transform:none}
+}

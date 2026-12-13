@@ -15,10 +15,11 @@
 </div>
 </div>
 </div>
+<noscript><style>.abertura{display:none!important}</style></noscript>
 <script>
 /* abertura sem atrasar ninguém: dona já logada nesta aba, retorno
    do Google ou menos movimento = nem mostra. Senão, só o calendário se desenhando no centro, sem nome,
-   e ela some de vez antes de a página aparecer, em 3s
+   e ela some de vez antes de a página aparecer, em 2,2s
    (o CSS já termina invisível); toque/tecla pula
    na hora, sem acionar o que está atrás. */
 (function(){
@@ -41,7 +42,7 @@
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
  tela.addEventListener('animationend',function(e){if(e.target===tela)tela.remove();});
- setTimeout(function(){tela.remove();},3000);
+ setTimeout(function(){tela.remove();},2200);
 })();
 </script>
 <main class="entry-screen">
