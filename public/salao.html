@@ -1,18 +1,18 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura limpa: só a flor-logo bem suave (pétalas
-     abrindo devagar, giro leve e brilho macio) e o nome, sem pressa.
-     toque/tecla pula, quem já entrou e quem prefere menos movimento
-     nem vê. A página carrega atrás, sem esperar por ela. -->
+<!-- tela de abertura leve: só a flor-logo e o nome, animação
+     curta só com transform/opacity pra não travar no celular.
+     toque/tecla pula, quem já entrou e quem prefere menos
+     movimento nem vê. A página carrega atrás, sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
 <div class="abertura-centro">
-<div class="abertura-flor-wrap"><svg class="abertura-flor" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="florPetala" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf0e9"/><stop offset=".55" stop-color="#f3cdd2"/><stop offset="1" stop-color="#d98a9a"/></linearGradient></defs><ellipse class="abertura-petala" style="--r:0deg;--i:0" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:60deg;--i:1" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:120deg;--i:2" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:180deg;--i:3" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:240deg;--i:4" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:300deg;--i:5" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><g class="abertura-miolo"><circle cx="50" cy="50" r="11" fill="#c98a2d" stroke="#93334a" stroke-width="1.6"/><circle cx="46" cy="47" r="1.8" fill="#fff3d6"/><circle cx="54" cy="47" r="1.8" fill="#fff3d6"/><circle cx="50" cy="54" r="1.8" fill="#fff3d6"/></g></svg><span class="abertura-brilho-flor"></span><span class="abertura-faisca-flor" style="--x:8%;--y:18%;--d:0.7s"></span><span class="abertura-faisca-flor" style="--x:88%;--y:14%;--d:0.85s"></span><span class="abertura-faisca-flor" style="--x:96%;--y:58%;--d:1.0s"></span><span class="abertura-faisca-flor" style="--x:2%;--y:62%;--d:0.95s"></span><span class="abertura-faisca-flor" style="--x:20%;--y:96%;--d:1.1s"></span><span class="abertura-faisca-flor" style="--x:80%;--y:94%;--d:0.8s"></span></div>
-<div class="abertura-nome"><span class="abertura-letra" style="--i:0">B</span><span class="abertura-letra" style="--i:1">E</span><span class="abertura-letra" style="--i:2">L</span><span class="abertura-letra" style="--i:3">L</span><span class="abertura-letra" style="--i:4">A</span><span class="abertura-letra espaco" style="--i:5"> </span><span class="abertura-letra" style="--i:6">A</span><span class="abertura-letra" style="--i:7">G</span><span class="abertura-letra" style="--i:8">E</span><span class="abertura-letra" style="--i:9">N</span><span class="abertura-letra" style="--i:10">D</span><span class="abertura-letra" style="--i:11">A</span></div>
+<div class="abertura-flor-wrap"><img class="abertura-flor" src="flor-bella.svg" alt="" aria-hidden="true"></div>
+<div class="abertura-nome">BELLA AGENDA</div>
 </div>
 </div>
 <script>
 /* abertura sem atrasar ninguém: cliente logada, dona logada nesta
    aba, retorno do Google ou menos movimento = nem mostra. Senão,
-   some sozinha em 2,8s (o CSS já termina invisível) e toque/tecla
+   some sozinha em 2,4s (o CSS já termina invisível) e toque/tecla
    pula na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
@@ -34,7 +34,7 @@
   if(!tela.isConnected)return;
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
- setTimeout(function(){tela.remove();},2900);
+ setTimeout(function(){tela.remove();},2500);
 })();
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
