@@ -1,7 +1,24 @@
 const express=require('express');const path=require('path');const fs=require('fs');const crypto=require('crypto');const bcrypt=require('bcryptjs');
 const {DatabaseSync}=require('node:sqlite');
 const app=express();const PORT=process.env.PORT||3000;
+// Em produção o segredo de sessão é obrigatório e forte: sem ele (ou
+// curto) o servidor nem sobe, para não assinar sessão com segredo fraco
+// ou trocar de segredo a cada deploy. Local/teste pode gerar um efêmero.
+const IS_PROD=process.env.NODE_ENV==='production'||!!process.env.RAILWAY_ENVIRONMENT;
+if(IS_PROD&&String(process.env.SESSION_SECRET||'').length<32){
+ console.error('SESSION_SECRET ausente ou curto em produção (mínimo 32 caracteres). Defina um texto longo e aleatório nas variáveis do servidor.');
+ process.exit(1);}
 const SECRET=process.env.SESSION_SECRET||crypto.randomBytes(32).toString('hex');
+// log de eventos de autenticação/admin para investigar abuso: só tipo,
+// conta (id/e-mail mascarado), IP e ids envolvidos — nunca senha,
+// token, segredo ou código de cupom/vale.
+const maskEmail=e=>{const[x,d]=String(e||'').split('@');return d?(x.slice(0,1)+'***@'+d):'';};
+function logEvento(evento,detalhes={}){
+ try{const limpo={};
+  for(const[k,v]of Object.entries(detalhes)){
+   if(/pass|senha|token|secret|code|codigo/i.test(k))continue;
+   limpo[k]=k==='email'?maskEmail(v):v;}
+  console.log(JSON.stringify({ts:new Date().toISOString(),evento,...limpo}));}catch{}}
 if(process.env.RAILWAY_ENVIRONMENT)app.set('trust proxy',1);
 app.disable('x-powered-by');
 app.use((req,res,next)=>{
@@ -9,12 +26,22 @@ app.use((req,res,next)=>{
  res.setHeader('X-Frame-Options','SAMEORIGIN');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');
+ // CSP: 'unsafe-inline' ainda é necessário porque as páginas usam
+ // script inline + onclick/style inline (centenas de pontos). Tirar sem
+ // quebrar exige migrar tudo para arquivos externos e trocar os
+ // handlers inline por addEventListener — documentado no README.
+ // O resto já é fechado: default/connect/frame/base/form só 'self'.
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
  if(req.secure||req.headers['x-forwarded-proto']==='https')
   res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');
  if(req.path.startsWith('/api/'))res.setHeader('Cache-Control','no-store');
  next();});
-app.use(express.json({limit:'22mb'})); // vídeo de fundo de até 15 MB em base64
+// corpo grande só nas rotas de upload (vídeo de até 15 MB em base64);
+// o resto da API aceita no máximo 256 KB.
+const jsonPequeno=express.json({limit:'256kb'});
+const jsonUpload=express.json({limit:'22mb'});
+app.use((req,res,next)=>(/^\/api\/salons\/\d+\/(upload|item-video|hero-videos)$/.test(req.path)
+ ?jsonUpload:jsonPequeno)(req,res,next));
 app.use((req,res,next)=>{
  if(req.path.startsWith('/api/')&&req.body!==undefined
   &&(req.body===null||typeof req.body!=='object'||Array.isArray(req.body)))
@@ -80,6 +107,11 @@ try{db.exec('ALTER TABLE appointments ADD COLUMN customer_id INTEGER')}catch(e){
 for(const tbl of ['users','customers']){
  try{db.exec(`ALTER TABLE ${tbl} ADD COLUMN google_sub TEXT DEFAULT ''`)}catch(e){}
  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_${tbl}_google_sub ON ${tbl}(google_sub) WHERE google_sub<>''`);}
+// versão de sessão: o token carrega a versão da conta; sair (logout) ou
+// vincular Google a conta com senha sobe a versão e TODOS os tokens
+// antigos daquela conta morrem no servidor, mesmo copiados.
+for(const tbl of ['users','customers']){
+ try{db.exec(`ALTER TABLE ${tbl} ADD COLUMN session_version INTEGER DEFAULT 0`)}catch(e){}}
 // fechamento de caixa do dia: foto dos totais no momento de fechar
 // avaliações reais: uma por agendamento concluído, nunca inventadas
 db.exec(`CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY,salon_id INTEGER NOT NULL,appointment_id INTEGER UNIQUE NOT NULL,rating INTEGER NOT NULL,comment TEXT DEFAULT '',display_name TEXT DEFAULT 'Cliente',created TEXT DEFAULT (datetime('now')))`);
@@ -120,9 +152,14 @@ function validImageUrl(url,salonId){
   return u.protocol==='https:'&&!!u.hostname&&!u.username&&!u.password;}catch{return false;}}
 // administrador é SÓ o e-mail de ADMIN_EMAIL: sem essa variável, ninguém
 // é admin; o primeiro cadastro nunca vira admin por ser o primeiro.
+// Cadastro por SENHA com o e-mail do admin é travado (sem confirmação de
+// e-mail, um estranho viraria admin): admin novo só nasce pelo Google
+// com e-mail verificado. Conta admin que já existe continua entrando.
 const ADMIN_EMAIL=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
 const validAdminEmail=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ADMIN_EMAIL)?ADMIN_EMAIL:'';
+// só para conta criada pelo Google verificado (nunca cadastro por senha)
 const roleForEmail=email=>validAdminEmail&&email===validAdminEmail?'admin':'owner';
+const isAdminEmail=email=>!!validAdminEmail&&email===validAdminEmail;
 // demo seed
 if(!db.prepare('SELECT id FROM salons LIMIT 1').get()){
  const u=db.prepare('INSERT INTO users(email,pass,role) VALUES(?,?,?)').run('demo@bellaagenda.local',bcrypt.hashSync(crypto.randomBytes(24).toString('hex'),10),'owner');
@@ -190,6 +227,18 @@ for(const s of db.prepare('SELECT id,logo_url FROM salons').all())
  if(!validImageUrl(s.logo_url,s.id))db.prepare("UPDATE salons SET logo_url='' WHERE id=?").run(s.id);
 for(const pr of db.prepare('SELECT id,salon_id,photo_url FROM professionals').all())
  if(!validImageUrl(pr.photo_url,pr.salon_id))db.prepare("UPDATE professionals SET photo_url='' WHERE id=?").run(pr.id);
+// foto/vídeo de serviço e pacote e vídeo de fundo já gravados fora do
+// padrão estrito (http:, javascript:, upload de outro salão) são limpos
+// na subida para não continuarem sendo servidos.
+for(const tbl of ['services','packages'])
+ for(const it of db.prepare(`SELECT id,salon_id,photo_url,video_url FROM ${tbl}`).all()){
+  if(!validImageUrl(it.photo_url,it.salon_id))
+   db.prepare(`UPDATE ${tbl} SET photo_url='' WHERE id=?`).run(it.id);
+  if(!validVideoUrl(it.video_url,it.salon_id))
+   db.prepare(`UPDATE ${tbl} SET video_url='' WHERE id=?`).run(it.id);}
+for(const hv of db.prepare('SELECT id,salon_id,url FROM hero_videos').all())
+ if(!validVideoUrl(hv.url,hv.salon_id))
+  db.prepare('DELETE FROM hero_videos WHERE id=?').run(hv.id);
 function sign(p,days=7){const b=Buffer.from(JSON.stringify({...p,exp:Date.now()+days*864e5})).toString('base64url');const s=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');return b+'.'+s;}
 function verify(t){try{const[b,s]=String(t||'').split('.');if(!b||!s)return null;
  const esperado=crypto.createHmac('sha256',SECRET).update(b).digest('base64url');
@@ -197,15 +246,22 @@ function verify(t){try{const[b,s]=String(t||'').split('.');if(!b||!s)return null
  if(ba.length!==bb.length||!crypto.timingSafeEqual(ba,bb))return null;
  const p=JSON.parse(Buffer.from(b,'base64url'));return p.exp>Date.now()?p:null;}catch{return null;}}
 // sessão da dona/admin: 7 dias. Token de cliente NÃO passa aqui.
+// Token sem versão de sessão (antigo) ou de versão anterior (logout/
+// vínculo Google) é recusado: sessão revogada não volta.
+const OWNER_SESSION_DAYS=7,CLIENT_SESSION_DAYS=7;
+const signOwner=u=>sign({id:u.id,sv:u.session_version||0},OWNER_SESSION_DAYS);
+const signCustomer=c=>sign({cid:c.id,kind:'cliente',sv:c.session_version||0},CLIENT_SESSION_DAYS);
 function auth(req,res,next){const p=verify((req.headers.authorization||'').replace('Bearer ',''));
- if(!p||p.kind||!p.id)return res.status(401).json({error:'Faça login.'});
- const u=db.prepare('SELECT id,email,role FROM users WHERE id=?').get(p.id);
- if(!u)return res.status(401).json({error:'Faça login.'});
+ if(!p||p.kind||!p.id||typeof p.sv!=='number')return res.status(401).json({error:'Faça login.'});
+ const u=db.prepare('SELECT id,email,role,session_version FROM users WHERE id=?').get(p.id);
+ if(!u||p.sv!==(u.session_version||0))return res.status(401).json({error:'Faça login.'});
  req.user={...u,role:isAdminUser(u)?'admin':'owner'};next();}
-// sessão da cliente: 30 dias. Token da dona NÃO passa aqui.
+// sessão da cliente: 7 dias (era 30). Token da dona NÃO passa aqui.
 function customerFromToken(req){const p=verify((req.headers.authorization||'').replace('Bearer ',''));
- if(!p||p.kind!=='cliente'||!p.cid)return null;
- return db.prepare("SELECT id,email,name,phone,birthday,(pass<>'') AS has_password FROM customers WHERE id=?").get(p.cid)||null;}
+ if(!p||p.kind!=='cliente'||!p.cid||typeof p.sv!=='number')return null;
+ const c=db.prepare("SELECT id,email,name,phone,birthday,session_version,(pass<>'') AS has_password FROM customers WHERE id=?").get(p.cid);
+ if(!c||p.sv!==(c.session_version||0))return null;
+ return c;}
 function customerAuth(req,res,next){const c=customerFromToken(req);
  if(!c)return res.status(401).json({error:'Entre na sua conta para continuar.'});
  req.customer=c;next();}
@@ -214,6 +270,10 @@ function admin(req,res,next){auth(req,res,()=>{if(!isAdminUser(req.user))return 
 const hits=new Map();
 function rate(key,max,ms){const now=Date.now();const a=(hits.get(key)||[]).filter(x=>now-x<ms);a.push(now);hits.set(key,a);return a.length<=max;}
 const clean=(v,n=200)=>String(v||'').trim().slice(0,n);
+// senha: 8 a 128 caracteres (teto evita custo de hash com senha gigante
+// e o truncamento silencioso do bcrypt acima de 72 bytes virar surpresa)
+const validPassword=p=>typeof p==='string'&&p.length>=8&&p.length<=128;
+const PASSWORD_ERROR='E-mail válido e senha de 8 a 128 caracteres.';
 const slugify=v=>clean(v,80).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // Instagram: aceita @perfil, perfil ou link instagram.com/perfil e guarda
 // só o @ (minúsculo). Vazio = sem ícone. Outro link/domínio = inválido.
@@ -248,9 +308,27 @@ function heroVideos(salonId){return db.prepare('SELECT id,url,sort_order FROM he
 // outro salão) é recusado.
 function validVideoUrl(url,salonId){
  if(!url)return true;
+ if(typeof url!=='string'||url!==url.trim()||/[\s\\]/.test(url))return false;
  if(new RegExp('^/uploads/'+salonId+'/[a-f0-9]+\\.(?:mp4|webm|mov)$').test(url))return true;
- return /^https?:\/\//.test(url)&&/\.(mp4|webm|mov)(\?[^#]*)?$/i.test(url);}
+ try{const u=new URL(url);
+  return u.protocol==='https:'&&!!u.hostname&&!u.username&&!u.password
+   &&/\.(mp4|webm|mov)$/i.test(u.pathname);}catch{return false;}}
 const VIDEO_URL_ERROR='Vídeo inválido. Suba um vídeo curto da galeria/pasta ou use um link direto .mp4, .webm ou .mov (de preferência MP4).';
+// cota de upload por salão (foto + vídeo somados): uma conta não enche
+// o volume e derruba o serviço para todos. Ajustável por variável.
+const UPLOAD_QUOTA_BYTES=Math.max(1024,+process.env.BELLA_UPLOAD_QUOTA_BYTES||250*1024*1024);
+const UPLOAD_QUOTA_FILES=Math.max(1,+process.env.BELLA_UPLOAD_QUOTA_FILES||400);
+function uploadUsage(salonId){
+ const dir=path.join(uploadDir,String(salonId));let files=0,bytes=0;
+ try{for(const name of fs.readdirSync(dir)){
+  try{const st=fs.statSync(path.join(dir,name));
+   if(st.isFile()){files++;bytes+=st.size;}}catch{}}}catch{}
+ return {files,bytes};}
+function uploadQuotaError(salonId,incomingBytes){
+ const u=uploadUsage(salonId);
+ if(u.files>=UPLOAD_QUOTA_FILES||u.bytes+incomingBytes>UPLOAD_QUOTA_BYTES)
+  return 'Limite de fotos/vídeos deste salão atingido. Exclua algum arquivo antigo para enviar outro.';
+ return null;}
 // valida os bytes reais do vídeo (MP4/MOV ftyp, WebM EBML) e salva no
 // volume, em uploads/<salon_id>, igual aos vídeos de fundo.
 function saveVideoUpload(salonId,data,maxBytes){
@@ -262,6 +340,8 @@ function saveVideoUpload(salonId,data,maxBytes){
  const isFtyp=buf.length>12&&buf.slice(4,8).toString()==='ftyp';
  const isWebm=buf[0]===0x1a&&buf[1]===0x45&&buf[2]===0xdf&&buf[3]===0xa3;
  if(m[1]==='webm'?!isWebm:!isFtyp)return {error:'Arquivo de vídeo inválido. Envie MP4, WebM ou MOV de verdade.'};
+ const quota=uploadQuotaError(salonId,buf.length);
+ if(quota)return {error:quota};
  const dir=path.join(uploadDir,String(salonId));fs.mkdirSync(dir,{recursive:true});
  const ext=m[1]==='quicktime'?'mov':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
  fs.writeFileSync(path.join(dir,name),buf);
@@ -287,8 +367,17 @@ function bookableItem(salonId,body,activeOnly){
  return {kind:'service',id:svc.id,service_id:svc.id,package_id:null,
   name:svc.name,price_cents:svc.price_cents,duration:svc.duration};}
 const normCode=v=>clean(v,40).toUpperCase().replace(/\s+/g,'');
-function genCode(prefix){let code;do{code=prefix+'-'+crypto.randomBytes(3).toString('hex').toUpperCase();}
+// código gerado: 10 caracteres de alfabeto sem ambíguos (sem 0/O/1/I/L),
+// sorteados com crypto — não dá para adivinhar testando.
+const CODE_ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function genCode(prefix){let code;do{
+  code=prefix+'-'+[...crypto.randomBytes(10)].map(b=>CODE_ALPHABET[b%CODE_ALPHABET.length]).join('');}
  while(db.prepare('SELECT id FROM coupons WHERE code=?').get(code)||db.prepare('SELECT id FROM gift_vouchers WHERE code=?').get(code));return code;}
+// código manual da dona: mínimo 8 caracteres (letras/números/hífen).
+// Código curto antigo já gravado continua valendo no uso; só não cria
+// nem troca para outro curto.
+const validManualCode=code=>/^[A-Z0-9][A-Z0-9-]{7,39}$/.test(code);
+const CODE_ERROR='Código precisa ter pelo menos 8 caracteres (letras, números ou hífen), ou deixe vazio para gerar um.';
 // calcula cupom+vale sobre o preço, sem gravar nada. Erro bonito e claro
 // para código vencido/esgotado/pausado/de outro salão (não existe aqui).
 function discountQuote(salonId,originalCents,body,apptDate){
@@ -339,25 +428,40 @@ const couponOut=c=>({...c,remaining_uses:c.max_uses==null?null:Math.max(0,c.max_
 const voucherOut=v=>({...v,used_cents:v.amount_cents-v.balance_cents,
  uses:db.prepare('SELECT amount_cents,reversed,created,appointment_id FROM gift_voucher_uses WHERE voucher_id=? ORDER BY id').all(v.id)});
 app.get('/api/health',(req,res)=>res.json({ok:true,app:'bella-agenda'}));
-app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
+app.post('/api/auth/signup',(req,res)=>{if(!rate('signup:'+req.ip,10,15*60e3)){logEvento('cadastro_dona_limitado',{ip:req.ip});return res.status(429).json({error:'Muitas tentativas. Aguarde.'});}
  if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
  const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
- if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||pass.length<8)return res.status(400).json({error:'E-mail válido e senha de pelo menos 8 caracteres.'});
- // erro genérico igual: não revela se o e-mail já é de dona ou de cliente
- if(db.prepare('SELECT id FROM users WHERE email=?').get(email)
-  ||db.prepare('SELECT id FROM customers WHERE email=?').get(email))
-  return res.status(400).json({error:'Não foi possível criar a conta com esses dados.'});
- const role=roleForEmail(email);
- const r=db.prepare('INSERT INTO users(email,pass,role,terms_accepted_at,terms_version) VALUES(?,?,?,?,?)').run(email,bcrypt.hashSync(pass,10),role,aceiteAgora(),TERMOS_VERSAO);
- res.json({token:sign({id:Number(r.lastInsertRowid)}),email,role});});
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||!validPassword(pass))return res.status(400).json({error:PASSWORD_ERROR});
+ // erro genérico igual: não revela se o e-mail já é de dona ou de cliente.
+ // E-mail do administrador também cai aqui: cadastro por senha dele é
+ // travado (admin novo só pelo Google verificado), sem revelar o motivo.
+ if(isAdminEmail(email)
+  ||db.prepare('SELECT id FROM users WHERE email=?').get(email)
+  ||db.prepare('SELECT id FROM customers WHERE email=?').get(email)){
+  logEvento('cadastro_dona_recusado',{ip:req.ip,email});
+  return res.status(400).json({error:'Não foi possível criar a conta com esses dados.'});}
+ const r=db.prepare("INSERT INTO users(email,pass,role,terms_accepted_at,terms_version) VALUES(?,?,'owner',?,?)").run(email,bcrypt.hashSync(pass,10),aceiteAgora(),TERMOS_VERSAO);
+ const u=db.prepare('SELECT * FROM users WHERE id=?').get(Number(r.lastInsertRowid));
+ logEvento('cadastro_dona',{ip:req.ip,user_id:u.id,email});
+ res.json({token:signOwner(u),email,role:'owner'});});
 app.post('/api/auth/login',(req,res)=>{const email=clean(req.body.email,120).toLowerCase();
- if(!rate('login:'+req.ip+':'+email,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos.'});
+ if(!rate('login:'+req.ip+':'+email,10,15*60e3)){logEvento('login_dona_limitado',{ip:req.ip,email});return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos.'});}
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(email);
+ const pass=String(req.body.password||'');
  // conta só-Google (pass '') não entra por senha: erro genérico igual
- const ok=!!(u&&u.pass&&bcrypt.compareSync(String(req.body.password||''),u.pass));
- if(!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
- res.json({token:sign({id:u.id}),email:u.email,role:isAdminUser(u)?'admin':'owner'});});
-app.get('/api/auth/me',auth,(req,res)=>res.json(req.user));
+ const ok=!!(u&&u.pass&&pass.length<=128&&bcrypt.compareSync(pass,u.pass));
+ if(!ok){logEvento('login_dona_falha',{ip:req.ip,email});
+  return res.status(401).json({error:'E-mail ou senha incorretos.'});}
+ logEvento('login_dona',{ip:req.ip,user_id:u.id,email,admin:isAdminUser(u)});
+ res.json({token:signOwner(u),email:u.email,role:isAdminUser(u)?'admin':'owner'});});
+app.get('/api/auth/me',auth,(req,res)=>{
+ const{id,email,role}=req.user;res.json({id,email,role});});
+// sair revoga a sessão no servidor: sobe a versão e todo token antigo
+// da conta (inclusive copiado) para de valer na hora.
+app.post('/api/auth/logout',auth,(req,res)=>{
+ db.prepare('UPDATE users SET session_version=session_version+1 WHERE id=?').run(req.user.id);
+ logEvento('logout_dona',{ip:req.ip,user_id:req.user.id,email:req.user.email});
+ res.json({ok:true});});
 // ---- login com Google (OAuth) ----
 // Só existe com GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas variáveis
 // do servidor; sem elas, o botão nem aparece e a rota não abre. O
@@ -411,11 +515,20 @@ app.get('/api/auth/google',(req,res)=>{
  res.redirect(302,'https://accounts.google.com/o/oauth2/v2/auth?'+q.toString());});
 // vincula o sub do Google a uma conta que já existe pelo e-mail
 // verificado; se a conta já é de OUTRA conta Google, recusa.
+// A senha antiga dessa conta nunca foi confirmada (pode ser de um
+// impostor que cadastrou o e-mail antes): ao vincular, a senha é
+// invalidada e as sessões antigas são revogadas. A partir daí a conta
+// entra pelo Google (sem senha nossa), igual conta criada pelo Google.
 function googleLink(table,row,sub){
  if(row.google_sub&&row.google_sub!==sub)return false;
  if(!row.google_sub){
-  try{db.prepare(`UPDATE ${table} SET google_sub=? WHERE id=?`).run(sub,row.id);}
-  catch{return false;}}
+  try{db.prepare(`UPDATE ${table} SET google_sub=?,pass='',
+    session_version=session_version+1 WHERE id=?`).run(sub,row.id);}
+  catch{return false;}
+  logEvento('google_vinculo_senha_invalidada',
+   {tabela:table,conta_id:row.id,email:row.email});
+  row.google_sub=sub;row.pass='';
+  row.session_version=(row.session_version||0)+1;}
  return true;}
 // entra ou cria a conta conforme de onde veio (dona ou cliente).
 // E-mail verificado igual ao de conta existente = mesma conta.
@@ -439,30 +552,31 @@ function googleAccount(para,profile){
    }catch{u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
     if(!u||!googleLink('users',u,sub))return null;}}
   registrarAceiteGoogle('users',u.id);
-  return {token:sign({id:u.id}),tipo:'dona'};}
+  return {token:signOwner(u),tipo:'dona'};}
  let c=db.prepare('SELECT * FROM customers WHERE google_sub=?').get(sub);
  if(!c){
   c=db.prepare('SELECT * FROM customers WHERE email=?').get(email);
   if(c&&!googleLink('customers',c,sub))return null;}
  if(c){registrarAceiteGoogle('customers',c.id);registrarAceiteGoogle('customers',c.id);
- return {token:sign({cid:c.id,kind:'cliente'},30),tipo:'cliente'};}
+ return {token:signCustomer(c),tipo:'cliente'};}
  // e-mail já é de uma dona: entra na conta dela mesma, sem duplicar
  // como cliente (a página do salão reconhece a dona daquele salão)
  let u=db.prepare('SELECT * FROM users WHERE google_sub=? OR email=?').get(sub,email);
- if(u){if(!googleLink('users',u,sub))return null;registrarAceiteGoogle('users',u.id);return {token:sign({id:u.id}),tipo:'dona'};}
+ if(u){if(!googleLink('users',u,sub))return null;registrarAceiteGoogle('users',u.id);return {token:signOwner(u),tipo:'dona'};}
  try{
   const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday,google_sub) VALUES(?,?,?,?,?,?)')
    .run(email,'',name,'','',sub);
   c=db.prepare('SELECT * FROM customers WHERE id=?').get(Number(r.lastInsertRowid));
  }catch{c=db.prepare('SELECT * FROM customers WHERE google_sub=? OR email=?').get(sub,email);
   if(!c||!googleLink('customers',c,sub))return null;}
- return {token:sign({cid:c.id,kind:'cliente'},30),tipo:'cliente'};}
+ return {token:signCustomer(c),tipo:'cliente'};}
 app.get('/api/auth/google/callback',async(req,res)=>{
  googleCookie(req,res,'',0); // nonce vale uma vez só
  const st=verify(req.query.state);
  const para=st&&st.kind==='google-state'&&st.para==='cliente'?'cliente':'dona';
  const salao=st&&typeof st.salao==='string'&&/^[a-z0-9-]{1,80}$/.test(st.salao)?st.salao:'';
- const fail=tipo=>googleBack(res,para,salao,{google_erro:tipo});
+ const fail=tipo=>{logEvento('login_google_falha',{ip:req.ip,para,tipo});
+  return googleBack(res,para,salao,{google_erro:tipo});};
  if(!rate('google-callback:'+req.ip,20,15*60e3))return fail('falhou');
  const cfg=googleConfig();
  if(!cfg||!st||st.kind!=='google-state'||!st.nonce||st.aceite!==TERMOS_VERSAO)return fail('falhou');
@@ -498,6 +612,7 @@ app.get('/api/auth/google/callback',async(req,res)=>{
    ||!(info.email_verified===true||info.email_verified==='true'))return fail('falhou');
   const conta=googleAccount(para,{sub,email,name:clean(info.name,100)});
   if(!conta)return fail('falhou');
+  logEvento('login_google',{ip:req.ip,para,tipo:conta.tipo,email});
   // token vai no fragmento (#), que não viaja para servidor nem log;
   // a página guarda e apaga o fragmento do endereço na hora.
   googleBack(res,para,salao,{google_token:conta.token,google_tipo:conta.tipo});
@@ -507,34 +622,48 @@ app.get('/api/auth/google/callback',async(req,res)=>{
 const customerOut=c=>({id:c.id,email:c.email,name:c.name,phone:c.phone,birthday:c.birthday,
  has_password:c.has_password!==undefined?!!c.has_password:!!c.pass});
 app.post('/api/cliente/cadastro',(req,res)=>{
- if(!rate('cliente-signup:'+req.ip,10,15*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
+ if(!rate('cliente-signup:'+req.ip,10,15*60e3)){logEvento('cadastro_cliente_limitado',{ip:req.ip});return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});}
  if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
  const email=clean(req.body.email,120).toLowerCase(),pass=String(req.body.password||'');
  const name=clean(req.body.name,100),phone=clean(req.body.phone,30);
  const birthday=req.body.birthday?clean(req.body.birthday,10):'';
  if(!name||phone.replace(/\D/g,'').length<8)
   return res.status(400).json({error:'Informe seu nome e WhatsApp.'});
- if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||pass.length<8)
-  return res.status(400).json({error:'E-mail válido e senha de pelo menos 8 caracteres.'});
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||!validPassword(pass))
+  return res.status(400).json({error:PASSWORD_ERROR});
  if(birthday&&!validBirthday(birthday))
   return res.status(400).json({error:'Data de nascimento inválida.'});
- // erro genérico: não revela se o e-mail já é de cliente ou de dona
- if(db.prepare('SELECT id FROM customers WHERE email=?').get(email)
-  ||db.prepare('SELECT id FROM users WHERE email=?').get(email))
-  return res.status(400).json({error:'Não foi possível criar a conta com esses dados. Se você já tem conta, toque em Entrar.'});
+ // erro genérico: não revela se o e-mail já é de cliente ou de dona.
+ // E-mail do administrador também não vira conta de cliente por senha
+ // (senão travaria a criação da conta admin pelo Google).
+ if(isAdminEmail(email)
+  ||db.prepare('SELECT id FROM customers WHERE email=?').get(email)
+  ||db.prepare('SELECT id FROM users WHERE email=?').get(email)){
+  logEvento('cadastro_cliente_recusado',{ip:req.ip,email});
+  return res.status(400).json({error:'Não foi possível criar a conta com esses dados. Se você já tem conta, toque em Entrar.'});}
  const r=db.prepare('INSERT INTO customers(email,pass,name,phone,birthday,terms_accepted_at,terms_version) VALUES(?,?,?,?,?,?,?)')
   .run(email,bcrypt.hashSync(pass,10),name,phone,birthday,aceiteAgora(),TERMOS_VERSAO);
  const c=db.prepare('SELECT * FROM customers WHERE id=?').get(Number(r.lastInsertRowid));
- res.json({token:sign({cid:c.id,kind:'cliente'},30),customer:customerOut(c)});});
+ logEvento('cadastro_cliente',{ip:req.ip,customer_id:c.id,email});
+ res.json({token:signCustomer(c),customer:customerOut(c)});});
 app.post('/api/cliente/entrar',(req,res)=>{
  const email=clean(req.body.email,120).toLowerCase();
- if(!rate('cliente-login:'+req.ip+':'+email,10,15*60e3))
-  return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos e tente de novo.'});
+ if(!rate('cliente-login:'+req.ip+':'+email,10,15*60e3)){
+  logEvento('login_cliente_limitado',{ip:req.ip,email});
+  return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos e tente de novo.'});}
  const c=db.prepare('SELECT * FROM customers WHERE email=?').get(email);
+ const pass=String(req.body.password||'');
  // conta só-Google (pass '') não entra por senha: erro genérico igual
- const ok=!!(c&&c.pass&&bcrypt.compareSync(String(req.body.password||''),c.pass));
- if(!ok)return res.status(401).json({error:'E-mail ou senha incorretos.'});
- res.json({token:sign({cid:c.id,kind:'cliente'},30),customer:customerOut(c)});});
+ const ok=!!(c&&c.pass&&pass.length<=128&&bcrypt.compareSync(pass,c.pass));
+ if(!ok){logEvento('login_cliente_falha',{ip:req.ip,email});
+  return res.status(401).json({error:'E-mail ou senha incorretos.'});}
+ logEvento('login_cliente',{ip:req.ip,customer_id:c.id,email});
+ res.json({token:signCustomer(c),customer:customerOut(c)});});
+// sair revoga a sessão da cliente no servidor (todos os tokens antigos)
+app.post('/api/cliente/sair',customerAuth,(req,res)=>{
+ db.prepare('UPDATE customers SET session_version=session_version+1 WHERE id=?').run(req.customer.id);
+ logEvento('logout_cliente',{ip:req.ip,customer_id:req.customer.id,email:req.customer.email});
+ res.json({ok:true});});
 app.get('/api/cliente/eu',customerAuth,(req,res)=>{
  const appointments=db.prepare(`SELECT a.id,a.date,a.time,a.duration,a.status,a.cancel_token,
   COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,
@@ -564,7 +693,7 @@ app.delete('/api/cliente/eu',customerAuth,(req,res)=>{
   return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
  const c=db.prepare('SELECT * FROM customers WHERE id=?').get(req.customer.id);
  // conta só-Google não tem senha nossa: a sessão logada já confirma
- if(c.pass&&!bcrypt.compareSync(String(req.body.password||''),c.pass))
+ if(c.pass&&(String(req.body.password||'').length>128||!bcrypt.compareSync(String(req.body.password||''),c.pass)))
   return res.status(401).json({error:'Senha incorreta. Sua conta não foi apagada.'});
  const digits=String(c.phone||'').replace(/\D/g,'');
  db.exec('BEGIN IMMEDIATE');
@@ -603,11 +732,10 @@ app.put('/api/salons/:id',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)retur
  db.prepare('UPDATE salons SET name=?,description=?,phone=?,address=?,instagram=?,logo_url=?,open_time=?,close_time=?,slot_minutes=?,work_days=? WHERE id=?')
  .run(clean(req.body.name,100)||s.name,clean(req.body.description,300),clean(req.body.phone,30),clean(req.body.address,200),instagram,logoUrl,ot,ct,[15,30,60].includes(+req.body.slot_minutes)?+req.body.slot_minutes:s.slot_minutes,days||s.work_days,s.id);
  res.json({ok:true});});
-function validUrl(u){return !u||/^https?:\/\//.test(u)||u.startsWith('/uploads/');}
 app.post('/api/salons/:id/services',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  const name=clean(req.body.name,100),price=Math.round(+req.body.price*100),dur=Math.min(480,Math.max(5,+req.body.duration||60));
  if(!name||!(price>0))return res.status(400).json({error:'Informe nome e preço do serviço.'});
- if(!validUrl(clean(req.body.photo_url,500)))return res.status(400).json({error:'Foto inválida.'});
+ if(!validImageUrl(clean(req.body.photo_url,500),s.id))return res.status(400).json({error:'Foto inválida. Envie a foto ou use um link https.'});
  const videoUrl=clean(req.body.video_url,500);
  if(!validVideoUrl(videoUrl,s.id))return res.status(400).json({error:VIDEO_URL_ERROR});
  const r=db.prepare('INSERT INTO services(salon_id,name,description,price_cents,duration,category,photo_url,video_url) VALUES(?,?,?,?,?,?,?,?)').run(s.id,name,clean(req.body.description,300),price,dur,clean(req.body.category,40)||'Outros',clean(req.body.photo_url,500),videoUrl);
@@ -616,7 +744,7 @@ app.put('/api/salons/:id/services/:sid',auth,(req,res)=>{const s=ownSalon(req,re
  const cur=db.prepare('SELECT * FROM services WHERE id=? AND salon_id=?').get(req.params.sid,s.id);
  if(!cur)return res.status(404).json({error:'Serviço não encontrado.'});
  const price=Math.round(+req.body.price*100);if(!clean(req.body.name,100)||!(price>0))return res.status(400).json({error:'Informe nome e preço.'});
- if(!validUrl(clean(req.body.photo_url,500)))return res.status(400).json({error:'Foto inválida.'});
+ if(!validImageUrl(clean(req.body.photo_url,500),s.id))return res.status(400).json({error:'Foto inválida. Envie a foto ou use um link https.'});
  // sem mandar video_url, mantém o atual; mandar vazio exclui o vídeo
  const videoUrl=req.body.video_url===undefined?(cur.video_url||''):clean(req.body.video_url,500);
  if(!validVideoUrl(videoUrl,s.id))return res.status(400).json({error:VIDEO_URL_ERROR});
@@ -652,7 +780,7 @@ function packageBody(s,req){
  const valid=ids.filter(id=>db.prepare('SELECT id FROM services WHERE id=? AND salon_id=?').get(id,s.id));
  if(!name||!(price>0))return {error:'Informe nome e preço do pacote.'};
  if(!valid.length)return {error:'Escolha pelo menos um serviço incluso no pacote.'};
- if(!validUrl(clean(req.body.photo_url,500)))return {error:'Foto inválida.'};
+ if(!validImageUrl(clean(req.body.photo_url,500),s.id))return {error:'Foto inválida. Envie a foto ou use um link https.'};
  const video_url=req.body.video_url===undefined?undefined:clean(req.body.video_url,500);
  if(video_url!==undefined&&!validVideoUrl(video_url,s.id))return {error:VIDEO_URL_ERROR};
  return {name,price,dur,ids:valid,description:clean(req.body.description,300),photo_url:clean(req.body.photo_url,500),
@@ -679,8 +807,9 @@ app.delete('/api/salons/:id/packages/:pid',auth,(req,res)=>{const s=ownSalon(req
  res.json({ok:true});});
 
 // ---- cupons, vale-presente, avaliações e fila de espera (painel) ----
-function couponBody(req){
+function couponBody(req,curCode=''){
  const code=normCode(req.body.code),kind=req.body.kind==='fixed'?'fixed':'percent';
+ if(code&&code!==curCode&&!validManualCode(code))return {error:CODE_ERROR};
  let value;
  if(kind==='percent'){value=Math.round(+req.body.value);if(!(value>=1&&value<=100))return {error:'Desconto em % precisa ser de 1 a 100.'};}
  else{value=Math.round(+req.body.value*100);if(!(value>0))return {error:'Informe o valor do desconto em R$.'};}
@@ -701,7 +830,7 @@ app.post('/api/salons/:id/coupons',auth,(req,res)=>{const s=ownSalon(req,res);if
 app.put('/api/salons/:id/coupons/:cid',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
  const cur=db.prepare('SELECT * FROM coupons WHERE id=? AND salon_id=?').get(req.params.cid,s.id);
  if(!cur)return res.status(404).json({error:'Cupom não encontrado.'});
- const b=couponBody(req);if(b.error)return res.status(400).json({error:b.error});
+ const b=couponBody(req,cur.code);if(b.error)return res.status(400).json({error:b.error});
  const code=b.code||cur.code;
  if(code!==cur.code&&db.prepare('SELECT id FROM coupons WHERE salon_id=? AND code=?').get(s.id,code))
   return res.status(400).json({error:'Já existe um cupom com esse código neste salão.'});
@@ -715,7 +844,9 @@ app.post('/api/salons/:id/gift-vouchers',auth,(req,res)=>{const s=ownSalon(req,r
  if(!(amount>0))return res.status(400).json({error:'Informe o valor do vale-presente.'});
  const expires=req.body.expires_date?clean(req.body.expires_date,10):'';
  if(expires&&!/^\d{4}-\d{2}-\d{2}$/.test(expires))return res.status(400).json({error:'Validade inválida.'});
- const code=normCode(req.body.code)||genCode('VALE');
+ const manualCode=normCode(req.body.code);
+ if(manualCode&&!validManualCode(manualCode))return res.status(400).json({error:CODE_ERROR});
+ const code=manualCode||genCode('VALE');
  if(db.prepare('SELECT id FROM gift_vouchers WHERE salon_id=? AND code=?').get(s.id,code))
   return res.status(400).json({error:'Já existe um vale com esse código neste salão.'});
  const r=db.prepare('INSERT INTO gift_vouchers(salon_id,code,amount_cents,balance_cents,recipient_name,buyer_name,expires_date,active) VALUES(?,?,?,?,?,?,?,1)')
@@ -782,6 +913,7 @@ app.delete('/api/salons/:id/cash-close',auth,(req,res)=>{const s=ownSalon(req,re
  db.prepare('DELETE FROM cash_closings WHERE salon_id=? AND date=?').run(s.id,date);
  res.json({ok:true,day_bill:dayBill(s.id,date)});});
 app.post('/api/salons/:id/upload',auth,(req,res)=>{const s=ownSalon(req,res);if(!s)return;
+ if(!rate('upload:'+req.ip+':'+s.id,60,15*60e3))return res.status(429).json({error:'Muitos envios seguidos. Aguarde um pouco.'});
  const m=String(req.body.data||'').match(/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/);
  if(!m||m[2].length%4!==0)return res.status(400).json({error:'Envie uma imagem JPEG, PNG, WebP ou GIF.'});
  const buf=Buffer.from(m[2],'base64');
@@ -800,6 +932,8 @@ app.post('/api/salons/:id/upload',auth,(req,res)=>{const s=ownSalon(req,res);if(
   gif:buf.length>=32&&['GIF87a','GIF89a'].includes(buf.slice(0,6).toString())
    &&buf[buf.length-1]===0x3b};
  if(!sig[m[1]])return res.status(400).json({error:'Arquivo de imagem inválido.'});
+ const quota=uploadQuotaError(s.id,buf.length);
+ if(quota)return res.status(400).json({error:quota});
  const dir=path.join(uploadDir,String(s.id));fs.mkdirSync(dir,{recursive:true});
  const ext=m[1]==='jpeg'?'jpg':m[1],name=crypto.randomBytes(12).toString('hex')+'.'+ext;
  fs.writeFileSync(path.join(dir,name),buf);res.json({url:`/uploads/${s.id}/${name}`});});
@@ -821,8 +955,8 @@ app.post('/api/salons/:id/hero-videos',auth,(req,res)=>{const s=ownSalon(req,res
  const nextOrder=(db.prepare('SELECT COALESCE(MAX(sort_order),-1) m FROM hero_videos WHERE salon_id=?').get(s.id).m)+1;
  const url=clean(req.body.url,500);
  if(url&&!req.body.data){
-  if(!/^https?:\/\//.test(url)||!/\.(mp4|webm|mov)(\?[^#]*)?$/i.test(url))
-   return res.status(400).json({error:'URL de vídeo inválida. Use um link direto .mp4, .webm ou .mov (de preferência MP4).'});
+  if(!url.startsWith('https://')||!validVideoUrl(url,s.id))
+   return res.status(400).json({error:'URL de vídeo inválida. Use um link https direto .mp4, .webm ou .mov (de preferência MP4).'});
   const r=db.prepare('INSERT INTO hero_videos(salon_id,url,sort_order) VALUES(?,?,?)').run(s.id,url,nextOrder);
   return res.json({id:Number(r.lastInsertRowid),url,hero_videos:heroVideos(s.id)});}
  const out=saveVideoUpload(s.id,req.body.data,HERO_VIDEO_MAX_BYTES);
@@ -1002,7 +1136,10 @@ app.post('/api/salons/:id/appointments/:aid/payment',auth,(req,res)=>{const s=ow
  .run(status,status==='pago'?method:'',paid,status==='pago'?new Date().toISOString():'',a.id);
  res.json({ok:true,payment_status:status,payment_method:status==='pago'?method:'',paid_cents:paid});});
 app.get('/api/admin/salons',admin,(req,res)=>res.json(db.prepare(`SELECT s.*,u.email owner_email,(SELECT COUNT(*) FROM appointments a WHERE a.salon_id=s.id) appointments FROM salons s JOIN users u ON u.id=s.owner_id ORDER BY s.id`).all()));
-app.post('/api/admin/salons/:id/block',admin,(req,res)=>{db.prepare('UPDATE salons SET blocked=? WHERE id=?').run(req.body.blocked?1:0,req.params.id);res.json({ok:true});});
+app.post('/api/admin/salons/:id/block',admin,(req,res)=>{
+ db.prepare('UPDATE salons SET blocked=? WHERE id=?').run(req.body.blocked?1:0,req.params.id);
+ logEvento('admin_bloqueio',{ip:req.ip,user_id:req.user.id,salon_id:+req.params.id||req.params.id,blocked:!!req.body.blocked});
+ res.json({ok:true});});
 // transferência de salão para outra conta (igual ao MenuFlixx): só o
 // administrador transfere, a conta de destino precisa já existir e só o
 // dono muda — serviços, profissionais, agendamentos, clientes, relatórios
@@ -1018,6 +1155,8 @@ app.post('/api/admin/salons/:id/transfer',admin,(req,res)=>{
  if(!dest)return res.status(404).json({error:`Nenhuma conta com o e-mail ${email}. A conta precisa já existir — peça para ela criar a conta primeiro.`});
  if(dest.id===s.owner_id)return res.status(400).json({error:'Esse salão já é dessa conta.'});
  db.prepare('UPDATE salons SET owner_id=? WHERE id=?').run(dest.id,s.id);
+ logEvento('admin_transferencia',{ip:req.ip,user_id:req.user.id,salon_id:s.id,
+  de_user_id:s.owner_id,para_user_id:dest.id,email:dest.email});
  res.json({ok:true,salon:s.name,slug:s.slug,from_email:s.owner_email,to_email:dest.email});});
 // public
 function pubSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE slug=?').get(req.params.slug);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;return s;}
@@ -1051,15 +1190,16 @@ app.get('/api/public/s/:slug/availability',(req,res)=>{const s=pubSalon(req,res)
  res.json({slots:freeSlots(s,svc,req.query.date,req.query.professional_id?+req.query.professional_id:null)});});
 // conferir cupom/vale antes de confirmar (não grava uso nenhum)
 app.post('/api/public/s/:slug/validate-discount',(req,res)=>{
- if(!rate('discount:'+req.ip,30,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
  const s=pubSalon(req,res);if(!s)return;
+ if(!rate('discount:'+req.ip+':'+s.id,15,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
  const svc=bookableItem(s.id,req.body,true);
  if(!svc)return res.status(400).json({error:'Escolha um serviço.'});
  const q=discountQuote(s.id,svc.price_cents,req.body,clean(req.body.date,10));
  if(q.error)return res.status(400).json({error:q.error});
+ // sem voucher_balance_after aqui: quem só está testando código não
+ // descobre o saldo que sobra (o saldo aparece depois de agendar)
  res.json({ok:true,original_price_cents:svc.price_cents,coupon_discount_cents:q.coupon_discount_cents,
-  voucher_cents:q.voucher_cents,discount_cents:q.discount_cents,final_cents:q.final_cents,
-  voucher_balance_after:q.voucher_balance_after});});
+  voucher_cents:q.voucher_cents,discount_cents:q.discount_cents,final_cents:q.final_cents});});
 // fila de espera: sem horário bom, a cliente entra com nome, WhatsApp,
 // serviço e dia que quer. A dona chama pelo WhatsApp (um toque).
 app.post('/api/public/s/:slug/waitlist',(req,res)=>{
@@ -1112,7 +1252,18 @@ app.post('/api/public/s/:slug/book' ,(req,res)=>{if(!rate('book:'+req.ip,20,10*6
  const prof=profId?db.prepare('SELECT name FROM professionals WHERE id=?').get(profId):null;
  res.json({ok:true,token,linked:!!cliente,id:Number(r.lastInsertRowid),service:svc.name,is_package:svc.kind==='package',price_cents:q.final_cents,original_price_cents:svc.price_cents,discount_cents:q.discount_cents,coupon_code:q.coupon?q.coupon.code:'',voucher_code:q.voucher?q.voucher.code:'',voucher_cents:q.voucher_cents,voucher_balance_after:q.voucher_balance_after,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
 function clientAppt(req,res){const a=db.prepare(`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
- if(!a||!a.cancel_token||a.cancel_token!==(req.query.t||req.body.token))return res.status(403).json({error:'Link inválido.'}),null;return a;}
+ // comparação em tempo constante (hash dos dois lados, mesmo tamanho)
+ const enviado=String((req.query&&req.query.t)||(req.body&&req.body.token)||'');
+ const okToken=!!(a&&a.cancel_token&&crypto.timingSafeEqual(
+  crypto.createHash('sha256').update(a.cancel_token).digest(),
+  crypto.createHash('sha256').update(enviado).digest()));
+ if(!okToken)return res.status(403).json({error:'Link inválido.'}),null;
+ // link expira 7 dias depois do fim do atendimento (tempo de avaliar);
+ // link vazado não cancela/remarca para sempre
+ const fim=new Date(a.date+'T'+a.time+':00').getTime()+(a.duration||0)*60e3;
+ if(!isNaN(fim)&&Date.now()>fim+7*864e5)
+  return res.status(403).json({error:'Este link expirou. Fale com o salão pelo WhatsApp se precisar.'}),null;
+ return a;}
 app.get('/api/public/appointment/:id',(req,res)=>{const a=clientAppt(req,res);if(!a)return;const{client_phone,client_birthday,cancel_token,customer_id,client_name,terms_accepted_at,terms_version,
  payment_method,payment_status,paid_cents,paid_at,
  confirmation_sent_at,reminder_sent_at,...pub}=a;

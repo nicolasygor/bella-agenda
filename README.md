@@ -46,8 +46,10 @@ npm test           # teste da API
   aparece e some sozinho; excluir/cancelar abre modal próprio arredondado,
   com Cancelar e o botão da ação (Esc/clique fora cancela).
 - Painel da dona: `/auth.html` → criar conta → `/dashboard.html`
-  - A **primeira conta criada vira administradora** (vê todos os salões).
-  - Para travar o admin num e-mail: variável `ADMIN_EMAIL`.
+  - Administrador é só o e-mail da variável `ADMIN_EMAIL` (vê todos os
+    salões). Cadastro por senha com esse e-mail é travado: conta admin
+    nova só nasce pelo Google com e-mail verificado. Conta admin que já
+    existe continua entrando normalmente.
 - Cliente agenda pelo link do salão, escolhe serviço → data → horário livre →
   profissional → nome/WhatsApp. Horário ocupado (respeitando a duração) é recusado.
 - A cliente recebe link para ver/remarcar/cancelar o próprio horário.
@@ -136,7 +138,7 @@ npm test           # teste da API
   senha nossa (`pass ''`, não entra por senha; cliente só-Google apaga
   a própria conta sem senha). E-mail de dona nas boas-vindas entra na
   conta de dona, sem virar cliente. Sessões e isolamento iguais aos de
-  sempre (dona 7 dias, cliente 30, tokens separados), limite de
+  sempre (dona e cliente 7 dias, tokens separados), limite de
   tentativas no começo e no retorno, e o token volta no fragmento
   (`#`) do endereço, apagado pela página na hora.
 - **Conta da cliente (igual ao Nobre):** ao abrir o link do salão, telinha
@@ -157,13 +159,35 @@ npm test           # teste da API
   agendamentos antigos e mantém o relatório do salão).
 - **Segurança:** conta da cliente em tabela/token próprios — nunca abre
   painel nem dado de outra cliente, e token da dona não abre conta de
-  cliente. Senha mínima de 8, guardada com hash bcrypt; limite de
-  tentativas de login/cadastro/exclusão; sessão da cliente de 30 dias e
-  da dona de 7; erro genérico sem revelar se o e-mail existe; cabeçalhos
-  de segurança (CSP, nosniff, frame, referrer, permissions, HSTS em
-  HTTPS) e API sem cache. Página de privacidade simples em
-  `/privacidade.html`, ligada nas boas-vindas, no Perfil, no início e no
-  login da dona.
+  cliente. Senha de 8 a 128 caracteres, guardada com hash bcrypt; limite
+  de tentativas de login/cadastro/exclusão; sessão da cliente e da dona
+  de 7 dias, com **revogação no servidor ao sair** (versão de sessão:
+  token antigo/copiado morre); erro genérico sem revelar se o e-mail
+  existe. Cadastro por senha com o e-mail do administrador é travado
+  (admin novo só pelo Google verificado) e, ao vincular o Google a uma
+  conta que tinha senha nunca confirmada, a senha antiga é invalidada e
+  as sessões dela revogadas. Eventos de login/cadastro/logout e ações
+  do administrador vão para o log do servidor (e-mail mascarado, sem
+  senha/token). Upload tem cota por salão (foto+vídeo somados, padrão
+  250 MB / 400 arquivos, ajustável por `BELLA_UPLOAD_QUOTA_BYTES` /
+  `BELLA_UPLOAD_QUOTA_FILES`) e corpo JSON grande só nas rotas de
+  upload (resto da API: 256 KB). Código de cupom/vale gerado tem 10
+  caracteres sorteados; código manual precisa de pelo menos 8; conferir
+  desconto não revela o saldo que sobra no vale. Foto/vídeo de serviço,
+  pacote, profissional, capa e fundo só aceitam upload do próprio salão
+  ou link https direto. Link do agendamento expira 7 dias depois do
+  atendimento. Em produção, `SESSION_SECRET` com pelo menos 32
+  caracteres é obrigatório — sem ele o servidor não sobe. Cabeçalhos de
+  segurança (CSP, nosniff, frame, referrer, permissions, HSTS em HTTPS)
+  e API sem cache. **CSP ainda usa `'unsafe-inline'`** em script/estilo:
+  as páginas têm script inline e centenas de `onclick`/`style` inline;
+  tirar sem quebrar exige migrar tudo para arquivos externos e trocar os
+  handlers inline por `addEventListener` (trabalho futuro, com teste
+  visual). O resto da CSP já é fechado (`default-src`, `connect-src`,
+  `frame-ancestors`, `base-uri` e `form-action` só `'self'`; imagem e
+  mídia https porque a dona pode usar foto/vídeo externo https). Página
+  de privacidade simples em `/privacidade.html`, ligada nas
+  boas-vindas, no Perfil, no início e no login da dona.
 - **Vídeos de fundo tipo story:** no Perfil → Visual do salão, a dona
   adiciona vários vídeos de uma vez da galeria/pasta (ou um por URL
   .mp4/.webm/.mov), até 6 vídeos de até 15 MB cada, com reordenar
@@ -261,10 +285,12 @@ npm test           # teste da API
 
 1. Criar repositório no GitHub e subir o código.
 2. Railway (ou Render): novo serviço a partir do repositório.
-3. Variáveis: `SESSION_SECRET` (texto longo e aleatório) e `ADMIN_EMAIL`.
+3. Variáveis: `SESSION_SECRET` (obrigatório em produção, texto longo e
+   aleatório com pelo menos 32 caracteres) e `ADMIN_EMAIL`.
 4. Volume persistente montado em `/data` (banco e fotos sobrevivem a redeploy) —
    o código usa `RAILWAY_VOLUME_MOUNT_PATH`/`DB_PATH` automaticamente.
-5. Nicolas cria a primeira conta (admin) e troca a senha só dele.
+5. Nicolas entra como admin pelo Google com o e-mail de `ADMIN_EMAIL`
+   (cadastro por senha desse e-mail é travado de propósito).
 
 ## Ainda não tem (depois)
 

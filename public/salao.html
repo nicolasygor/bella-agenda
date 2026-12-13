@@ -356,8 +356,12 @@ async function welcomeSubmit(){
  toastAviso('Olá, '+(customer?customer.name.split(' ')[0]:'')+' ♡');
  if(view==='perfil')showProfile();else if(view==='agendamentos')showMyAppts();
  else if(view==='book')renderBook();}
-function clientLogout(){
+async function clientLogout(){
+ const tok=clientToken();
  localStorage.removeItem('ba_client_token');customer=null;customerAppts=[];
+ /* revoga a sessão no servidor: token copiado também para de valer */
+ if(tok)try{await fetch('/api/cliente/sair',{method:'POST',
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:'{}'});}catch{}
  toastAviso('Você saiu da sua conta');
  if(view==='perfil')showProfile();else if(view==='agendamentos')showMyAppts();}
 async function deleteCustomerAccount(){
@@ -480,7 +484,7 @@ async function showProfile(){
   <span class="profile-arrow" aria-hidden="true">→</span></button>`;
  const logoutItem=`<button type="button" class="profile-item" onclick="clientLogout()">
   <span class="profile-item-icon">${icons.logout}</span>
-  <span class="profile-item-text"><strong>Sair da minha conta</strong><small>Encerrar neste aparelho</small></span>
+  <span class="profile-item-text"><strong>Sair da minha conta</strong><small>Encerrar sua sessão</small></span>
   <span class="profile-arrow" aria-hidden="true">→</span></button>`;
  const deleteItem=`<button type="button" class="profile-item danger" aria-expanded="false" aria-controls="profileDeleteForm" onclick="toggleProfileSection('profileDeleteForm',this)">
   <span class="profile-item-icon">${icons.trash}</span>
@@ -767,8 +771,8 @@ function renderBook(origem,ev){
  <label>WhatsApp</label><input id="cphone" placeholder="(41) 99999-9999" inputmode="tel" autocomplete="tel" value="${esc(prof.phone||'')}">
  <label>Data de nascimento (opcional 🎂)</label><input id="cbirth" type="date" autocomplete="bday" value="${esc(prof.birthday||'')}">
  <h2>Cupom ou vale-presente</h2>
- <div class="grid2"><span><label>Cupom de desconto</label><input id="couponCode" placeholder="Ex.: BELLA10" autocomplete="off" style="text-transform:uppercase"></span>
- <span><label>Vale-presente</label><input id="voucherCode" placeholder="Ex.: VALE-XXXXXX" autocomplete="off" style="text-transform:uppercase"></span></div>
+ <div class="grid2"><span><label>Cupom de desconto</label><input id="couponCode" placeholder="Ex.: BELLA100" autocomplete="off" style="text-transform:uppercase"></span>
+ <span><label>Vale-presente</label><input id="voucherCode" placeholder="Ex.: VALE-XXXXXXXXXX" autocomplete="off" style="text-transform:uppercase"></span></div>
  <button class="btn ghost" type="button" id="discountBtn" onclick="checkDiscount(this)">Aplicar e ver o valor</button>
  <p id="discountBox"></p>
  <details class="fold waitlist-fold"><summary>◷ Não achou um horário bom? Entre na fila de espera</summary>
@@ -829,7 +833,7 @@ async function checkDiscount(btn){
  if(!r.ok){box.innerHTML='';toastAviso(d.error||'Código inválido.','erro');$('err').textContent=d.error||'';return;}
  $('err').textContent='';
  box.innerHTML=d.discount_cents?`<span class="discount-line">De <s>${money(d.original_price_cents)}</s> por <b data-roll="money" data-from="${d.original_price_cents}" data-value="${d.final_cents}">${money(d.final_cents)}</b>
-  <span class="muted">(desconto de ${money(d.discount_cents)}${d.voucher_balance_after!=null&&d.voucher_cents?` · sobra ${money(d.voucher_balance_after)} no vale`:''})</span></span>`
+  <span class="muted">(desconto de ${money(d.discount_cents)})</span></span>`
   :'<span class="muted">Digite um cupom ou vale-presente para aplicar.</span>';
  animarNumeros(box);destacarMudanca(box.querySelector('.discount-line'));}
 async function joinWaitlist(){

@@ -54,6 +54,9 @@ async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content
  if(!r.ok){const e=new Error(d.error||'Erro');e.status=r.status;throw e;}return d;}
 function sairParaLogin(){try{sessionStorage.removeItem('ba_token');localStorage.removeItem('ba_token');}catch{}
  location.replace('auth.html');}
+/* sair revoga a sessão no servidor antes de ir para o login */
+async function sair(){try{await api('/api/auth/logout',{method:'POST',body:'{}'});}catch{}
+ sairParaLogin();}
 async function load(keepTab){
  if(!token){sairParaLogin();return;}
  try{me=await api('/api/auth/me');salons=await api('/api/salons/mine');
@@ -300,7 +303,7 @@ function agendaHtml(){
  <label>Profissional</label><select id="mprof"><option value="">Qualquer uma</option>${salon.professionals.filter(p=>p.active).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
  <div class="grid2"><span><label>Data</label><input type="date" id="mdate" value="${todayIso()}"></span>
  <span><label>Horário</label><input type="time" id="mtime" value="09:00"></span></div>
- <div class="grid2"><span><label>Cupom (opcional)</label><input id="mcoupon" placeholder="BELLA10" style="text-transform:uppercase"></span>
+ <div class="grid2"><span><label>Cupom (opcional)</label><input id="mcoupon" placeholder="BELLA100" style="text-transform:uppercase"></span>
  <span><label>Vale-presente (opcional)</label><input id="mvoucher" placeholder="VALE-XXXXXX" style="text-transform:uppercase"></span></div>
  <button class="btn" onclick="manualBook()">Agendar</button><p class="err" id="merr"></p></details>`;}
 function tableHtml(rows){
@@ -565,7 +568,7 @@ function couponsHtml(){const list=panel.coupons||[];const c=editingCoupon?list.f
  <button class="btn small ghost" onclick="pedirConfirmacao('Excluir este cupom?','Ele para de funcionar para as clientes.','Excluir cupom',()=>delCoupon(${x.id}))">Excluir</button></p>`).join('')
  ||'<p class="muted">Nenhum cupom ainda. Crie o primeiro aqui embaixo.</p>'}
  <h3>${c?'Editar cupom':'Novo cupom'}</h3>
- <div class="grid2"><span><label>Código</label><input id="cpcode" value="${c?esc(c.code):''}" placeholder="Ex.: BELLA10 (vazio gera um)" style="text-transform:uppercase"></span>
+ <div class="grid2"><span><label>Código</label><input id="cpcode" value="${c?esc(c.code):''}" placeholder="Ex.: BELLA100, mín. 8 (vazio gera um)" style="text-transform:uppercase"></span>
  <span><label>Tipo</label><select id="cpkind"><option value="percent" ${c&&c.kind==='percent'?'selected':''}>Porcentagem (%)</option>
  <option value="fixed" ${c&&c.kind==='fixed'?'selected':''}>Valor em R$</option></select></span></div>
  <div class="grid2"><span><label>Desconto</label><input id="cpvalue" type="number" step="0.01" value="${c?(c.kind==='percent'?c.value:c.value/100):''}" placeholder="10"></span>
@@ -601,7 +604,7 @@ function vouchersHtml(){const list=panel.gift_vouchers||[];const v=editingVouche
  ||'<p class="muted">Nenhum vale-presente ainda. Crie o primeiro aqui embaixo.</p>'}
  <h3>${v?'Editar vale':'Novo vale-presente'}</h3>
  ${v?'':`<div class="grid2"><span><label>Valor (R$)</label><input id="gvamount" type="number" step="0.01" placeholder="100,00"></span>
- <span><label>Código</label><input id="gvcode" placeholder="Vazio gera um código" style="text-transform:uppercase"></span></div>`}
+ <span><label>Código</label><input id="gvcode" placeholder="Mín. 8 caracteres, ou vazio gera um" style="text-transform:uppercase"></span></div>`}
  <div class="grid2"><span><label>Para quem</label><input id="gvto" value="${v?esc(v.recipient_name):''}" placeholder="Nome de quem ganhou"></span>
  <span><label>Quem comprou</label><input id="gvfrom" value="${v?esc(v.buyer_name):''}" placeholder="Nome de quem pagou"></span></div>
  <label>Validade (opcional)</label><input id="gvexp" type="date" value="${v?esc(v.expires_date||''):''}">
@@ -700,7 +703,7 @@ function perfilHtml(){
   `${esc(me.email)}${me.role==='admin'?' · administrador':''}`,`
  <p class="muted">${esc(me.email)}${me.role==='admin'?' · administrador':''}</p>
  <p class="muted"><a href="termos.html" target="_blank" rel="noopener">Termos de uso</a> · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
- <button class="btn ghost" onclick="sessionStorage.removeItem('ba_token');localStorage.removeItem('ba_token');location.href='auth.html'">Sair</button>`,
+ <button class="btn ghost" onclick="sair()">Sair</button>`,
   false,'perfil');}
 async function createSalon(){try{await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});
  salon=null;tab='inicio';await load(true);}catch(e){$('err').textContent=e.message;}}
