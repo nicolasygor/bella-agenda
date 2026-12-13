@@ -1,36 +1,31 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agendar</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura: pétalas caem suave e somem revelando a página.
-     Curta, toque/tecla pula, quem já entrou e quem prefere menos
-     movimento nem vê. O salão carrega atrás, sem esperar por ela. -->
+<!-- tela de abertura bem animada: círculo expande da logo, letras
+     sobem em sequência e um brilho passa revelando a página. Curta,
+     toque/tecla pula, quem já entrou e quem prefere menos movimento
+     nem vê. O salão carrega atrás, sem esperar por ela. -->
 <div class="abertura" id="abertura" aria-hidden="true">
-<div class="abertura-petalas">
-<span class="abertura-petala" style="--x:4%;--s:20px;--d:-.15s;--dur:2.1s;--deriva:34px;--giro:215deg;--o:.78"></span>
-<span class="abertura-petala" style="--x:11%;--s:30px;--d:-.72s;--dur:2.3s;--deriva:-28px;--giro:-285deg;--o:.92"></span>
-<span class="abertura-petala" style="--x:18%;--s:16px;--d:-.38s;--dur:2s;--deriva:24px;--giro:180deg;--o:.66"></span>
-<span class="abertura-petala" style="--x:26%;--s:25px;--d:-.95s;--dur:2.25s;--deriva:-38px;--giro:330deg;--o:.88"></span>
-<span class="abertura-petala" style="--x:34%;--s:18px;--d:-.2s;--dur:2.05s;--deriva:30px;--giro:-240deg;--o:.72"></span>
-<span class="abertura-petala" style="--x:42%;--s:32px;--d:-.62s;--dur:2.35s;--deriva:-24px;--giro:300deg;--o:.95"></span>
-<span class="abertura-petala" style="--x:49%;--s:15px;--d:-.08s;--dur:1.95s;--deriva:20px;--giro:-170deg;--o:.62"></span>
-<span class="abertura-petala" style="--x:57%;--s:27px;--d:-.86s;--dur:2.2s;--deriva:-34px;--giro:-320deg;--o:.9"></span>
-<span class="abertura-petala" style="--x:65%;--s:19px;--d:-.45s;--dur:2.08s;--deriva:28px;--giro:225deg;--o:.74"></span>
-<span class="abertura-petala" style="--x:72%;--s:33px;--d:-.28s;--dur:2.32s;--deriva:-30px;--giro:-295deg;--o:.94"></span>
-<span class="abertura-petala" style="--x:80%;--s:17px;--d:-1.02s;--dur:2.02s;--deriva:36px;--giro:205deg;--o:.68"></span>
-<span class="abertura-petala" style="--x:88%;--s:26px;--d:-.55s;--dur:2.18s;--deriva:-26px;--giro:275deg;--o:.86"></span>
-<span class="abertura-petala" style="--x:95%;--s:20px;--d:-.18s;--dur:2.12s;--deriva:-20px;--giro:-230deg;--o:.76"></span>
-<span class="abertura-petala" style="--x:8%;--s:14px;--d:-1.12s;--dur:1.98s;--deriva:22px;--giro:190deg;--o:.58"></span>
-<span class="abertura-petala" style="--x:31%;--s:13px;--d:-.78s;--dur:1.96s;--deriva:-20px;--giro:-175deg;--o:.55"></span>
-<span class="abertura-petala" style="--x:53%;--s:14px;--d:-1.18s;--dur:2s;--deriva:24px;--giro:210deg;--o:.6"></span>
-<span class="abertura-petala" style="--x:76%;--s:15px;--d:-.7s;--dur:1.98s;--deriva:-22px;--giro:-185deg;--o:.58"></span>
-<span class="abertura-petala" style="--x:91%;--s:14px;--d:-.92s;--dur:1.94s;--deriva:-16px;--giro:165deg;--o:.55"></span>
-</div>
+<div class="abertura-circulo"></div>
+<span class="abertura-faisca" style="--x:14%;--y:20%;--s:9px;--d:0.55s"></span>
+<span class="abertura-faisca" style="--x:24%;--y:72%;--s:7px;--d:0.95s"></span>
+<span class="abertura-faisca" style="--x:34%;--y:14%;--s:6px;--d:0.75s"></span>
+<span class="abertura-faisca" style="--x:68%;--y:16%;--s:8px;--d:0.65s"></span>
+<span class="abertura-faisca" style="--x:82%;--y:30%;--s:10px;--d:0.85s"></span>
+<span class="abertura-faisca" style="--x:88%;--y:68%;--s:7px;--d:1.05s"></span>
+<span class="abertura-faisca" style="--x:72%;--y:82%;--s:6px;--d:1.15s"></span>
+<span class="abertura-faisca" style="--x:18%;--y:46%;--s:6px;--d:1.0s"></span>
+<span class="abertura-faisca" style="--x:50%;--y:10%;--s:7px;--d:0.9s"></span>
+<span class="abertura-faisca" style="--x:58%;--y:88%;--s:8px;--d:1.2s"></span>
 <div class="abertura-centro">
-<div class="abertura-nome">✿ BELLA AGENDA</div>
+<div class="abertura-logo">✿<span class="abertura-anel" style="--d:.12s"></span><span class="abertura-anel" style="--d:.38s"></span></div>
+<div class="abertura-nome"><span class="abertura-letra" style="--i:0">B</span><span class="abertura-letra" style="--i:1">E</span><span class="abertura-letra" style="--i:2">L</span><span class="abertura-letra" style="--i:3">L</span><span class="abertura-letra" style="--i:4">A</span><span class="abertura-letra espaco" style="--i:5"> </span><span class="abertura-letra" style="--i:6">A</span><span class="abertura-letra" style="--i:7">G</span><span class="abertura-letra" style="--i:8">E</span><span class="abertura-letra" style="--i:9">N</span><span class="abertura-letra" style="--i:10">D</span><span class="abertura-letra" style="--i:11">A</span></div>
 <div class="abertura-sub">beleza que te conecta</div>
-</div></div>
+</div>
+<div class="abertura-brilho"></div>
+</div>
 <script>
 /* abertura sem atrasar ninguém: cliente logada, dona logada nesta
    aba, retorno do Google ou menos movimento = nem mostra. Senão,
-   some sozinha em 1,9s (o CSS já termina invisível) e toque/tecla
+   some sozinha em 2,1s (o CSS já termina invisível) e toque/tecla
    pula na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
@@ -52,7 +47,7 @@
   if(!tela.isConnected)return;
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
- setTimeout(function(){tela.remove();},2000);
+ setTimeout(function(){tela.remove();},2200);
 })();
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>

@@ -591,70 +591,106 @@ body.modal-aberto{overflow:hidden}
 .entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
 .welcome-modal .entry-art{margin-top:2px}
 .welcome-modal .entry-art svg{width:min(250px,72vw);max-height:24dvh}
-/* ---------- tela de abertura: pétalas caindo ----------
-   Pétalas rosadas descem balançando e girando devagar, somem no
-   caminho e o fundo clareia revelando a página que já carregou atrás.
-   Curta (1,9s), toque ou tecla pula na hora, e mesmo sem JavaScript
-   ela termina invisível e sem pegar toque — nunca trava a página.
-   Quem já está logada nem vê (o script da página tira antes), e quem
-   prefere menos movimento também não. */
+/* ---------- tela de abertura: bem animada ----------
+   Círculo rosado expande a partir da logo sobre o fundo vinho,
+   as letras de BELLA AGENDA sobem em sequência com molinha,
+   um brilho atravessa a tela e tudo some revelando a página que
+   já carregou atrás. Curta (2,1s), toque ou tecla pula na hora, e
+   mesmo sem JavaScript ela termina invisível e sem pegar toque —
+   nunca trava a página. Quem já está logada nem vê (o script da
+   página tira antes), e quem prefere menos movimento também não. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;
- background:radial-gradient(90% 70% at 50% 42%,#f7d9dc 0%,#fdf0e9 55%,var(--creme) 100%);
- animation:aberturaTela 1.9s var(--ease) both}
-.abertura::before{content:"";position:absolute;left:50%;top:50%;
- width:min(78vw,340px);height:min(64dvh,520px);
+ background:radial-gradient(90% 70% at 50% 42%,#93334a 0%,var(--vinho) 48%,var(--vinho-escuro) 100%);
+ animation:aberturaTela 2.1s var(--ease) both}
+.abertura-circulo{position:absolute;left:50%;top:50%;width:145vmax;height:145vmax;
+ border-radius:50%;pointer-events:none;will-change:transform,opacity;
+ background:radial-gradient(circle at 50% 42%,#fff8f0 0%,#fdf0e9 34%,var(--rosa) 62%,#eec3c9 100%);
+ transform:translate(-50%,-50%) scale(0);
+ animation:aberturaCirculo 2.1s var(--ease) both}
+.abertura::before{content:"";position:absolute;left:50%;top:50%;z-index:1;
+ width:min(78vw,340px);height:min(64dvh,520px);pointer-events:none;
  transform:translate(-50%,-54%);border-radius:999px 999px var(--r-xl) var(--r-xl);
- background:linear-gradient(180deg,rgba(247,217,220,.85),rgba(253,240,233,.55));
- box-shadow:inset 0 0 0 2px rgba(227,183,189,.55);
- animation:aberturaArco 1.9s var(--ease) both}
-.abertura-petalas{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.abertura-petala{position:absolute;top:-14vh;left:var(--x);display:block;
- width:var(--s);height:calc(var(--s)*1.48);opacity:0;
- border-radius:92% 7% 92% 7%;
- background:linear-gradient(145deg,rgba(255,248,240,.97),rgba(243,205,210,.92) 52%,rgba(211,139,153,.78));
- box-shadow:inset 2px 2px 5px rgba(255,255,255,.75),
-  inset -3px -4px 7px rgba(147,51,74,.16),0 8px 18px rgba(122,36,54,.10);
- transform-origin:50% 82%;will-change:transform,opacity;
- animation:aberturaPetalaCai var(--dur) cubic-bezier(.37,0,.63,1) var(--d) both}
-.abertura-petala::after{content:"";position:absolute;left:50%;top:11%;
- width:1px;height:78%;border-radius:999px;opacity:.42;
- background:linear-gradient(180deg,transparent,rgba(147,51,74,.55),transparent);
- transform:rotate(39deg);transform-origin:top}
-.abertura-petala:nth-child(3n){background:linear-gradient(145deg,rgba(253,240,233,.96),rgba(238,195,201,.94) 55%,rgba(190,105,124,.76))}
-.abertura-petala:nth-child(4n){background:linear-gradient(145deg,rgba(255,251,244,.97),rgba(247,217,220,.9) 58%,rgba(227,183,189,.72))}
-.abertura-petala:nth-child(5n){filter:blur(.45px)}
-.abertura-centro{position:relative;z-index:2;text-align:center;padding:20px}
-.abertura-nome{font-size:17px;letter-spacing:.35em;color:#6d1f2c;
- text-shadow:0 2px 18px rgba(255,248,240,.9);
- animation:aberturaNome 1.9s var(--ease) both}
-.abertura-sub{margin-top:8px;font-family:system-ui,sans-serif;font-size:10px;
- letter-spacing:.28em;text-transform:uppercase;color:#a06a5a;
- animation:aberturaNome 1.9s var(--ease) both}
+ background:linear-gradient(180deg,rgba(255,248,240,.38),rgba(253,240,233,.10));
+ box-shadow:inset 0 0 0 2px rgba(147,51,74,.20),0 24px 60px rgba(92,26,38,.12);
+ animation:aberturaArco 2.1s var(--ease) both}
+.abertura-faisca{position:absolute;z-index:2;left:var(--x);top:var(--y);
+ width:var(--s,8px);height:var(--s,8px);pointer-events:none;opacity:0;
+ background:linear-gradient(145deg,#fff8f0,#f3cdd2);
+ clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);
+ filter:drop-shadow(0 0 7px rgba(255,248,240,.95));
+ animation:aberturaFaisca 1.05s var(--ease) var(--d) both}
+.abertura-centro{position:relative;z-index:3;text-align:center;padding:20px;
+ animation:aberturaCentro 2.1s var(--ease) both}
+.abertura-logo{position:relative;width:92px;height:92px;margin:0 auto 24px;
+ display:flex;align-items:center;justify-content:center;border-radius:50%;
+ background:linear-gradient(145deg,#93334a,var(--vinho-escuro));color:#fdf0e9;
+ font-size:45px;line-height:1;
+ box-shadow:0 18px 42px rgba(92,26,38,.35),inset 0 2px 0 rgba(255,248,240,.45),
+  inset 0 -8px 18px rgba(0,0,0,.18);
+ animation:aberturaLogo .72s var(--ease-elastico) both}
+.abertura-anel{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ border:2px solid rgba(247,217,220,.85);
+ animation:aberturaAnel 1.25s cubic-bezier(.22,1,.36,1) var(--d) both}
+.abertura-nome{display:flex;justify-content:center;align-items:baseline;
+ font-size:clamp(25px,7.4vw,36px);letter-spacing:.16em;color:var(--vinho-escuro);
+ text-shadow:0 2px 18px rgba(255,248,240,.9)}
+.abertura-letra{display:inline-block;opacity:0;will-change:transform,opacity;
+ animation:aberturaLetra .58s var(--ease-elastico) calc(.45s + var(--i)*45ms) both}
+.abertura-letra.espaco{width:.48em}
+.abertura-sub{margin-top:10px;font-family:system-ui,sans-serif;font-size:10px;
+ letter-spacing:.30em;text-transform:uppercase;color:#a06a5a;
+ animation:aberturaSub 2.1s var(--ease) both}
+.abertura-brilho{position:absolute;inset:-22%;z-index:4;pointer-events:none;opacity:0;
+ background:linear-gradient(115deg,transparent 41%,rgba(255,248,240,0) 45%,
+  rgba(255,255,255,.78) 50%,rgba(247,217,220,.38) 55%,transparent 63%);
+ transform:translateX(-125%);will-change:transform,opacity;
+ animation:aberturaBrilho 2.1s ease-in-out both}
 .abertura.saindo{animation:aberturaSai .22s var(--ease) both}
 @keyframes aberturaTela{
- 0%,62%{opacity:1;visibility:visible}
+ 0%,84%{opacity:1;visibility:visible}
  100%{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaSai{
  to{opacity:0;visibility:hidden;pointer-events:none}}
+@keyframes aberturaCirculo{
+ 0%{opacity:1;transform:translate(-50%,-50%) scale(0)}
+ 14%{transform:translate(-50%,-50%) scale(.10)}
+ 50%,84%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+ 100%{opacity:1;transform:translate(-50%,-50%) scale(1.07)}}
 @keyframes aberturaArco{
- 0%{opacity:0;transform:translate(-50%,-54%) scale(.97)}
- 18%,58%{opacity:1;transform:translate(-50%,-54%) scale(1)}
- 100%{opacity:0;transform:translate(-50%,-54%) scale(1.05)}}
-@keyframes aberturaPetalaCai{
- 0%{opacity:0;transform:translate3d(0,-8vh,0) rotate(-18deg)}
- 12%{opacity:var(--o)}
- 36%{transform:translate3d(calc(var(--deriva)*-.48),31vh,0)
-  rotate(calc(var(--giro)*.34))}
- 63%{opacity:var(--o);
-  transform:translate3d(var(--deriva),67vh,0) rotate(calc(var(--giro)*.72))}
- 86%{opacity:calc(var(--o)*.48)}
- 100%{opacity:0;
-  transform:translate3d(calc(var(--deriva)*.52),118vh,0) rotate(var(--giro))}}
-@keyframes aberturaNome{
- 0%{opacity:0;transform:translateY(12px)}
- 22%,64%{opacity:1;transform:none}
- 100%{opacity:0;transform:translateY(-8px)}}
+ 0%,26%{opacity:0;transform:translate(-50%,-54%) scale(.95)}
+ 52%,84%{opacity:1;transform:translate(-50%,-54%) scale(1)}
+ 100%{opacity:0;transform:translate(-50%,-54%) scale(1.04)}}
+@keyframes aberturaLogo{
+ 0%{opacity:0;transform:scale(.35) rotate(-16deg)}
+ 58%{opacity:1;transform:scale(1.10) rotate(4deg)}
+ 80%{transform:scale(.96) rotate(-2deg)}
+ 100%{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes aberturaAnel{
+ 0%{opacity:.85;transform:scale(.72)}
+ 100%{opacity:0;transform:scale(2.35)}}
+@keyframes aberturaLetra{
+ 0%{opacity:0;transform:translateY(36px) rotate(7deg) scale(.78)}
+ 58%{opacity:1;transform:translateY(-5px) rotate(-2deg) scale(1.06)}
+ 80%{transform:translateY(2px) scale(.99)}
+ 100%{opacity:1;transform:none}}
+@keyframes aberturaSub{
+ 0%,54%{opacity:0;transform:translateY(12px)}
+ 70%,86%{opacity:1;transform:none}
+ 100%{opacity:0;transform:translateY(-6px)}}
+@keyframes aberturaFaisca{
+ 0%{opacity:0;transform:scale(0) rotate(0)}
+ 38%{opacity:1;transform:scale(1.45) rotate(70deg)}
+ 68%{opacity:.9;transform:scale(.9) rotate(125deg)}
+ 100%{opacity:0;transform:scale(0) rotate(180deg)}}
+@keyframes aberturaBrilho{
+ 0%,50%{opacity:0;transform:translateX(-125%)}
+ 58%{opacity:1}
+ 84%{opacity:1;transform:translateX(125%)}
+ 100%{opacity:0;transform:translateX(125%)}}
+@keyframes aberturaCentro{
+ 0%,84%{opacity:1;transform:none}
+ 100%{opacity:0;transform:translateY(-10px) scale(1.045)}}
 @media (prefers-reduced-motion:reduce){
  .abertura{display:none!important}
 }

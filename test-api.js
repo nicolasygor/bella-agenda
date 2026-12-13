@@ -482,26 +482,39 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const authCli=paginas['auth.html'];
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
-  // tela de abertura (dona e cliente): pétalas caem balançando,
-  // giram devagar e somem revelando a página em 1,9s; toque ou
-  // tecla pula sem acionar o que está atrás; quem já entrou, retorno
-  // do Google e menos movimento nem veem; sem JS termina invisível
-  // e sem pegar toque, então nunca trava a página
+  // tela de abertura bem animada (dona e cliente): círculo expande
+  // da logo sobre o vinho, letras de BELLA AGENDA sobem em sequência
+  // com molinha, brilho atravessa e revela a página em 2,1s; toque
+  // ou tecla pula sem acionar o que está atrás; quem já entrou,
+  // retorno do Google e menos movimento nem veem; sem JS termina
+  // invisível e sem pegar toque, então nunca trava a página
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 1.9s')
-   &&cssCli.includes('@keyframes aberturaPetalaCai')
-   &&cssCli.includes('translate3d(calc(var(--deriva)*-.48),31vh,0)')
-   &&cssCli.includes('translate3d(var(--deriva),67vh,0)')
-   &&cssCli.includes('translate3d(calc(var(--deriva)*.52),118vh,0) rotate(var(--giro))')
-   &&cssCli.includes('border-radius:92% 7% 92% 7%')
+   &&cssCli.includes('animation:aberturaTela 2.1s')
+   &&cssCli.includes('@keyframes aberturaCirculo')
+   &&cssCli.includes('transform:translate(-50%,-50%) scale(0)')
+   &&cssCli.includes('50%,84%{opacity:1;transform:translate(-50%,-50%) scale(1)}')
+   &&cssCli.includes('@keyframes aberturaLetra')
+   &&cssCli.includes('animation:aberturaLetra .58s var(--ease-elastico) calc(.45s + var(--i)*45ms) both')
+   &&cssCli.includes('@keyframes aberturaBrilho')
+   &&cssCli.includes('transform:translateX(-125%)')
+   &&cssCli.includes('84%{opacity:1;transform:translateX(125%)}')
+   &&cssCli.includes('@keyframes aberturaLogo')
+   &&cssCli.includes('@keyframes aberturaAnel')
+   &&cssCli.includes('@keyframes aberturaFaisca')
+   &&!cssCli.includes('@keyframes aberturaPetalaCai')
    &&!cssCli.includes('@keyframes aberturaRespira')
    &&cssCli.includes('100%{opacity:0;visibility:hidden;pointer-events:none}')
    &&cssCli.includes('.abertura{display:none!important}'),
-   'opening petals fall, sway, fade and reveal page, reduced-motion off');
+   'animated opening: expanding circle, rising letters, shine sweep, reduced-motion off');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
-   &&authCli.includes('abertura-petalas')&&salaoCli.includes('abertura-petalas')
-   &&(authCli.match(/class="abertura-petala"/g)||[]).length===18
-   &&(salaoCli.match(/class="abertura-petala"/g)||[]).length===18
+   &&authCli.includes('abertura-circulo')&&salaoCli.includes('abertura-circulo')
+   &&authCli.includes('abertura-brilho')&&salaoCli.includes('abertura-brilho')
+   &&(authCli.match(/class="abertura-letra/g)||[]).length===12
+   &&(salaoCli.match(/class="abertura-letra/g)||[]).length===12
+   &&authCli.includes('style="--i:0">B</span>')&&salaoCli.includes('style="--i:11">A</span>')
+   &&(authCli.match(/class="abertura-faisca"/g)||[]).length===10
+   &&(salaoCli.match(/class="abertura-faisca"/g)||[]).length===10
+   &&!authCli.includes('abertura-petala')&&!salaoCli.includes('abertura-petala')
    &&!authCli.includes('abertura-flor')&&!salaoCli.includes('abertura-flor')
    &&authCli.includes("valido(sessionStorage.getItem('ba_token'),false)")
    &&salaoCli.includes("valido(localStorage.getItem('ba_client_token'),true)")
@@ -510,8 +523,8 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&authCli.includes("addEventListener('pointerdown',sair)")
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")&&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},2000);')&&salaoCli.includes('},2000);'),
-   'opening on owner+client, skipped when logged in/google/reduced, tap/key skips');
+   &&authCli.includes('},2200);')&&salaoCli.includes('},2200);'),
+   'animated opening on owner+client, skipped when logged in/google/reduced, tap/key skips');
   ok(authCli.includes('Continuar com Google')&&salaoCli.includes('Continuar com Google')
    &&authCli.includes('/api/auth/opcoes')&&salaoCli.includes('/api/auth/opcoes')
    &&authCli.includes('id="btnGoogle"')&&authCli.includes('hidden')
