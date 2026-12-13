@@ -48,7 +48,7 @@
 </script>
 <div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando o salão…</span><div class="skel skel-head"></div><div class="skel-cats"><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span><span class="skel skel-cat"></span></div><div class="skel skel-line curta"></div><div class="skel-cards"><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-line curta"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
 <div id="sideActions"></div>
-<nav class="nav" id="bottomNav" aria-label="Navegação">
+<nav class="nav" id="bottomNav" aria-label="Navegação" hidden>
 <button data-tab="inicio" class="on" onclick="goTab('inicio')"><span class="nic">⌂</span>Início</button>
 <button data-tab="servicos" onclick="goTab('servicos')"><span class="nic">▦</span>Serviços</button>
 <button data-tab="agendamentos" onclick="goTab('agendamentos')"><span class="nic">◷</span>Agendamentos</button>
@@ -96,7 +96,12 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);
+async function load(){let r;
+ try{r=await fetch('/api/public/s/'+slug);}
+ catch(e){$('app').removeAttribute('aria-busy');
+  $('app').innerHTML=`<div class="screen"><div class="panel" role="alert"><h1 style="font-size:26px">Sem conexão agora</h1>
+  <p class="muted">Não consegui carregar a página do salão. Confira sua internet e tente de novo.</p>
+  <button class="btn" onclick="location.reload()">Tentar de novo</button></div></div>`;return;}
  if(!r.ok){const d=await r.json().catch(()=>({}));
   /* salão bloqueado pelo administrador: página não abre, aviso claro,
      sem boas-vindas, sem ícones laterais e sem barra de navegação */
@@ -110,14 +115,14 @@ async function load(){const r=await fetch('/api/public/s/'+slug);
    <p class="muted">Tente de novo mais tarde. Se você já tem um horário marcado, o link do seu agendamento continua valendo para ver ou cancelar.</p></div></div>`;
    return;}
   $('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}
- salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();
+ salon=await r.json();document.title=salon.name;$('bottomNav').hidden=false;showSideActions();showHome();maybeWelcome();
  if(googleErro)setTimeout(()=>toastAviso(googleErro==='cancelado'
   ?'Entrada com Google cancelada.'
   :googleErro==='aceite'
   ?'Marque o aceite dos Termos e da Privacidade para continuar com o Google.'
   :'Não foi possível entrar com o Google. Tente de novo ou use e-mail e senha.','erro'),450);}
 function waNumber(){const d=String(salon.phone||'').replace(/\D/g,'');
- if(d.length<10)return '';return d.startsWith('55')?d:'55'+d;}
+ if(d.length<10)return '';return d.startsWith('55')&&d.length>=12?d:'55'+d;}
 /* Ícones flutuantes na lateral direita (local, WhatsApp e Instagram),
    um em cima do outro, acompanhando a tela acima da barra de baixo.
    Cada ícone só aparece se o dado estiver cadastrado no salão. */
@@ -298,7 +303,7 @@ function openWelcome(){
  <button class="btn ghost entry-btn" onclick="welcomeForm('criar',this,event)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar conta${ultimo==='criar'?'<span class="last-tag">Último usado</span>':''}</button>
  <button class="entry-skip" onclick="dismissWelcome()">Ver sem entrar →</button>
  </div>
- <label class="legal-check" id="wAceiteGoogleBox" for="wAceiteGoogle" hidden><input id="wAceiteGoogle" type="checkbox"><span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Preciso marcar para continuar com o Google, porque ele pode criar minha conta.</span></label>
+ <label class="legal-check" id="wAceiteGoogleBox" for="wAceiteGoogle" ${googleEnabled?'':'hidden'}><input id="wAceiteGoogle" type="checkbox"><span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>. Preciso marcar para continuar com o Google, porque ele pode criar minha conta.</span></label>
  <p class="entry-legal">Dá para agendar sem conta também; no agendamento o aceite aparece de novo.</p>
  </div>
  <div class="entry-view" id="wForm" hidden>
@@ -358,8 +363,10 @@ async function welcomeSubmit(){
  const btn=$('wGo');btn.disabled=true;btn.textContent='Aguarde…';
  const body={email:$('wEmail').value,password:$('wPass').value};
  if(welcomeModeAtual==='criar'){body.name=$('wName').value;body.phone=$('wPhone').value;body.birthday=$('wBirth').value;body.aceite_termos=$('wAceiteConta').checked;}
- const r=await fetch('/api/cliente/'+(welcomeModeAtual==='criar'?'cadastro':'entrar'),
-  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let r;try{r=await fetch('/api/cliente/'+(welcomeModeAtual==='criar'?'cadastro':'entrar'),
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
+ catch(e){btn.disabled=false;btn.textContent=welcomeModeAtual==='criar'?'Criar conta':'Entrar';
+  $('wErr').textContent='Sem conexão agora. Tente de novo.';return;}
  const d=await r.json().catch(()=>({}));
  btn.disabled=false;btn.textContent=welcomeModeAtual==='criar'?'Criar conta':'Entrar';
  if(!r.ok){$('wErr').textContent=d.error||'Não foi possível continuar.';return;}
@@ -381,9 +388,10 @@ async function clientLogout(){
 async function deleteCustomerAccount(){
  if(!await confirmarAviso({titulo:'Apagar sua conta?',mensagem:'Somem seu e-mail, senha e dados pessoais dos agendamentos antigos. Isso não tem volta.',acao:'Apagar minha conta'}))return;
  const pass=$('delPass')?$('delPass').value:'';
- const r=await fetch('/api/cliente/eu',{method:'DELETE',
+ let r;try{r=await fetch('/api/cliente/eu',{method:'DELETE',
   headers:{'Content-Type':'application/json',Authorization:'Bearer '+clientToken()},
-  body:JSON.stringify({password:pass})});
+  body:JSON.stringify({password:pass})});}
+ catch(e){toastAviso('Sem conexão agora. Tente de novo.','erro');return;}
  const d=await r.json().catch(()=>({}));
  if(!r.ok){toastAviso(d.error||'Não foi possível apagar.','erro');return;}
  localStorage.removeItem('ba_client_token');customer=null;customerAppts=[];
@@ -425,9 +433,11 @@ function showMyAppts(){
 }
 function openPasted(){
  const v=$('pasteLink').value.trim();
- const m=v.match(/id=(\d+)[^#]*[?&]t=([a-f0-9]+)/i);
- if(!m){$('pasteErr').textContent='Não reconheci esse link. Cole o link completo do agendamento.';return;}
- location.href=`meu-agendamento.html?id=${m[1]}&t=${m[2]}`;
+ const qs=new URLSearchParams(v.includes('?')?v.slice(v.indexOf('?')+1):v);
+ const pid=qs.get('id'),ptok=qs.get('t');
+ if(!/^\d+$/.test(pid||'')||!/^[a-f0-9]+$/i.test(ptok||'')){
+  $('pasteErr').textContent='Não reconheci esse link. Cole o link completo do agendamento.';return;}
+ location.href=`meu-agendamento.html?id=${pid}&t=${encodeURIComponent(ptok)}`;
 }
 async function showProfile(){
  view='perfil';setTab('perfil');
@@ -583,9 +593,10 @@ function updateProfileHead(name){
 async function saveProfileUI(){
  const name=$('pname').value.trim(),phone=$('pphone').value.trim(),birthday=$('pbirth').value;
  saveProfile(name,phone,birthday);
- if(customer){const r=await fetch('/api/cliente/eu',{method:'PUT',
+ if(customer){let r;try{r=await fetch('/api/cliente/eu',{method:'PUT',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+clientToken()},
-   body:JSON.stringify({name,phone,birthday})});
+   body:JSON.stringify({name,phone,birthday})});}
+  catch(e){$('profOk').textContent='';toastAviso('Sem conexão agora. Tente de novo.','erro');return;}
   const d=await r.json().catch(()=>({}));
   if(!r.ok){$('profOk').textContent='';toastAviso(d.error||'Não foi possível salvar.','erro');return;}
   customer=d.customer;updateProfileHead(customer.name);
@@ -755,7 +766,8 @@ function renderLists(){
  depoisDaAbertura(observeItemVideos);
 }
 function days(){const out=[],names=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],months=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
- for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=d.toISOString().slice(0,10);
+ for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);
+ const iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  out.push({iso,dow:names[d.getDay()],day:d.getDate(),mon:months[d.getMonth()],open:salon.work_days.split(',').map(Number).includes(d.getDay())});}return out;}
 async function bookPackage(id,el,ev){const pk=(salon.packages||[]).find(x=>x.id===id);if(!pk)return;
  sel={...pk,isPackage:true};selProf=null;selTime='';
@@ -812,8 +824,15 @@ async function loadSlots(){
  const seq=++slotsSeq;
  box.setAttribute('aria-busy','true');
  box.innerHTML='<span class="sr-only">Carregando horários…</span>'+'<span class="skel skel-time"></span>'.repeat(8);
- const r=await fetch(`/api/public/s/${slug}/availability?${sel.isPackage?'package_id':'service_id'}=${sel.id}&date=${selDate}`+(selProf?`&professional_id=${selProf}`:''));
- const{slots}=await r.json().catch(()=>({slots:[]}));
+ let slots=[];
+ try{const r=await fetch(`/api/public/s/${slug}/availability?${sel.isPackage?'package_id':'service_id'}=${sel.id}&date=${selDate}`+(selProf?`&professional_id=${selProf}`:''));
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Não consegui carregar os horários.');
+  slots=Array.isArray(d.slots)?d.slots:[];}
+ catch(e){if(seq!==slotsSeq||!$('times'))return;
+  box.removeAttribute('aria-busy');
+  box.innerHTML=`<p class="muted">${esc(e.message||'Sem conexão agora.')}</p>
+   <button class="btn ghost" type="button" onclick="loadSlots()">Tentar de novo</button>`;return;}
  if(seq!==slotsSeq||!$('times'))return; /* escolha nova interrompe a antiga */
  box.removeAttribute('aria-busy');
  box.innerHTML=slots.map((t,i)=>`<button class="time ${t===selTime?'on':''}" style="--i:${i}" data-time="${t}" onclick="pickTime(this)">${t}</button>`).join('')||'<p class="muted">Nenhum horário livre nesse dia. Tente outra data.</p>';
@@ -839,9 +858,11 @@ async function checkDiscount(btn){
  const box=$('discountBox');
  if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.textContent='Conferindo…';}
  box.innerHTML='<span class="skel skel-line media" style="display:block"></span>';
- const r=await fetch(`/api/public/s/${slug}/validate-discount`,{method:'POST',headers:{'Content-Type':'application/json'},
+ let r;try{r=await fetch(`/api/public/s/${slug}/validate-discount`,{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,date:selDate,
-   coupon_code:$('couponCode').value,voucher_code:$('voucherCode').value})});
+   coupon_code:$('couponCode').value,voucher_code:$('voucherCode').value})});}
+ catch(e){if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent='Aplicar e ver o valor';}
+  box.innerHTML='';toastAviso('Sem conexão agora. Tente de novo.','erro');return;}
  const d=await r.json().catch(()=>({}));
  if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent='Aplicar e ver o valor';}
  if(!r.ok){box.innerHTML='';toastAviso(d.error||'Código inválido.','erro');$('err').textContent=d.error||'';return;}
@@ -858,9 +879,10 @@ async function joinWaitlist(){
  const name=$('cname').value.trim(),phone=$('cphone').value.trim();
  if(!name||phone.replace(/\D/g,'').length<8){$('err').textContent='Para entrar na fila, preencha seu nome e WhatsApp aqui em cima.';
   $('cname').scrollIntoView({behavior:'smooth',block:'center'});return;}
- const r=await fetch(`/api/public/s/${slug}/waitlist`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},
+ let r;try{r=await fetch(`/api/public/s/${slug}/waitlist`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},
   body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,
-   desired_date:selDate,preferred_time:$('waitTime')?$('waitTime').value:'',client_name:name,client_phone:phone,aceite_termos:$('aceiteAgendamento').checked})});
+   desired_date:selDate,preferred_time:$('waitTime')?$('waitTime').value:'',client_name:name,client_phone:phone,aceite_termos:$('aceiteAgendamento').checked})});}
+ catch(e){toastAviso('Sem conexão agora. Tente de novo.','erro');return;}
  const d=await r.json().catch(()=>({}));
  if(!r.ok){toastAviso(d.error||'Não foi possível entrar na fila.','erro');return;}
  saveProfile(name,phone,$('cbirth')?$('cbirth').value:'');
@@ -875,9 +897,11 @@ async function confirmBook(){
   $('aceiteAgendamento').scrollIntoView({behavior:'smooth',block:'center'});
   $('aceiteAgendamento').focus();return;}
  const btn=$('confirmBtn');btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='.6';btn.textContent='Confirmando…';
- const r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:'',coupon_code:$('couponCode')?$('couponCode').value:'',voucher_code:$('voucherCode')?$('voucherCode').value:'',aceite_termos:$('aceiteAgendamento').checked})});
+ let r;try{r=await fetch(`/api/public/s/${slug}/book`,{method:'POST',headers:{'Content-Type':'application/json',...(clientToken()?{Authorization:'Bearer '+clientToken()}:{})},body:JSON.stringify({service_id:sel.isPackage?null:sel.id,package_id:sel.isPackage?sel.id:null,professional_id:selProf,date:selDate,time:selTime,client_name:$('cname').value,client_phone:$('cphone').value,client_birthday:$('cbirth')?$('cbirth').value:'',coupon_code:$('couponCode')?$('couponCode').value:'',voucher_code:$('voucherCode')?$('voucherCode').value:'',aceite_termos:$('aceiteAgendamento').checked})});}
+ catch(e){btn.disabled=false;btn.removeAttribute('aria-busy');btn.style.opacity='';btn.textContent='Continuar ›';
+  $('err').textContent='Sem conexão agora. Confira sua internet e tente de novo.';return;}
  const d=await r.json().catch(()=>({}));
- if(!r.ok){btn.disabled=false;btn.style.opacity='';btn.textContent='Continuar ›';
+ if(!r.ok){btn.disabled=false;btn.removeAttribute('aria-busy');btn.style.opacity='';btn.textContent='Continuar ›';
   $('err').textContent=d.error||'Não foi possível agendar.';
   if(r.status===409){selTime='';loadSlots();}return;}
  view='done';setTab('agendamentos');
@@ -889,7 +913,7 @@ async function confirmBook(){
  const fullLink=location.origin+'/'+link;
  const waMsg=encodeURIComponent(`Olá! Aqui é ${getProfile().name||'cliente'}. Acabei de agendar ${d.service} no ${d.salon} para ${d.date.split('-').reverse().join('/')} às ${d.time}. Meu link de agendamento: ${fullLink}`);
  const salonPhone=String(d.salon_phone||salon.phone||'').replace(/\D/g,'');
- const waUrl=salonPhone?`https://wa.me/${salonPhone.startsWith('55')?salonPhone:'55'+salonPhone}?text=${waMsg}`:`https://api.whatsapp.com/send?text=${waMsg}`;
+ const waUrl=salonPhone?`https://wa.me/${salonPhone.startsWith('55')&&salonPhone.length>=12?salonPhone:'55'+salonPhone}?text=${waMsg}`:`https://api.whatsapp.com/send?text=${waMsg}`;
  $('app').innerHTML=`<div class="${classeTela(2)}">
  <div class="center"><div class="check"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg></div>
  <h1 class="rise" style="font-size:28px;--d:.25s">Seu horário está confirmado!</h1>

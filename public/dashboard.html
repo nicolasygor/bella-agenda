@@ -48,7 +48,8 @@ const rollInt=(key,n)=>`<span data-roll="int" data-roll-key="${key}" data-value=
 /* item novo ou mudado destaca uma vez depois de redesenhar */
 let destaquePendente=null;
 /* confirmação bonita, sem caixinha branca do navegador */
-async function pedirConfirmacao(titulo,mensagem,acao,fn){if(await confirmarAviso({titulo,mensagem,acao}))await fn();}
+async function pedirConfirmacao(titulo,mensagem,acao,fn){if(await confirmarAviso({titulo,mensagem,acao}))
+ try{await fn();}catch(e){toastAviso(e.message||'Não foi possível concluir.','erro');}}
 async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(d.error||'Erro');e.status=r.status;e.blocked=!!d.blocked;throw e;}return d;}
@@ -70,8 +71,17 @@ async function load(keepTab){
   if(!keepTab)tab=salon?'inicio':'perfil';
   render();
  }catch(e){/* sem login válido confirmado no servidor, painel não abre:
-   token de cliente, vencido ou adulterado é apagado e volta ao login */
-  sairParaLogin();}}
+   token de cliente, vencido ou adulterado é apagado e volta ao login.
+   Rede caída é outra coisa: mantém a sessão e oferece tentar de novo,
+   sem deslogar a dona por uma falha passageira. */
+  if(e.status===401||e.status===403){sairParaLogin();return;}
+  $('bottomNav').hidden=true;
+  $('app').removeAttribute('aria-busy');
+  $('app').innerHTML=`<div class="logo"><img class="logo-calendario" src="calendario-bella.svg" alt=""> BELLA AGENDA<small>MEU PAINEL</small></div>
+  <div class="panel" role="alert"><h2>Sem conexão agora</h2>
+  <p class="muted">Não consegui carregar seu painel. Confira sua internet e tente de novo — você continua logada.</p>
+  <button class="btn" onclick="load()">Tentar de novo</button>
+  <button class="btn ghost" onclick="sair()">Sair</button></div>`;}}
 function setTab(t){tab=t;render();window.scrollTo({top:0,behavior:'smooth'});}
 async function pickSalon(id,btn){salon=salons.find(s=>s.id===id);editingService=editingProf=editingCoupon=editingVoucher=null;
  if(salon&&salon.blocked&&(!me||me.role!=='admin')){panel=null;editingPackage=null;render();return;}
@@ -92,7 +102,7 @@ function bloqueadoHtml(){
  <button class="btn ghost" onclick="sair()">Sair</button></div>`;}
 function render(){
  const bloqueada=!!(salon&&salon.blocked&&me.role!=='admin');
- $('bottomNav').hidden=bloqueada;
+ $('bottomNav').hidden=bloqueada||!salon;
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  const switcher=salons.length>1?`<div class="salon-switch">${salons.map(s=>
   `<button class="chip ${salon&&s.id===salon.id?'on':''}" onclick="pickSalon(${s.id},this)">${s.blocked?'🔒 ':''}${esc(s.name)}</button>`).join('')}</div>`:'';
@@ -154,18 +164,20 @@ function linkInnerHtml(){const link=salonPublicLink();
  <p class="share-view"><a href="${esc(link)}" target="_blank" rel="noopener">Ver como cliente</a></p>`;}
 function linkHtml(){
  return `<div class="panel share-panel"><h2>Link do seu salão</h2>${linkInnerHtml()}</div>`;}
-function waBtn(a,kind,label){const phone=a.client_phone.replace(/\D/g,'');
+const waPhone=phone=>{const d=String(phone||'').replace(/\D/g,'');
+ return d.startsWith('55')&&d.length>=12?d:'55'+d;};
+function waBtn(a,kind,label){const phone=waPhone(a.client_phone);
  const when=a.date===todayIso()?'hoje':'amanhã';
  const msg=kind==='confirmation'
   ?`Olá ${a.client_name}! Aqui é do ${salon.name}. Seu horário de ${a.service_name} está confirmado para ${a.date.split('-').reverse().join('/')} às ${a.time}. Te esperamos! 💅`
   :`Olá ${a.client_name}! Aqui é do ${salon.name}. Lembrete do seu horário de ${a.service_name} ${when} (${a.date.split('-').reverse().join('/')}) às ${a.time}. Te esperamos! 💅`;
  const sent=kind==='confirmation'?a.confirmation_sent_at:a.reminder_sent_at;
- return `<a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${phone}?text=${encodeURIComponent(msg)}" onclick="markNotice(${a.id},'${kind}',this)">${label}</a>${sent?' <span class="muted">enviado ✓</span>':''}`;}
+ return `<a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/${phone}?text=${encodeURIComponent(msg)}" onclick="markNotice(${a.id},'${kind}',this)">${label}</a>${sent?' <span class="muted">enviado ✓</span>':''}`;}
 function payBadge(a){return a.payment_status==='pago'
  ?`<span class="badge st-confirmado">Pago · ${PAY[a.payment_method]||''}</span>`
  :`<span class="badge st-pendente">Pagamento pendente</span>`;}
 function apptCard(a,actions=true){
- const phone=a.client_phone.replace(/\D/g,'');
+ const phone=waPhone(a.client_phone);
  const msg=encodeURIComponent(`Olá ${a.client_name}! Aqui é do ${salon.name}. Sobre seu horário de ${a.service_name} no dia ${a.date.split('-').reverse().join('/')} às ${a.time}. 💅`);
  return `<div class="row" data-destaque="appt-${a.id}" style="cursor:default"><span style="flex:1">
  <h3>${fmtDate(a.date)} · ${a.time} — ${esc(a.service_name)}</h3>
@@ -173,7 +185,7 @@ function apptCard(a,actions=true){
  <span class="badge st-${esc(a.status)}">${esc(a.status)}</span> ${payBadge(a)} <span class="price">${money(a.price_cents||0)}</span>
  ${a.discount_cents?`<span class="muted">de <s>${money(a.original_price_cents||a.price_cents)}</s>${a.coupon_code?' · cupom '+esc(a.coupon_code):''}${a.voucher_cents?' · vale '+money(a.voucher_cents):''}</span>`:''}</span></div>
  ${actions?`<div class="appt-actions">
- <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${phone}?text=${msg}">💬 WhatsApp</a>
+ <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/${phone}?text=${msg}">💬 WhatsApp</a>
  ${a.status==='pendente'?`<button class="btn small ghost" onclick="setStatus(${a.id},'confirmado')">Confirmar</button>`:''}
  ${a.status!=='concluido'&&a.status!=='cancelado'?`<button class="btn small ghost" onclick="setStatus(${a.id},'concluido')">Concluir</button>
  <button class="btn small ghost" onclick="toggleReschedule(${a.id})">Remarcar</button>
@@ -224,19 +236,19 @@ const starsDash=n=>'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
 function waitlistHtml(){const list=panel.waitlist||[];if(!list.length)return '';
  return `<div class="panel"><h2>◷ Fila de espera (${list.length})</h2>
  <p class="muted">Quando abrir vaga ou cancelar um horário, chame a primeira da fila — um toque abre o WhatsApp com a mensagem pronta.</p>
- ${list.map((w,i)=>{const phone=w.client_phone.replace(/\D/g,'');
+ ${list.map((w,i)=>{const phone=waPhone(w.client_phone);
   const msg=encodeURIComponent(`Olá ${w.client_name}! Aqui é do ${salon.name}. Abriu uma vaga para ${w.item_name} no dia ${w.desired_date.split('-').reverse().join('/')}${w.preferred_time?' perto das '+w.preferred_time:''}. Quer garantir esse horário? 💅`);
   return `<div class="row" data-destaque="fila-${w.id}" style="cursor:default"><span style="flex:1">
   <h3>${i+1}ª · ${esc(w.client_name)}${i===0?' <span class="badge st-confirmado">próxima da fila</span>':''} — ${esc(w.item_name)}</h3>
   <span class="muted">quer ${fmtDate(w.desired_date)}${w.preferred_time?' · prefere '+esc(w.preferred_time):''} · ${esc(w.client_phone)}</span>
   ${w.status==='chamada'?' <span class="badge st-confirmado">já chamada</span>':''}</span></div>
   <div class="appt-actions">
-  <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${phone}?text=${msg}" onclick="waitlistStatus(${w.id},'chamada')">💬 Chamar no WhatsApp</a>
+  <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/${phone}?text=${msg}" onclick="waitlistStatus(${w.id},'chamada')">💬 Chamar no WhatsApp</a>
   <button class="btn small ghost" onclick="waitlistStatus(${w.id},'agendou')">Já agendou</button>
   <button class="btn small ghost" onclick="pedirConfirmacao('Remover da fila?','Ela sai da fila de espera.','Remover',()=>waitlistStatus(${w.id},'removida'))">Remover</button>
   </div>`;}).join('')}</div>`;}
 async function waitlistStatus(id,status){try{await api(`/api/salons/${salon.id}/waitlist/${id}/status`,
- {method:'POST',body:JSON.stringify({status})});if(status!=='chamada')await load(true);}
+ {method:'POST',body:JSON.stringify({status})});await load(true);}
  catch(e){toastAviso(e.message,'erro');}}
 function reviewsDashHtml(){const r=panel.reviews;if(!r)return '';
  return `<div class="panel"><h2>♡ Avaliações das clientes</h2>
@@ -340,7 +352,7 @@ function renderTableBody(){const el=$('tableBody');if(!el)return;
   &&(!tableQuery||(a.client_name+' '+a.service_name+' '+(a.professional_name||'')+' '+a.client_phone).toLowerCase().includes(tableQuery.toLowerCase())));
  el.innerHTML=tableHtml(rows);animarNumeros(el);
  el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap');}
-function waLink(phone,msg){return `https://wa.me/55${phone}?text=${encodeURIComponent(msg)}`;}
+function waLink(phone,msg){return `https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(msg)}`;}
 function birthdaysHtml(){const list=panel.birthdays||[];
  const todayList=list.filter(c=>c.is_today),monthList=list.filter(c=>!c.is_today);
  const row=c=>`<div class="row" style="cursor:default"><span class="av">🎂</span>
@@ -373,14 +385,15 @@ function clientsListHtml(list){
  <span class="muted">${esc(c.phone)} · ${c.visits} visita(s) · ${rollMoney('cliente-'+c.phone,c.total_cents)} no total</span><br>
  <span class="muted">${c.last?'Último: '+esc(c.last.service)+' em '+fmtDate(c.last.date):'Ainda não veio'}
  ${c.next?' · Próximo: '+esc(c.next.service)+' '+fmtDate(c.next.date)+' às '+c.next.time:''}</span></span>
- <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/55${c.phone}?text=${encodeURIComponent('Olá '+c.name+'! Aqui é do '+salon.name+'. 💅')}">💬</a></div>
+ <a class="btn small wa" target="_blank" rel="noopener" href="https://wa.me/${waPhone(c.phone)}?text=${encodeURIComponent('Olá '+c.name+'! Aqui é do '+salon.name+'. 💅')}">💬</a></div>
  <div class="pay-row"><label>🎂 Nascimento</label>
  <input type="date" id="birth${c.phone}" value="${esc(c.birthday||'')}" style="width:auto;margin:0">
  <button class="btn small ghost" onclick="saveBirthday('${c.phone}')">Salvar</button></div>`).join('')
  ||'<div class="panel"><p class="muted">Nenhuma cliente ainda. Quando agendarem pelo seu link, elas aparecem aqui.</p></div>';}
 async function saveBirthday(phone){const c=(panel.clients||[]).find(x=>x.phone===phone);
  try{await api(`/api/salons/${salon.id}/clients/${phone}`,
- {method:'PUT',body:JSON.stringify({name:c?c.name:'',birthday:$('birth'+phone).value})});await load(true);}
+ {method:'PUT',body:JSON.stringify({name:c?c.name:'',birthday:$('birth'+phone).value})});await load(true);
+ toastAviso('Aniversário salvo 🎂');}
  catch(e){toastAviso(e.message,'erro');}}
 function renderClients(){const el=$('clientsBody');if(!el)return;
  el.innerHTML=clientsListHtml(panel.clients.filter(c=>!clientQuery||(c.name+' '+c.phone).toLowerCase().includes(clientQuery.toLowerCase())));
@@ -506,7 +519,7 @@ async function savePackage(){try{let photo=$('kurl').value;const f=$('kphoto').f
  else salvo=await api(`/api/salons/${salon.id}/packages`,{method:'POST',body:JSON.stringify(body)});
  destaquePendente='pacote-'+((salvo&&salvo.id)||editingPackage);editingPackage=null;
  await load(true);toastAviso('Pacote salvo ✓');}catch(e){$('kerr').textContent=e.message;}}
-async function delPackage(pid){await api(`/api/salons/${salon.id}/packages/${pid}`,{method:'DELETE'});load(true);}
+async function delPackage(pid){try{await api(`/api/salons/${salon.id}/packages/${pid}`,{method:'DELETE'});await load(true);}catch(e){toastAviso(e.message,'erro');}}
 function servicosHtml(){
  const v=editingService?salon.services.find(x=>x.id===editingService):null;
  const p=editingProf?salon.professionals.find(x=>x.id===editingProf):null;
@@ -603,7 +616,7 @@ async function toggleCoupon(id,active){const c=(panel.coupons||[]).find(x=>x.id=
  try{await api(`/api/salons/${salon.id}/coupons/${id}`,{method:'PUT',body:JSON.stringify(
  {code:c.code,kind:c.kind,value:c.kind==='percent'?c.value:c.value/100,max_uses:c.max_uses,expires_date:c.expires_date,active})});
  await load(true);}catch(e){toastAviso(e.message,'erro');}}
-async function delCoupon(id){await api(`/api/salons/${salon.id}/coupons/${id}`,{method:'DELETE'});editingCoupon=null;load(true);}
+async function delCoupon(id){try{await api(`/api/salons/${salon.id}/coupons/${id}`,{method:'DELETE'});editingCoupon=null;await load(true);}catch(e){toastAviso(e.message,'erro');}}
 function vouchersHtml(){const list=panel.gift_vouchers||[];const v=editingVoucher?list.find(x=>x.id===editingVoucher):null;
  return secaoHtml('vale-presente','🎁 Vale-presente',
   `${list.filter(x=>x.active).length} ativo(s) · saldo ${money(list.reduce((t,x)=>t+(x.balance_cents||0),0))}`,`
@@ -611,7 +624,7 @@ function vouchersHtml(){const list=panel.gift_vouchers||[];const v=editingVouche
  ${list.map(x=>`<p data-destaque="vale-${x.id}"><b>${esc(x.code)}</b> <span class="price">${money(x.balance_cents)}</span>
  <span class="muted">de ${money(x.amount_cents)}${x.recipient_name?' · para '+esc(x.recipient_name):''}${x.buyer_name?' · comprado por '+esc(x.buyer_name):''}${x.expires_date?' · vale até '+x.expires_date.split('-').reverse().join('/'):''}${x.active?'':' · pausado'}</span>
  ${x.uses&&x.uses.length?`<br><span class="muted">Usos: ${x.uses.map(u=>money(u.amount_cents)+(u.reversed?' (devolvido)':'')).join(' · ')}</span>`:''}<br>
- <button class="btn small ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(x.code)}');toastAviso('Código copiado ✓')">Copiar código</button>
+ <button class="btn small ghost" data-code="${esc(x.code)}" onclick="copyVoucherCode(this)">Copiar código</button>
  <button class="btn small ghost" onclick="editingVoucher=${x.id};render()">Editar</button>
  <button class="btn small ghost" onclick="toggleVoucher(${x.id},${x.active?0:1})">${x.active?'Pausar':'Ativar'}</button>
  ${x.balance_cents===x.amount_cents?`<button class="btn small ghost" onclick="pedirConfirmacao('Excluir este vale?','O código para de funcionar.','Excluir vale',()=>delVoucher(${x.id}))">Excluir</button>`:''}</p>`).join('')
@@ -635,6 +648,9 @@ async function saveVoucher(){try{let d;
    buyer_name:$('gvfrom').value,expires_date:$('gvexp').value})});}
  editingVoucher=null;if(d.id)destaquePendente='vale-'+d.id;await load(true);toastAviso('Vale '+d.code+' salvo ✓');}
  catch(e){$('gverr').textContent=e.message;}}
+async function copyVoucherCode(btn){
+ const copiou=await copyText(btn.dataset.code||'');
+ toastAviso(copiou?'Código copiado ✓':'Não consegui copiar. Toque e segure no código para copiar.',copiou?'':'erro');}
 async function toggleVoucher(id,active){try{await api(`/api/salons/${salon.id}/gift-vouchers/${id}`,
  {method:'PUT',body:JSON.stringify({active})});await load(true);}catch(e){toastAviso(e.message,'erro');}}
 async function delVoucher(id){try{await api(`/api/salons/${salon.id}/gift-vouchers/${id}`,{method:'DELETE'});
@@ -758,13 +774,14 @@ function perfilHtml(){
  <p class="muted"><a href="termos.html" target="_blank" rel="noopener">Termos de uso</a> · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
  <button class="btn ghost" onclick="sair()">Sair</button>`,
   false,'perfil');}
-async function createSalon(){try{await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});
- salon=null;tab='inicio';await load(true);}catch(e){$('err').textContent=e.message;}}
+async function createSalon(){try{const novo=await api('/api/salons',{method:'POST',body:JSON.stringify({name:$('sname').value,slug:$('sslug').value})});
+ salon=novo&&novo.id?{id:novo.id}:null;tab='inicio';await load(true);
+ toastAviso('Salão criado ✓ Cadastre serviços e profissionais para começar.');}catch(e){$('err').textContent=e.message;}}
 async function uploadPhoto(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);
  img.onload=async()=>{const scale=Math.min(1,1200/Math.max(img.width,img.height));const c=document.createElement('canvas');
  c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  try{const d=await api(`/api/salons/${salon.id}/upload`,{method:'POST',body:JSON.stringify({data:c.toDataURL('image/jpeg',.85)})});res(d.url);}catch(e){rej(e);}};
- img.onerror=rej;img.src=url;});}
+ img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Não consegui abrir essa foto. Tente outra imagem (JPG ou PNG).'));};img.src=url;});}
 async function saveService(){try{let photo=$('vurl').value;const f=$('vphoto').files[0];
  if(f)photo=await uploadPhoto(f);
  const video=await itemVideoValue('v');
@@ -775,7 +792,7 @@ async function saveService(){try{let photo=$('vurl').value;const f=$('vphoto').f
  else salvo=await api(`/api/salons/${salon.id}/services`,{method:'POST',body:JSON.stringify(body)});
  destaquePendente='servico-'+((salvo&&salvo.id)||editingService);editingService=null;
  await load(true);toastAviso('Serviço salvo ✓');}catch(e){$('verr').textContent=e.message;}}
-async function delService(sid){await api(`/api/salons/${salon.id}/services/${sid}`,{method:'DELETE'});load(true);}
+async function delService(sid){try{await api(`/api/salons/${salon.id}/services/${sid}`,{method:'DELETE'});await load(true);}catch(e){toastAviso(e.message,'erro');}}
 async function saveProf(){try{const body={name:$('pn').value,specialty:$('ps').value,
   photo_url:editingProf?(salon.professionals.find(x=>x.id===editingProf)||{}).photo_url||'':'',
   active:$('pactive')?$('pactive').checked:true};
@@ -784,7 +801,7 @@ async function saveProf(){try{const body={name:$('pn').value,specialty:$('ps').v
  else salvo=await api(`/api/salons/${salon.id}/professionals`,{method:'POST',body:JSON.stringify(body)});
  destaquePendente='prof-'+((salvo&&salvo.id)||editingProf);editingProf=null;
  await load(true);}catch(e){$('perr').textContent=e.message;}}
-async function delProf(pid){await api(`/api/salons/${salon.id}/professionals/${pid}`,{method:'DELETE'});load(true);}
+async function delProf(pid){try{await api(`/api/salons/${salon.id}/professionals/${pid}`,{method:'DELETE'});await load(true);}catch(e){toastAviso(e.message,'erro');}}
 async function saveHours(){try{const days=[...document.querySelectorAll('#weekdays button.on')].map(b=>+b.dataset.day);
  if(!days.length)throw new Error('Escolha pelo menos um dia de atendimento.');
  await api(`/api/salons/${salon.id}`,{method:'PUT',body:JSON.stringify({name:salon.name,description:salon.description,
@@ -846,13 +863,14 @@ async function saveVisual(){try{let cover=$('scoverurl').value;const f=$('scover
 async function addTimeOff(){try{await api(`/api/salons/${salon.id}/time-off`,{method:'POST',body:JSON.stringify({
  date:$('fdate').value,professional_id:$('fprof').value||null,reason:$('freason').value})});await load(true);}
  catch(e){$('ferr').textContent=e.message;}}
-async function delTimeOff(tid){await api(`/api/salons/${salon.id}/time-off/${tid}`,{method:'DELETE'});load(true);}
+async function delTimeOff(tid){try{await api(`/api/salons/${salon.id}/time-off/${tid}`,{method:'DELETE'});await load(true);}catch(e){toastAviso(e.message,'erro');}}
 async function manualBook(){try{const item=$('msvc').value;
  const criado=await api(`/api/salons/${salon.id}/appointments`,{method:'POST',body:JSON.stringify({
  client_name:$('mname').value,client_phone:$('mphone').value,
  service_id:item.startsWith('p')?null:+item,package_id:item.startsWith('p')?+item.slice(1):null,
  client_birthday:$('mbirth')?$('mbirth').value:'',
- professional_id:$('mprof').value?+$('mprof').value:null,date:$('mdate').value,time:$('mtime').value})});
+ professional_id:$('mprof').value?+$('mprof').value:null,date:$('mdate').value,time:$('mtime').value,
+ coupon_code:$('mcoupon')?$('mcoupon').value:'',voucher_code:$('mvoucher')?$('mvoucher').value:''})});
  agendaFilter='todos';if(criado&&criado.id)destaquePendente='appt-'+criado.id;
  await load(true);toastAviso('Agendamento criado ✓');}catch(e){$('merr').textContent=e.message;}}
 function toggleReschedule(aid){const el=$('resched'+aid);if(el)el.hidden=!el.hidden;}
@@ -866,16 +884,18 @@ async function quickPay(aid){try{await api(`/api/salons/${salon.id}/appointments
  {method:'POST',body:JSON.stringify({status:'pago',method:'pix'})});destaquePendente='appt-'+aid;await load(true);}catch(e){toastAviso(e.message,'erro');}}
 function markNotice(aid,kind,el){
  api(`/api/salons/${salon.id}/appointments/${aid}/notice-sent`,{method:'POST',body:JSON.stringify({kind})})
- .then(()=>{if(el&&!el.nextElementSibling)el.insertAdjacentHTML('afterend',' <span class="muted">enviado ✓</span>');}).catch(()=>{});}
-async function setStatus(aid,status){await api(`/api/salons/${salon.id}/appointments/${aid}/status`,
- {method:'POST',body:JSON.stringify({status})});destaquePendente='appt-'+aid;load(true);}
+ .then(()=>{if(el&&!el.dataset.noticeSent){el.dataset.noticeSent='1';
+  el.insertAdjacentHTML('afterend',' <span class="muted">enviado ✓</span>');}}).catch(()=>{});}
+async function setStatus(aid,status){try{await api(`/api/salons/${salon.id}/appointments/${aid}/status`,
+ {method:'POST',body:JSON.stringify({status})});destaquePendente='appt-'+aid;await load(true);}
+ catch(e){toastAviso(e.message,'erro');}}
 async function blockSalon(id,blocked){
  try{await api(`/api/admin/salons/${id}/block`,
   {method:'POST',body:JSON.stringify({blocked})});
   toastAviso(blocked?'Salão bloqueado 🔒 painel e página fechados até desbloquear'
-   :'Salão desbloqueado ✓ painel e página liberados');}
- catch(e){toastAviso(e.message,'erro');}
- load(true);}
+   :'Salão desbloqueado ✓ painel e página liberados');
+  await load(true);}
+ catch(e){toastAviso(e.message,'erro');}}
 // transferir salão para outra conta (só administrador): modal próprio,
 // sem diálogo nativo; a conta de destino precisa já existir.
 function openTransfer(id){transferSalon=(adminSalons||[]).find(s=>s.id===id)||null;

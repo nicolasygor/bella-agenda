@@ -3,7 +3,15 @@
 <script>
 const q=new URLSearchParams(location.search),id=q.get('id'),t=q.get('t');let a=null;
 const $=x=>document.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function load(){const r=await fetch(`/api/public/appointment/${id}?t=${t}`);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Link inválido</h1></div>';return;}a=await r.json();$('app').removeAttribute('aria-busy');render();}
+async function load(){let r;
+ try{r=await fetch(`/api/public/appointment/${id}?t=${encodeURIComponent(t||'')}`);}
+ catch(e){$('app').removeAttribute('aria-busy');
+  $('app').innerHTML=`<div class="screen"><div class="panel" role="alert"><h1 style="font-size:26px">Sem conexão agora</h1>
+  <p class="muted">Não consegui carregar seu horário. Confira sua internet e tente de novo.</p>
+  <button class="btn" onclick="load()">Tentar de novo</button></div></div>`;return;}
+ if(!r.ok){$('app').removeAttribute('aria-busy');
+  $('app').innerHTML='<div class="screen"><div class="panel"><h1 style="font-size:26px">Link inválido</h1><p class="muted">Confira o link do seu agendamento ou fale com o salão.</p></div></div>';return;}
+ a=await r.json();$('app').removeAttribute('aria-busy');render();}
 function render(msg=''){const dateBR=new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 $('app').innerHTML=`<div class="screen"><div class="logo"><img class="logo-calendario" src="calendario-bella.svg" alt=""> BELLA AGENDA<small>MEU HORÁRIO</small></div>
 <h1 style="font-size:28px">${a.status==='cancelado'?'Horário cancelado':'Seu horário'}</h1>
@@ -23,16 +31,24 @@ ${a.status!=='cancelado'&&a.status!=='concluido'?`<h2>Remarcar</h2><label>Nova d
 <button class="btn" onclick="resched()">Remarcar</button><p></p>
 <button class="btn ghost" onclick="cancelAppt()">Cancelar meu horário</button>`:''}
 <p class="center"><a href="salao.html?r=${esc(a.slug)}">Agendar outro serviço</a></p></div>`;}
-async function resched(){const r=await fetch(`/api/public/appointment/${id}/reschedule`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,date:$('nd').value,time:$('nt').value})});
-const d=await r.json();if(!r.ok){$('err').textContent=d.error;return;}a.date=d.date;a.time=d.time;a.status='pendente';render('Horário remarcado! ✓');}
+async function resched(){let r;
+ try{r=await fetch(`/api/public/appointment/${id}/reschedule`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,date:$('nd').value,time:$('nt').value})});}
+ catch(e){$('err').textContent='Sem conexão agora. Tente de novo.';return;}
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){$('err').textContent=d.error||'Não foi possível remarcar.';return;}
+ a.date=d.date;a.time=d.time;a.status='pendente';render('Horário remarcado! ✓');}
 async function cancelAppt(){if(!await confirmarAviso({titulo:'Cancelar seu horário?',mensagem:'Esse horário vai ser cancelado e fica livre para outra cliente.',acao:'Cancelar horário'}))return;
-const r=await fetch(`/api/public/appointment/${id}/cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});
-if(r.ok){a.status='cancelado';render('Horário cancelado.');}}
+let r;try{r=await fetch(`/api/public/appointment/${id}/cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});}
+catch(e){toastAviso('Sem conexão agora. Tente de novo.','erro');return;}
+if(r.ok){a.status='cancelado';render('Horário cancelado.');}
+else{const d=await r.json().catch(()=>({}));
+ toastAviso(d.error||'Não foi possível cancelar.','erro');}}
 let revStars=0;
 function pickStars(n){revStars=n;document.querySelectorAll('#starPick button').forEach(b=>{const on=+b.dataset.n<=n;b.textContent=on?'★':'☆';b.classList.toggle('on',on);});}
 async function sendReview(){if(!revStars){$('err').textContent='Escolha de 1 a 5 estrelas.';return;}
-const r=await fetch(`/api/public/appointment/${id}/review`,{method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({token:t,rating:revStars,comment:$('revComment').value})});
+let r;try{r=await fetch(`/api/public/appointment/${id}/review`,{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({token:t,rating:revStars,comment:$('revComment').value})});}
+catch(e){$('err').textContent='Sem conexão agora. Tente de novo.';return;}
 const d=await r.json().catch(()=>({}));
 if(!r.ok){$('err').textContent=d.error||'Não foi possível avaliar.';return;}
 toastAviso('Avaliação enviada, obrigada! ✓');await load();destacarMudanca($('reviewDone'));}

@@ -1551,6 +1551,46 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    if(codigo==='rodando')srvFraco.kill();
    ok(codigo===1,'production refuses weak/missing SESSION_SECRET ('+(segredo?'curto':'ausente')+')');}
 
+  // ---- botões que não funcionavam (auditoria de cliques) ----
+  const cssBtn=await (await fetch(base+'/style.css')).text();
+  const salaoBtn=await (await fetch(base+'/salao.html?r=studio-bella')).text();
+  const dashBtn=await (await fetch(base+'/dashboard.html')).text();
+  const meuBtn=await (await fetch(base+'/meu-agendamento.html')).text();
+  ok(cssBtn.includes('.nav[hidden]{display:none!important}'),
+   'bottom nav really hidden when blocked/loading (display:flex does not beat hidden)');
+  ok(salaoBtn.includes('id="bottomNav" aria-label="Navegação" hidden')
+   &&salaoBtn.includes("$('bottomNav').hidden=false"),
+   'client nav only appears after salon loads, no dead tabs before');
+  ok(salaoBtn.includes('id="wAceiteGoogleBox" for="wAceiteGoogle" ${googleEnabled?')
+   &&salaoBtn.includes('Sem conexão agora'),
+   'welcome google aceite box shows when google already known + offline retry screen');
+  ok(salaoBtn.includes("d.getFullYear()+'-'+String(d.getMonth()+1)")
+   &&!salaoBtn.includes('toISOString().slice(0,10)'),
+   'booking days use local date, not UTC (night in Brazil is not tomorrow)');
+  ok(salaoBtn.includes("d.startsWith('55')&&d.length>=12")
+   &&dashBtn.includes('const waPhone=')&&dashBtn.includes("d.length>=12")
+   &&!dashBtn.includes('wa.me/55${'),
+   'whatsapp links do not double the 55 country code');
+  ok(dashBtn.includes("coupon_code:$('mcoupon')?$('mcoupon').value:''")
+   &&dashBtn.includes("voucher_code:$('mvoucher')?$('mvoucher').value:''"),
+   'manual booking sends typed coupon and voucher');
+  ok(dashBtn.includes('async function copyVoucherCode(btn)')
+   &&dashBtn.includes('data-code="${esc(x.code)}"')
+   &&!dashBtn.includes("navigator.clipboard&&navigator.clipboard.writeText('${esc(x.code)}')"),
+   'copy voucher code uses fallback and only celebrates when copied');
+  ok(dashBtn.includes('salon=novo&&novo.id?{id:novo.id}:null'),
+   'creating a salon opens the new salon, not the first of the list');
+  ok(dashBtn.includes("if(e.status===401||e.status===403){sairParaLogin();return;}")
+   &&dashBtn.includes('você continua logada')
+   &&dashBtn.includes("$('bottomNav').hidden=bloqueada||!salon;"),
+   'panel network failure keeps session with retry, no dead tabs without salon');
+  ok(meuBtn.includes("toastAviso(d.error||'Não foi possível cancelar.','erro')")
+   &&meuBtn.includes('onclick="load()">Tentar de novo'),
+   'my appointment cancel/load failures show feedback and retry');
+  ok(salaoBtn.includes('onclick="loadSlots()">Tentar de novo')
+   &&salaoBtn.includes('Sem conexão agora. Confira sua internet e tente de novo.'),
+   'slots/booking network failure shows retry instead of stuck skeleton/button');
+
   ok(!['corujinha-abertura.mp4','corujinha-bella.webp','corujinha-bella-2.webp','flor-bella.svg']
    .some(f=>fs.existsSync(path.join(__dirname,'public',f))),'dead owl/flower files removed from public');
   ok(fs.existsSync(path.join(__dirname,'package-lock.json')),'package-lock.json present');

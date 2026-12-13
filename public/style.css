@@ -225,6 +225,9 @@ label{font-family:system-ui,sans-serif;font-size:13px;color:var(--texto-suave)}
  pointer-events:none;
  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 45%,transparent 70%)}
 .nav button{position:relative;z-index:1}
+/* barra escondida de verdade (salão bloqueado, antes de carregar,
+   dona sem salão): display:flex acima não pode vencer o hidden */
+.nav[hidden]{display:none!important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  .nav{background:rgba(255,250,246,.97)}
  .nav::before{display:none}
