@@ -1,31 +1,18 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — Bella Agenda</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura bem animada: círculo expande da logo, letras
-     sobem em sequência e um brilho passa revelando a página. Curta,
+<!-- tela de abertura limpa: só a flor-logo bem suave (pétalas
+     abrindo devagar, giro leve e brilho macio) e o nome, sem pressa.
      toque/tecla pula, quem já entrou e quem prefere menos movimento
      nem vê. A página carrega atrás, sem esperar por ela. -->
 <div class="abertura" id="abertura" aria-hidden="true">
-<div class="abertura-circulo"></div>
-<span class="abertura-faisca" style="--x:14%;--y:20%;--s:9px;--d:0.55s"></span>
-<span class="abertura-faisca" style="--x:24%;--y:72%;--s:7px;--d:0.95s"></span>
-<span class="abertura-faisca" style="--x:34%;--y:14%;--s:6px;--d:0.75s"></span>
-<span class="abertura-faisca" style="--x:68%;--y:16%;--s:8px;--d:0.65s"></span>
-<span class="abertura-faisca" style="--x:82%;--y:30%;--s:10px;--d:0.85s"></span>
-<span class="abertura-faisca" style="--x:88%;--y:68%;--s:7px;--d:1.05s"></span>
-<span class="abertura-faisca" style="--x:72%;--y:82%;--s:6px;--d:1.15s"></span>
-<span class="abertura-faisca" style="--x:18%;--y:46%;--s:6px;--d:1.0s"></span>
-<span class="abertura-faisca" style="--x:50%;--y:10%;--s:7px;--d:0.9s"></span>
-<span class="abertura-faisca" style="--x:58%;--y:88%;--s:8px;--d:1.2s"></span>
 <div class="abertura-centro">
-<div class="abertura-logo">✿<span class="abertura-anel" style="--d:.12s"></span><span class="abertura-anel" style="--d:.38s"></span></div>
+<div class="abertura-flor-wrap"><svg class="abertura-flor" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="florPetala" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf0e9"/><stop offset=".55" stop-color="#f3cdd2"/><stop offset="1" stop-color="#d98a9a"/></linearGradient></defs><ellipse class="abertura-petala" style="--r:0deg;--i:0" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:60deg;--i:1" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:120deg;--i:2" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:180deg;--i:3" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:240deg;--i:4" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><ellipse class="abertura-petala" style="--r:300deg;--i:5" cx="50" cy="27" rx="13.5" ry="23" fill="url(#florPetala)" stroke="#93334a" stroke-width="1.6"/><g class="abertura-miolo"><circle cx="50" cy="50" r="11" fill="#c98a2d" stroke="#93334a" stroke-width="1.6"/><circle cx="46" cy="47" r="1.8" fill="#fff3d6"/><circle cx="54" cy="47" r="1.8" fill="#fff3d6"/><circle cx="50" cy="54" r="1.8" fill="#fff3d6"/></g></svg><span class="abertura-brilho-flor"></span><span class="abertura-faisca-flor" style="--x:8%;--y:18%;--d:0.7s"></span><span class="abertura-faisca-flor" style="--x:88%;--y:14%;--d:0.85s"></span><span class="abertura-faisca-flor" style="--x:96%;--y:58%;--d:1.0s"></span><span class="abertura-faisca-flor" style="--x:2%;--y:62%;--d:0.95s"></span><span class="abertura-faisca-flor" style="--x:20%;--y:96%;--d:1.1s"></span><span class="abertura-faisca-flor" style="--x:80%;--y:94%;--d:0.8s"></span></div>
 <div class="abertura-nome"><span class="abertura-letra" style="--i:0">B</span><span class="abertura-letra" style="--i:1">E</span><span class="abertura-letra" style="--i:2">L</span><span class="abertura-letra" style="--i:3">L</span><span class="abertura-letra" style="--i:4">A</span><span class="abertura-letra espaco" style="--i:5"> </span><span class="abertura-letra" style="--i:6">A</span><span class="abertura-letra" style="--i:7">G</span><span class="abertura-letra" style="--i:8">E</span><span class="abertura-letra" style="--i:9">N</span><span class="abertura-letra" style="--i:10">D</span><span class="abertura-letra" style="--i:11">A</span></div>
-<div class="abertura-sub">beleza que te conecta</div>
 </div>
-<div class="abertura-brilho"></div>
 </div>
 <script>
 /* abertura sem atrasar ninguém: dona já logada nesta aba, retorno do
    Google ou menos movimento = nem mostra. Senão, some sozinha em
-   2,1s (o CSS já termina invisível) e toque/tecla pula na hora,
+   2,8s (o CSS já termina invisível) e toque/tecla pula na hora,
    sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
@@ -40,17 +27,17 @@
  if(menos||jaEntrou||/google_(token|erro)=/.test(location.hash)){tela.remove();return;}
  var saiu=false;
  function sair(){if(saiu)return;saiu=true;tela.classList.add('saindo');
-  setTimeout(function(){tela.remove();},230);}
+  setTimeout(function(){tela.remove();},360);}
  tela.addEventListener('pointerdown',sair);
  document.addEventListener('keydown',function(e){
   if(!tela.isConnected)return;
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
- setTimeout(function(){tela.remove();},2200);
+ setTimeout(function(){tela.remove();},2900);
 })();
 </script>
 <main class="entry-screen">
-<div class="logo">✿ BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
+<div class="logo"><img class="logo-flor" src="flor-bella.svg" alt=""> BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
 
 <!-- entrada limpa: arte no topo, botões grandes embaixo, sem abas.
      Google só aparece se estiver ligado no servidor (variáveis);
