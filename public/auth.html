@@ -1,26 +1,23 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — Bella Agenda</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura: só aqui a corujinha aparece, em vídeo
-     animado de verdade (acena, olha pros lados e sorri) sobre
-     fundo claro creme, com o nome em vinho; depois ela some de
-     vez e só então a página atrás é descoberta, onde a logo é
-     a flor. Vídeo curto, sem som; o arquivo só carrega se a
-     abertura for mostrar. Toque/tecla pula, quem já entrou e
-     quem prefere menos movimento nem vê. A página carrega
-     atrás, sem esperar. -->
+<!-- tela de abertura limpa: corujinha parada (imagem aprovada)
+     sobre fundo claro, entrando suave com o nome em vinho;
+     depois ela some por completo e só então a página atrás é
+     descoberta. Toque/tecla pula, quem já entrou e quem
+     prefere menos movimento nem vê. A página carrega atrás,
+     sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
 <span class="abertura-fundo"></span>
 <div class="abertura-centro">
-<video class="abertura-video" id="aberturaVideo" data-src="corujinha-abertura.mp4" poster="corujinha-bella-2.webp" muted playsinline preload="none" disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
+<img class="abertura-corujinha" src="corujinha-bella-2.webp" alt="" aria-hidden="true">
 <div class="abertura-nome">BELLA AGENDA</div>
 </div>
 </div>
 <script>
 /* abertura sem atrasar ninguém: dona já logada nesta aba, retorno
-   do Google ou menos movimento = nem mostra (e o vídeo nem
-   carrega). Senão, a corujinha em vídeo acena e sorri e some de
-   vez antes de a página aparecer, em 4,1s (o CSS já termina
-   invisível); toque/tecla pula na hora, sem acionar o que está
-   atrás. */
+   do Google ou menos movimento = nem mostra. Senão, a corujinha
+   parada entra suave e some de vez antes de a página aparecer,
+   em 2,8s (o CSS já termina invisível); toque/tecla pula na
+   hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
  function payload(t){try{var b=String(t||'').split('.')[0];if(!b)return null;
@@ -32,12 +29,8 @@
  try{jaEntrou=valido(sessionStorage.getItem('ba_token'),false);}catch(e){}
  var menos=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(menos||jaEntrou||/google_(token|erro)=/.test(location.hash)){tela.remove();return;}
- var video=document.getElementById('aberturaVideo');
- if(video){video.src=video.dataset.src;video.muted=true;
-  var tocando=video.play();if(tocando&&tocando.catch)tocando.catch(function(){});}
  var saiu=false;
  function sair(){if(saiu)return;saiu=true;tela.classList.add('saindo');
-  if(video)video.pause();
   setTimeout(function(){tela.remove();},360);}
  tela.addEventListener('pointerdown',sair);
  document.addEventListener('keydown',function(e){
@@ -45,11 +38,11 @@
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
  tela.addEventListener('animationend',function(e){if(e.target===tela)tela.remove();});
- setTimeout(function(){tela.remove();},4100);
+ setTimeout(function(){tela.remove();},2800);
 })();
 </script>
 <main class="entry-screen">
-<div class="logo"><img class="logo-flor" src="flor-bella.svg" alt=""> BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
+<div class="logo"><img class="logo-corujinha" src="corujinha-bella-2.webp" alt=""> BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
 
 <!-- entrada limpa: arte no topo, botões grandes embaixo, sem abas.
      Google só aparece se estiver ligado no servidor (variáveis);

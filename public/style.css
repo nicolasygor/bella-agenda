@@ -63,7 +63,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 @keyframes swapIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .swap .card,.swap .row,.swap .time{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0)*45ms)}
 
-.logo-flor{width:30px;height:30px;object-fit:contain;vertical-align:-9px;margin-right:2px}
+.logo-corujinha{width:34px;height:38px;object-fit:contain;vertical-align:-13px;margin-right:2px}
 .logo{font-size:15px;letter-spacing:.35em;text-align:center;color:#6d1f2c;margin:14px 0 2px}
 .logo small{display:block;letter-spacing:.25em;font-size:9px;color:#a06a5a;margin-top:4px}
 h1{font-size:34px;line-height:1.15;font-weight:500;margin:18px 0 8px;color:var(--vinho-escuro)}
@@ -592,55 +592,58 @@ body.modal-aberto{overflow:hidden}
 .entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
 .welcome-modal .entry-art{margin-top:2px}
 .welcome-modal .entry-art svg{width:min(250px,72vw);max-height:24dvh}
-/* ---------- tela de abertura: corujinha em vídeo ----------
-   A corujinha rosa com leve lilás SÓ aparece aqui, em vídeo
-   animado de verdade: acena com a asinha, olha pros lados e
-   sorri sobre fundo claro creme combinando com o fundo do
-   vídeo (as bordas do vídeo desvanecem no fundo, sem caixa).
-   Ela some por completo primeiro e só depois o fundo
-   desvanece e descobre a página atrás, onde a logo volta a
-   ser a flor. Animando só transform e opacity pra ficar leve
-   no celular. Suave, sem salto seco; toque ou tecla pula,
-   quem já entrou e quem prefere menos movimento nem vê.
-   Mesmo sem JavaScript termina invisível e sem pegar toque. */
+/* ---------- tela de abertura: corujinha parada ----------
+   Entrada do zero, limpa e sofisticada: a corujinha rosa com
+   leve lilás parada (imagem aprovada, sem vídeo) sobre fundo
+   claro creme/rosa, com um anel fino atrás dela e o nome em
+   vinho. Movimento suave só de entrada (sobe e aparece);
+   depois ela some por completo primeiro e só então o fundo
+   desvanece e descobre a página atrás. A corujinha também é
+   a logo nas páginas. Animando só transform e opacity pra
+   ficar leve no celular; toque ou tecla pula, quem já entrou
+   e quem prefere menos movimento nem vê. Mesmo sem
+   JavaScript termina invisível e sem pegar toque. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
- animation:aberturaTela 4.1s var(--ease) both}
+ animation:aberturaTela 2.8s var(--ease) both}
 .abertura-fundo{position:absolute;inset:0;z-index:0;
- background:radial-gradient(120% 90% at 50% 38%,#f7ecdd 0%,#f1e2d2 55%,#e9d7c6 100%);
- animation:aberturaFundo 4.1s var(--ease) both}
+ background:radial-gradient(120% 90% at 50% 38%,#fffaf3 0%,#fbeef0 55%,#f4e0e4 100%);
+ animation:aberturaFundo 2.8s var(--ease) both}
 .abertura-centro{position:relative;z-index:2;text-align:center;padding:20px;opacity:0;
- animation:aberturaCentro 4.1s var(--ease) both}
-.abertura-video{display:block;width:min(330px,82vw);aspect-ratio:1;margin:0 auto 6px;
- object-fit:cover;pointer-events:none;background:transparent;
- -webkit-mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,#000 60%,transparent 98%);
- mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,#000 60%,transparent 98%);
- animation:aberturaVideo 4.1s var(--ease) both}
-.abertura-nome{font-size:clamp(25px,7.4vw,36px);letter-spacing:.18em;
+ animation:aberturaCentro 2.8s var(--ease) both}
+.abertura-centro::before{content:"";position:absolute;left:50%;top:8px;
+ width:min(300px,78vw);aspect-ratio:1;transform:translateX(-50%);
+ border:1.5px solid rgba(196,130,150,.45);border-radius:50%;
+ background:radial-gradient(circle,rgba(255,255,255,.75) 0%,rgba(255,255,255,0) 70%)}
+.abertura-corujinha{position:relative;display:block;width:min(225px,60vw);height:auto;
+ margin:26px auto 14px;pointer-events:none;
+ animation:aberturaCorujinha 2.8s var(--ease) both}
+.abertura-nome{position:relative;font-size:clamp(25px,7.4vw,36px);letter-spacing:.18em;
  color:var(--vinho-escuro);white-space:nowrap;
- animation:aberturaNome 4.1s var(--ease) both}
+ animation:aberturaNome 2.8s var(--ease) both}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
 .abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}
 @keyframes aberturaTela{
- 0%,80%{opacity:1;visibility:visible;pointer-events:auto}
- 84%,96%{opacity:1;visibility:visible;pointer-events:none}
+ 0%,72%{opacity:1;visibility:visible;pointer-events:auto}
+ 82%,94%{opacity:1;visibility:visible;pointer-events:none}
  100%{opacity:1;visibility:hidden;pointer-events:none}}
 @keyframes aberturaSai{
  to{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaFundo{
- 0%,88%{opacity:1}
- 98%,100%{opacity:0}}
+ 0%,82%{opacity:1}
+ 94%,100%{opacity:0}}
 @keyframes aberturaCentro{
- 0%,78%{opacity:1;visibility:visible}
- 88%,100%{opacity:0;visibility:hidden}}
-@keyframes aberturaVideo{
- 0%{opacity:0;transform:scale(.96)}
- 8%,78%{opacity:1;transform:scale(1)}
- 88%,100%{opacity:0;transform:scale(1.02)}}
+ 0%{opacity:0;visibility:visible}
+ 12%,72%{opacity:1;visibility:visible}
+ 82%,100%{opacity:0;visibility:hidden}}
+@keyframes aberturaCorujinha{
+ 0%{opacity:0;transform:translateY(18px) scale(.96)}
+ 24%,72%{opacity:1;transform:translateY(0) scale(1)}
+ 82%,100%{opacity:0;transform:translateY(-8px) scale(.99)}}
 @keyframes aberturaNome{
  0%{opacity:0;transform:translateY(14px)}
- 14%,78%{opacity:1;transform:translateY(0)}
- 88%,100%{opacity:0;transform:translateY(-10px)}}
+ 30%,72%{opacity:1;transform:translateY(0)}
+ 82%,100%{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){
  .abertura{display:none!important}
 }
