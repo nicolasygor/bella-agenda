@@ -63,7 +63,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 @keyframes swapIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .swap .card,.swap .row,.swap .time{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0)*45ms)}
 
-.logo-corujinha{width:34px;height:38px;object-fit:contain;vertical-align:-13px;margin-right:2px}
+.logo-calendario{width:36px;height:30px;object-fit:contain;vertical-align:-9px;margin-right:2px}
+.logo.light .logo-calendario{background:#fff8f0;border-radius:9px;padding:2px 3px}
 .logo{font-size:15px;letter-spacing:.35em;text-align:center;color:#6d1f2c;margin:14px 0 2px}
 .logo small{display:block;letter-spacing:.25em;font-size:9px;color:#a06a5a;margin-top:4px}
 h1{font-size:34px;line-height:1.15;font-weight:500;margin:18px 0 8px;color:var(--vinho-escuro)}
@@ -592,58 +593,62 @@ body.modal-aberto{overflow:hidden}
 .entry-art svg{width:min(320px,86vw);height:auto;max-height:34dvh}
 .welcome-modal .entry-art{margin-top:2px}
 .welcome-modal .entry-art svg{width:min(250px,72vw);max-height:24dvh}
-/* ---------- tela de abertura: corujinha parada ----------
-   Entrada do zero, limpa e sofisticada: a corujinha rosa com
-   leve lilás parada (imagem aprovada, sem vídeo) sobre fundo
-   claro creme/rosa, com um anel fino atrás dela e o nome em
-   vinho. Movimento suave só de entrada (sobe e aparece);
-   depois ela some por completo primeiro e só então o fundo
-   desvanece e descobre a página atrás. A corujinha também é
-   a logo nas páginas. Animando só transform e opacity pra
-   ficar leve no celular; toque ou tecla pula, quem já entrou
-   e quem prefere menos movimento nem vê. Mesmo sem
-   JavaScript termina invisível e sem pegar toque. */
+/* ---------- tela de abertura: logo se desenha ----------
+   Igual app de verdade: tela clara cheia e só o
+   calendário vazado no centro, sem nome nem nada.
+   O traço se desenha com movimento suave, os dias
+   nascem um a um e o check fecha por último; a
+   logo pronta fica um instante, some por completo
+   primeiro e só então o fundo desvanece e descobre
+   a página atrás. O calendário também é a logo nas
+   páginas. Leve pra não travar: sem vídeo, sem
+   filtro, sem sombra animada; só traço, transform
+   e opacity em poucos elementos. Toque ou tecla
+   pula, quem já entrou e quem prefere menos
+   movimento nem vê. Mesmo sem JavaScript termina
+   invisível e sem pegar toque. */
 .abertura{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
  justify-content:center;overflow:hidden;cursor:pointer;contain:strict;
- animation:aberturaTela 2.8s var(--ease) both}
+ animation:aberturaTela 3s var(--ease) both}
 .abertura-fundo{position:absolute;inset:0;z-index:0;
- background:radial-gradient(120% 90% at 50% 38%,#fffaf3 0%,#fbeef0 55%,#f4e0e4 100%);
- animation:aberturaFundo 2.8s var(--ease) both}
-.abertura-centro{position:relative;z-index:2;text-align:center;padding:20px;opacity:0;
- animation:aberturaCentro 2.8s var(--ease) both}
-.abertura-centro::before{content:"";position:absolute;left:50%;top:8px;
- width:min(300px,78vw);aspect-ratio:1;transform:translateX(-50%);
- border:1.5px solid rgba(196,130,150,.45);border-radius:50%;
- background:radial-gradient(circle,rgba(255,255,255,.75) 0%,rgba(255,255,255,0) 70%)}
-.abertura-corujinha{position:relative;display:block;width:min(225px,60vw);height:auto;
- margin:26px auto 14px;pointer-events:none;
- animation:aberturaCorujinha 2.8s var(--ease) both}
-.abertura-nome{position:relative;font-size:clamp(25px,7.4vw,36px);letter-spacing:.18em;
- color:var(--vinho-escuro);white-space:nowrap;
- animation:aberturaNome 2.8s var(--ease) both}
+ background:radial-gradient(120% 90% at 50% 42%,#fffaf3 0%,#fbeef0 55%,#f4e0e4 100%);
+ animation:aberturaFundo 3s var(--ease) both}
+.abertura-centro{position:relative;z-index:2;display:flex;
+ align-items:center;justify-content:center;padding:0 20px;
+ animation:aberturaCentro 3s var(--ease) both}
+.abertura-logo{flex:none;width:clamp(170px,48vw,230px);aspect-ratio:6/5;
+ pointer-events:none}
+.abertura-calendario{display:block;width:100%;height:100%;pointer-events:none}
+.abertura-traco{stroke-dasharray:1;stroke-dashoffset:1;
+ animation:aberturaDesenha .7s var(--ease) both;
+ animation-delay:calc(.1s + var(--i,0)*.12s)}
+.abertura-dia{transform-box:fill-box;transform-origin:center;opacity:0;
+ animation:aberturaDia .45s var(--ease) both;
+ animation-delay:calc(.9s + var(--i)*.06s)}
+.abertura-check-circulo{animation-duration:.55s;animation-delay:1.4s}
+.abertura-check{animation-duration:.45s;animation-delay:1.8s}
 .abertura.saindo{pointer-events:none;animation:aberturaSai .3s var(--ease) both}
 .abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}
 @keyframes aberturaTela{
- 0%,72%{opacity:1;visibility:visible;pointer-events:auto}
- 82%,94%{opacity:1;visibility:visible;pointer-events:none}
+ 0%,88%{opacity:1;visibility:visible;pointer-events:auto}
+ 92%,98%{opacity:1;visibility:visible;pointer-events:none}
  100%{opacity:1;visibility:hidden;pointer-events:none}}
 @keyframes aberturaSai{
  to{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes aberturaFundo{
- 0%,82%{opacity:1}
- 94%,100%{opacity:0}}
+ 0%,88%{opacity:1}
+ 97%,100%{opacity:0}}
 @keyframes aberturaCentro{
- 0%{opacity:0;visibility:visible}
- 12%,72%{opacity:1;visibility:visible}
- 82%,100%{opacity:0;visibility:hidden}}
-@keyframes aberturaCorujinha{
- 0%{opacity:0;transform:translateY(18px) scale(.96)}
- 24%,72%{opacity:1;transform:translateY(0) scale(1)}
- 82%,100%{opacity:0;transform:translateY(-8px) scale(.99)}}
-@keyframes aberturaNome{
- 0%{opacity:0;transform:translateY(14px)}
- 30%,72%{opacity:1;transform:translateY(0)}
- 82%,100%{opacity:0;transform:translateY(-10px)}}
+ 0%,78%{opacity:1;visibility:visible}
+ 88%,100%{opacity:0;visibility:hidden}}
+@keyframes aberturaDesenha{
+ 0%{stroke-dashoffset:1;fill-opacity:0}
+ 70%{fill-opacity:0}
+ 100%{stroke-dashoffset:0;fill-opacity:1}}
+@keyframes aberturaDia{
+ 0%{opacity:0;transform:scale(.3)}
+ 70%{opacity:1;transform:scale(1.15)}
+ 100%{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){
  .abertura{display:none!important}
 }

@@ -1,23 +1,26 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — Bella Agenda</title><link rel="stylesheet" href="style.css"></head><body>
-<!-- tela de abertura limpa: corujinha parada (imagem aprovada)
-     sobre fundo claro, entrando suave com o nome em vinho;
-     depois ela some por completo e só então a página atrás é
-     descoberta. Toque/tecla pula, quem já entrou e quem
-     prefere menos movimento nem vê. A página carrega atrás,
-     sem esperar. -->
+<!-- tela de abertura: logo se desenha, igual app.
+     Fundo claro e só o calendário no centro, sem nome
+     nem nada: o traço se desenha, os dias e o
+     check entram e a logo pronta some
+     por completo antes de a página atrás ser
+     descoberta. Toque/tecla pula, quem já entrou
+     e quem prefere menos movimento nem vê. A
+     página carrega atrás, sem esperar. -->
 <div class="abertura" id="abertura" aria-hidden="true">
 <span class="abertura-fundo"></span>
 <div class="abertura-centro">
-<img class="abertura-corujinha" src="corujinha-bella-2.webp" alt="" aria-hidden="true">
-<div class="abertura-nome">BELLA AGENDA</div>
+<div class="abertura-logo">
+<svg class="abertura-calendario" viewBox="0 0 120 100" aria-hidden="true"><path class="abertura-traco" style="--i:0" pathLength="1" d="M12 70 C24 92 72 98 97 73 C109 61 113 47 108 34" fill="none" stroke="#c98a2d" stroke-width="4.5" stroke-linecap="round"/><rect class="abertura-traco" style="--i:1" pathLength="1" x="24" y="28" width="68" height="56" rx="10" fill="none" stroke="#7a2436" stroke-width="4.5"/><rect class="abertura-traco" style="--i:2" pathLength="1" x="36" y="16" width="8" height="20" rx="4" fill="#fffaf3" stroke="#7a2436" stroke-width="4.5"/><rect class="abertura-traco" style="--i:3" pathLength="1" x="56" y="16" width="8" height="20" rx="4" fill="#fffaf3" stroke="#7a2436" stroke-width="4.5"/><rect class="abertura-traco" style="--i:4" pathLength="1" x="76" y="16" width="8" height="20" rx="4" fill="#fffaf3" stroke="#7a2436" stroke-width="4.5"/><path class="abertura-traco" style="--i:5" pathLength="1" d="M24 44 H92" fill="none" stroke="#7a2436" stroke-width="4.5" stroke-linecap="round"/><rect class="abertura-dia" style="--i:0" x="33" y="50" width="11" height="8" rx="2.5" fill="#d98a9a"/><rect class="abertura-dia" style="--i:1" x="49" y="50" width="11" height="8" rx="2.5" fill="#7a2436"/><rect class="abertura-dia" style="--i:2" x="65" y="50" width="11" height="8" rx="2.5" fill="#d98a9a"/><rect class="abertura-dia" style="--i:3" x="33" y="61" width="11" height="8" rx="2.5" fill="#d98a9a"/><rect class="abertura-dia" style="--i:4" x="49" y="61" width="11" height="8" rx="2.5" fill="#7a2436"/><rect class="abertura-dia" style="--i:5" x="65" y="61" width="11" height="8" rx="2.5" fill="#d98a9a"/><rect class="abertura-dia" style="--i:6" x="33" y="72" width="11" height="8" rx="2.5" fill="#d98a9a"/><rect class="abertura-dia" style="--i:7" x="49" y="72" width="11" height="8" rx="2.5" fill="#7a2436"/><circle class="abertura-traco abertura-check-circulo" pathLength="1" cx="85" cy="73" r="13" fill="#fffaf3" stroke="#7a2436" stroke-width="4.5"/><path class="abertura-traco abertura-check" pathLength="1" d="M79 73.5 L83.5 78 L91.5 68.5" fill="none" stroke="#c98a2d" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
 </div>
 </div>
 <script>
 /* abertura sem atrasar ninguém: dona já logada nesta aba, retorno
-   do Google ou menos movimento = nem mostra. Senão, a corujinha
-   parada entra suave e some de vez antes de a página aparecer,
-   em 2,8s (o CSS já termina invisível); toque/tecla pula na
-   hora, sem acionar o que está atrás. */
+   do Google ou menos movimento = nem mostra. Senão, só o calendário se desenhando no centro, sem nome,
+   e ela some de vez antes de a página aparecer, em 3s
+   (o CSS já termina invisível); toque/tecla pula
+   na hora, sem acionar o que está atrás. */
 (function(){
  var tela=document.getElementById('abertura');if(!tela)return;
  function payload(t){try{var b=String(t||'').split('.')[0];if(!b)return null;
@@ -38,11 +41,11 @@
   if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.preventDefault();
   sair();},{once:true});
  tela.addEventListener('animationend',function(e){if(e.target===tela)tela.remove();});
- setTimeout(function(){tela.remove();},2800);
+ setTimeout(function(){tela.remove();},3000);
 })();
 </script>
 <main class="entry-screen">
-<div class="logo"><img class="logo-corujinha" src="corujinha-bella-2.webp" alt=""> BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
+<div class="logo"><img class="logo-calendario" src="calendario-bella.svg" alt=""> BELLA AGENDA<small>BELEZA QUE TE CONECTA</small></div>
 
 <!-- entrada limpa: arte no topo, botões grandes embaixo, sem abas.
      Google só aparece se estiver ligado no servidor (variáveis);

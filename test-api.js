@@ -482,29 +482,59 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   const authCli=paginas['auth.html'];
   ok(authCli.includes('Continuar com e-mail')&&authCli.includes('Criar conta')&&authCli.includes('entry-art')&&authCli.includes('Último usado')&&authCli.includes('ba_ultimo_uso_dona')&&authCli.includes('termos.html')&&authCli.includes('privacidade.html'),'owner entry: art, big email/create buttons, last-used tag, terms+privacy');
   ok(salaoCli.includes('Continuar com e-mail')&&salaoCli.includes('entry-art')&&salaoCli.includes('Último usado')&&salaoCli.includes('ba_ultimo_uso_cliente')&&salaoCli.includes('termos.html')&&!salaoCli.includes('welcome-tabs')&&!salaoCli.includes('wTab'),'client welcome: art, big buttons, no tabs, last-used tag, terms');
-  // tela de abertura (dona e cliente), do zero: limpa e
-  // sofisticada, cores claras, corujinha PARADA (imagem
-  // aprovada, sem vídeo) com movimento suave só de entrada
-  // e o nome em vinho. Ela some por completo primeiro
-  // (centro até 82%) e só depois o fundo desvanece
-  // (82%->94%) e descobre a página atrás. A corujinha
-  // também é a logo nas páginas, no lugar da flor. Suave
-  // (2,8s); toque ou tecla pula sem acionar o que está
-  // atrás; quem já entrou, retorno do Google e menos
-  // movimento nem veem; sem JS termina invisível e sem
-  // pegar toque.
+  // tela de abertura (dona e cliente): logo se desenha,
+  // igual app. Fundo claro e só o calendário vazado no
+  // centro, sem nome nem nada: o traço se desenha, os
+  // dias nascem um a um e o check fecha por último.
+  // Sem flor, sem coruja, sem vídeo.
+  // Tudo some por completo primeiro (centro até 88%) e
+  // só depois o fundo desvanece (88%->97%) e descobre a
+  // página. Calendário é a logo nas páginas.
+  // Leve pra não travar: sem filtro/sombra animada, só traço, transform e
+  // opacity. Toque/tecla pula; quem já entrou, retorno
+  // do Google e menos movimento nem veem; sem JS
+  // termina invisível e sem pegar toque.
   const aberturaCss=cssCli.slice(cssCli.indexOf('tela de abertura'),
    cssCli.indexOf('.entry-title'));
   ok(cssCli.includes('.abertura{position:fixed;inset:0;z-index:90')
-   &&cssCli.includes('animation:aberturaTela 2.8s var(--ease) both')
+   &&cssCli.includes('animation:aberturaTela 3s var(--ease) both')
    &&cssCli.includes('.abertura-fundo{position:absolute;inset:0;z-index:0;')
-   &&cssCli.includes('background:radial-gradient(120% 90% at 50% 38%,#fffaf3 0%,#fbeef0 55%,#f4e0e4 100%)')
-   &&cssCli.includes('animation:aberturaFundo 2.8s var(--ease) both')
+   &&cssCli.includes('background:radial-gradient(120% 90% at 50% 42%,#fffaf3 0%,#fbeef0 55%,#f4e0e4 100%)')
+   &&cssCli.includes('animation:aberturaFundo 3s var(--ease) both')
    &&!cssCli.includes('.abertura-rosa')
    &&!cssCli.includes('@keyframes aberturaRosa')
    &&!aberturaCss.includes('pétala')
-   &&cssCli.includes('.abertura-corujinha{position:relative;display:block;width:min(225px,60vw);height:auto;')
-   &&cssCli.includes('animation:aberturaCorujinha 2.8s var(--ease) both')
+   &&cssCli.includes('.abertura-centro{position:relative;z-index:2;display:flex;')
+   &&cssCli.includes('align-items:center;justify-content:center;padding:0 20px;')
+   &&cssCli.includes('animation:aberturaCentro 3s var(--ease) both')
+   &&cssCli.includes('.abertura-logo{flex:none;width:clamp(170px,48vw,230px);aspect-ratio:6/5;')
+   &&cssCli.includes('.abertura-calendario{display:block;width:100%;height:100%;pointer-events:none}')
+   &&!cssCli.includes('.abertura-flor')
+   &&!cssCli.includes('.abertura-corujinha')
+   &&!cssCli.includes('.abertura-entrada')
+   &&cssCli.includes('.abertura-traco{stroke-dasharray:1;stroke-dashoffset:1;')
+   &&cssCli.includes('animation:aberturaDesenha .7s var(--ease) both;')
+   &&cssCli.includes('animation-delay:calc(.1s + var(--i,0)*.12s)}')
+   &&cssCli.includes('@keyframes aberturaDesenha{\n 0%{stroke-dashoffset:1;fill-opacity:0}\n 70%{fill-opacity:0}\n 100%{stroke-dashoffset:0;fill-opacity:1}}')
+   &&cssCli.includes('.abertura-dia{transform-box:fill-box;transform-origin:center;opacity:0;')
+   &&cssCli.includes('animation:aberturaDia .45s var(--ease) both;')
+   &&cssCli.includes('animation-delay:calc(.9s + var(--i)*.06s)}')
+   &&cssCli.includes('@keyframes aberturaDia{\n 0%{opacity:0;transform:scale(.3)}\n 70%{opacity:1;transform:scale(1.15)}\n 100%{opacity:1;transform:scale(1)}}')
+   &&cssCli.includes('.abertura-check-circulo{animation-duration:.55s;animation-delay:1.4s}')
+   &&cssCli.includes('.abertura-check{animation-duration:.45s;animation-delay:1.8s}')
+   &&!cssCli.includes('.abertura-peca')
+   &&!cssCli.includes('.abertura-miolo')
+   &&!cssCli.includes('@keyframes aberturaMonta')
+   &&!cssCli.includes('@keyframes aberturaMiolo')
+   &&!cssCli.includes('.abertura-cabecinha')
+   &&!cssCli.includes('.abertura-pe-')
+   &&!cssCli.includes('@keyframes aberturaAndando')
+   &&!cssCli.includes('@keyframes aberturaCorpinho')
+   &&!cssCli.includes('@keyframes aberturaCabecinha')
+   &&!cssCli.includes('@keyframes aberturaPeEsquerdo')
+   &&!cssCli.includes('@keyframes aberturaPeDireito')
+   &&!aberturaCss.includes('mask-image')
+   &&!aberturaCss.includes('rotateY')
    &&!cssCli.includes('.abertura-video')
    &&!cssCli.includes('@keyframes aberturaVideo')
    &&!cssCli.includes('.corujinha-viva')
@@ -514,49 +544,69 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&!cssCli.includes('.corujinha-palpebra')
    &&!cssCli.includes('.corujinha-sorriso')
    &&!cssCli.includes('@keyframes corujinhaViva')
-   &&cssCli.includes('animation:aberturaNome 2.8s var(--ease) both')
-   &&cssCli.includes('color:var(--vinho-escuro);white-space:nowrap')
+   &&!cssCli.includes('.abertura-nome')
+   &&!cssCli.includes('.abertura-letra')
+   &&!cssCli.includes('@keyframes aberturaLetra')
+   &&!cssCli.includes('@keyframes aberturaEntrada')
    &&(aberturaCss.match(/@keyframes/g)||[]).length===6
    &&!aberturaCss.includes('filter:')
+   &&!aberturaCss.includes('box-shadow')
    &&!aberturaCss.includes('elastico')
    &&!aberturaCss.includes('will-change')
    &&!cssCli.includes('@keyframes aberturaPetala{')
    &&!cssCli.includes('@keyframes aberturaBrilhoFlor')
    &&!cssCli.includes('@keyframes aberturaFaiscaFlor')
-   &&!cssCli.includes('@keyframes aberturaLetra')
    &&!cssCli.includes('@keyframes aberturaArco')
    &&!cssCli.includes('@keyframes aberturaCirculo')
    &&!cssCli.includes('@keyframes aberturaRespira')
    &&cssCli.includes('100%{opacity:1;visibility:hidden;pointer-events:none}')
-   &&cssCli.includes('.abertura-centro{position:relative;z-index:2;text-align:center;padding:20px;opacity:0')
-   &&cssCli.includes('animation:aberturaCentro 2.8s var(--ease) both')
-   &&cssCli.includes('@keyframes aberturaCentro{\n 0%{opacity:0;visibility:visible}\n 12%,72%{opacity:1;visibility:visible}\n 82%,100%{opacity:0;visibility:hidden}}')
-   &&cssCli.includes('@keyframes aberturaFundo{\n 0%,82%{opacity:1}\n 94%,100%{opacity:0}}')
+   &&cssCli.includes('@keyframes aberturaCentro{\n 0%,78%{opacity:1;visibility:visible}\n 88%,100%{opacity:0;visibility:hidden}}')
+   &&cssCli.includes('@keyframes aberturaFundo{\n 0%,88%{opacity:1}\n 97%,100%{opacity:0}}')
    &&cssCli.includes('.abertura.saindo .abertura-centro{opacity:0!important;visibility:hidden!important;animation:none}')
    &&cssCli.includes('.abertura{display:none!important}')
-   &&cssCli.includes('.logo-corujinha{width:34px')
-   &&!cssCli.includes('.logo-flor'),
-   'clean still-owl opening on light colors, gone before page shows, owl is the logo, reduced-motion off');
+   &&cssCli.includes('.logo-calendario{width:36px;height:30px')
+   &&cssCli.includes('.logo.light .logo-calendario{background:#fff8f0')
+   &&!cssCli.includes('.logo-flor')
+   &&!cssCli.includes('.logo-corujinha'),
+   'app-like opening: hollow calendar draws itself, no name, light, gone before page shows');
   ok(authCli.includes('id="abertura"')&&salaoCli.includes('id="abertura"')
    &&authCli.includes('<span class="abertura-fundo"></span>')
    &&salaoCli.includes('<span class="abertura-fundo"></span>')
    &&!authCli.includes('abertura-rosa')&&!salaoCli.includes('abertura-rosa')
    &&!authCli.includes('pétalas')&&!salaoCli.includes('pétalas')
    &&!authCli.includes('abertura-petala')&&!salaoCli.includes('abertura-petala')
-   &&authCli.includes('<img class="abertura-corujinha" src="corujinha-bella-2.webp" alt="" aria-hidden="true">')
-   &&salaoCli.includes('<img class="abertura-corujinha" src="corujinha-bella-2.webp" alt="" aria-hidden="true">')
+   &&authCli.includes('<div class="abertura-logo">')
+   &&salaoCli.includes('<div class="abertura-logo">')
+   &&authCli.includes('<svg class="abertura-calendario" viewBox="0 0 120 100" aria-hidden="true">')
+   &&salaoCli.includes('<svg class="abertura-calendario" viewBox="0 0 120 100" aria-hidden="true">')
+   &&(authCli.match(/class="abertura-traco/g)||[]).length===8
+   &&(salaoCli.match(/class="abertura-traco/g)||[]).length===8
+   &&(authCli.match(/class="abertura-dia"/g)||[]).length===8
+   &&(salaoCli.match(/class="abertura-dia"/g)||[]).length===8
+   &&(authCli.match(/pathLength="1"/g)||[]).length===8
+   &&(salaoCli.match(/pathLength="1"/g)||[]).length===8
+   &&authCli.includes('abertura-check-circulo')&&authCli.includes('abertura-check"')
+   &&salaoCli.includes('abertura-check-circulo')&&salaoCli.includes('abertura-check"')
+   &&!authCli.includes('abertura-flor')&&!salaoCli.includes('abertura-flor')
+   &&!authCli.includes('abertura-peca')&&!salaoCli.includes('abertura-peca')
+   &&!authCli.includes('abertura-miolo')&&!salaoCli.includes('abertura-miolo')
+   &&authCli.includes('style="--i:0"')&&authCli.includes('style="--i:7"')
+   &&salaoCli.includes('style="--i:0"')&&salaoCli.includes('style="--i:7"')
+   &&!authCli.includes('corujinha')&&!salaoCli.includes('corujinha')
+   &&!authCli.includes('abertura-cabecinha')&&!salaoCli.includes('abertura-cabecinha')
+   &&!authCli.includes('abertura-pe-')&&!salaoCli.includes('abertura-pe-')
    &&!authCli.includes('<video')&&!salaoCli.includes('<video class="abertura')
    &&!authCli.includes('corujinha-abertura.mp4')&&!salaoCli.includes('corujinha-abertura.mp4')
    &&!authCli.includes('corujinha-viva')&&!salaoCli.includes('corujinha-viva')
    &&!authCli.includes('corujinha-asa')&&!salaoCli.includes('corujinha-asa')
-   &&authCli.includes('class="logo-corujinha" src="corujinha-bella-2.webp"')
-   &&salaoCli.includes('class="logo-corujinha" src="corujinha-bella-2.webp"')
+   &&authCli.includes('class="logo-calendario" src="calendario-bella.svg"')
+   &&salaoCli.includes('class="logo-calendario" src="calendario-bella.svg"')
+   &&authCli.includes('calendario-bella.svg')&&salaoCli.includes('calendario-bella.svg')
    &&!authCli.includes('flor-bella.svg')&&!salaoCli.includes('flor-bella.svg')
-   &&authCli.includes('<div class="abertura-nome">BELLA AGENDA</div>')
-   &&salaoCli.includes('<div class="abertura-nome">BELLA AGENDA</div>')
+   &&!authCli.includes('abertura-nome')&&!salaoCli.includes('abertura-nome')
+   &&!authCli.includes('abertura-letra')&&!salaoCli.includes('abertura-letra')
    &&!authCli.includes('abertura-brilho')&&!salaoCli.includes('abertura-brilho')
    &&!authCli.includes('abertura-faisca')&&!salaoCli.includes('abertura-faisca')
-   &&!authCli.includes('abertura-letra')&&!salaoCli.includes('abertura-letra')
    &&!authCli.includes('abertura-circulo')&&!salaoCli.includes('abertura-circulo')
    &&!authCli.includes('abertura-sub')&&!salaoCli.includes('abertura-sub')
    &&!authCli.includes('abertura-anel')&&!salaoCli.includes('abertura-anel')
@@ -568,26 +618,31 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&salaoCli.includes("addEventListener('pointerdown',sair)")
    &&authCli.includes("addEventListener('keydown'")
    &&salaoCli.includes("addEventListener('keydown'")
-   &&authCli.includes('},2800);')&&salaoCli.includes('},2800);')
+   &&authCli.includes('},3000);')&&salaoCli.includes('},3000);')
    &&authCli.includes("addEventListener('animationend'")&&salaoCli.includes("addEventListener('animationend'"),
-   'still owl opening on owner+client, no video, owl logo on pages, tap/key skips');
-  const corujinhaAbertura=Buffer.from(await (await fetch(base+'/corujinha-bella-2.webp')).arrayBuffer());
+   'calendar drawing opening on owner+client, no name/flower/owl/video, calendar logo on pages, tap/key skips');
+  const calendarioLogo=await (await fetch(base+'/calendario-bella.svg')).text();
   const privLogo=await (await fetch(base+'/privacidade.html')).text();
   const termosLogo=await (await fetch(base+'/termos.html')).text();
-  ok(corujinhaAbertura.subarray(0,4).toString()==='RIFF'
-   &&corujinhaAbertura.subarray(8,12).toString()==='WEBP'
-   &&corujinhaAbertura.length>10000&&corujinhaAbertura.length<150000
+  ok(calendarioLogo.includes('<svg')&&calendarioLogo.includes('viewBox="0 0 120 100"')
+   &&calendarioLogo.includes('stroke="#7a2436"')&&calendarioLogo.includes('stroke="#c98a2d"')
+   &&calendarioLogo.length>500&&calendarioLogo.length<10000
    &&['auth.html','index.html','dashboard.html','meu-agendamento.html','salao.html']
-     .every(n=>paginas[n].includes('class="logo-corujinha" src="corujinha-bella-2.webp"'))
-   &&privLogo.includes('class="logo-corujinha" src="corujinha-bella-2.webp"')
-   &&termosLogo.includes('class="logo-corujinha" src="corujinha-bella-2.webp"')
+     .every(n=>paginas[n].includes('class="logo-calendario" src="calendario-bella.svg"'))
+   &&privLogo.includes('class="logo-calendario" src="calendario-bella.svg"')
+   &&termosLogo.includes('class="logo-calendario" src="calendario-bella.svg"')
+   &&Object.values(paginas).join('').includes('calendario-bella.svg')
+   &&privLogo.includes('calendario-bella.svg')&&termosLogo.includes('calendario-bella.svg')
    &&!Object.values(paginas).join('').includes('flor-bella.svg')
    &&!privLogo.includes('flor-bella.svg')&&!termosLogo.includes('flor-bella.svg')
+   &&!Object.values(paginas).join('').includes('logo-flor')
+   &&!Object.values(paginas).join('').includes('corujinha')
+   &&!privLogo.includes('corujinha')&&!termosLogo.includes('corujinha')
    &&!Object.values(paginas).join('').includes('corujinha-abertura.mp4')
    &&!privLogo.includes('corujinha-abertura.mp4')&&!termosLogo.includes('corujinha-abertura.mp4')
    &&!Object.values(paginas).join('').includes('"corujinha-bella.webp"')
-   &&!Object.values(paginas).join('').includes('logo-flor'),
-   'owl image served; owl is the Bella logo on every page, flower and video gone');
+   &&!Object.values(paginas).join('').includes('logo-corujinha'),
+   'calendar svg served; calendar is the Bella logo on every page, flower/owl/video gone');
   ok(authCli.includes('Continuar com Google')&&salaoCli.includes('Continuar com Google')
    &&authCli.includes('/api/auth/opcoes')&&salaoCli.includes('/api/auth/opcoes')
    &&authCli.includes('id="btnGoogle"')&&authCli.includes('hidden')

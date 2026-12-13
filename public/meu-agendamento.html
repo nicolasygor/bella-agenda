@@ -1,11 +1,11 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu horário</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando seu horário…</span><div class="logo"><img class="logo-corujinha" src="corujinha-bella-2.webp" alt=""> BELLA AGENDA<small>MEU HORÁRIO</small></div><div class="skel skel-line media"></div><div class="skel skel-panel"></div><div class="skel skel-row"></div></div>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu horário</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app" aria-busy="true"><span class="sr-only">Carregando seu horário…</span><div class="logo"><img class="logo-calendario" src="calendario-bella.svg" alt=""> BELLA AGENDA<small>MEU HORÁRIO</small></div><div class="skel skel-line media"></div><div class="skel skel-panel"></div><div class="skel skel-row"></div></div>
 <script src="avisos.js"></script><script src="movimento.js"></script>
 <script>
 const q=new URLSearchParams(location.search),id=q.get('id'),t=q.get('t');let a=null;
 const $=x=>document.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function load(){const r=await fetch(`/api/public/appointment/${id}?t=${t}`);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Link inválido</h1></div>';return;}a=await r.json();$('app').removeAttribute('aria-busy');render();}
 function render(msg=''){const dateBR=new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-$('app').innerHTML=`<div class="screen"><div class="logo"><img class="logo-corujinha" src="corujinha-bella-2.webp" alt=""> BELLA AGENDA<small>MEU HORÁRIO</small></div>
+$('app').innerHTML=`<div class="screen"><div class="logo"><img class="logo-calendario" src="calendario-bella.svg" alt=""> BELLA AGENDA<small>MEU HORÁRIO</small></div>
 <h1 style="font-size:28px">${a.status==='cancelado'?'Horário cancelado':'Seu horário'}</h1>
 <div class="panel"><p>✿ ${esc(a.service_name)}</p><p>📅 ${esc(dateBR)} às ${esc(a.time)}</p>
 ${a.professional_name?`<p>♡ ${esc(a.professional_name)}</p>`:''}<p>⌖ ${esc(a.salon_name)} ${esc(a.address||'')}</p>
