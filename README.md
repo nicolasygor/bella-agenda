@@ -117,6 +117,15 @@ npm test           # teste da API
     Só o dono muda: serviços, profissionais, agendamentos, clientes,
     relatórios e fotos acompanham o salão; o dono antigo perde o acesso
     de dono e o administrador continua vendo todos.
+  - **Bloquear salão (só administrador):** botão "Bloquear" na
+    administração vale de verdade — a dona não entra no painel daquele
+    salão (vê só o aviso para regularizar, dados guardados) e a página
+    pública não abre para a cliente (aviso de temporariamente
+    indisponível; sem horários, fila nem agendamento novo). Outro salão
+    liberado da mesma dona continua normal, o administrador continua
+    vendo e mexendo em tudo, nada é apagado e "Desbloquear" libera na
+    hora. Cliente com horário já marcado ainda vê/cancela pelo link do
+    agendamento; remarcar fica travado até desbloquear.
 - Barra de baixo na tela do salão: Início, Serviços, Agendamentos e Perfil.
   Dona logada vê atalho para o painel no Perfil.
 - **Entrada limpa (ideia do reel, arte própria):** entrada da dona

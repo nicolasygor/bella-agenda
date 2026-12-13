@@ -302,6 +302,93 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&!trechoMet.includes('money(')&&!trechoMet.includes('R$'),
    'dashboard admin metrics ui: scheduling only, last login, no money');
 
+  // bloqueio do administrador vale de verdade: dona fora do painel
+  // daquele salão, página pública fechada, admin vendo tudo, nada apagado
+  r=await req('/api/salons',{method:'POST',headers:HMet,body:JSON.stringify({name:'Salão Livre',slug:'salao-livre'})});
+  const livreSalon=r.body.id;ok(r.status===200,'second salon for same owner created');
+  r=await req('/api/public/s/salao-metricas/book',{method:'POST',body:JSON.stringify({service_id:metSvc,date,time:'13:00',client_name:'Cliente Bloqueio',client_phone:'41999991111'})});
+  ok(r.status===200&&r.body.token,'public booking before block');const bloqueioAppt=r.body;
+  r=await req(`/api/admin/salons/${metSalon}/block`,{method:'POST',headers:HMet,body:JSON.stringify({blocked:1})});
+  ok(r.status===403,'owner herself cannot block/unblock salon');
+  r=await req(`/api/admin/salons/${metSalon}/block`,{method:'POST',body:JSON.stringify({blocked:1})});
+  ok(r.status===401,'block without login refused');
+  r=await req('/api/admin/salons/999999/block',{method:'POST',headers:H,body:JSON.stringify({blocked:1})});
+  ok(r.status===404,'admin block nonexistent salon 404');
+  r=await req(`/api/admin/salons/${metSalon}/block`,{method:'POST',headers:H,body:JSON.stringify({blocked:1})});
+  ok(r.status===200&&r.body.blocked===1,'admin blocks salon');
+  r=await req(`/api/salons/${metSalon}/panel?today=${date}`,{headers:HMet});
+  ok(r.status===403&&r.body.blocked===true&&/bloqueado/.test(r.body.error)&&/regularizar/.test(r.body.error)&&/guardados/.test(r.body.error),
+   'blocked owner panel refused with clear message');
+  r=await req(`/api/salons/${metSalon}/appointments`,{headers:HMet});
+  ok(r.status===403&&r.body.blocked===true,'blocked owner appointments refused');
+  r=await req(`/api/salons/${metSalon}`,{method:'PUT',headers:HMet,body:JSON.stringify({name:'Tentativa'})});
+  ok(r.status===403&&r.body.blocked===true,'blocked owner cannot edit salon');
+  r=await req(`/api/salons/${metSalon}/services`,{method:'POST',headers:HMet,body:JSON.stringify({name:'Novo',price:10})});
+  ok(r.status===403&&r.body.blocked===true,'blocked owner cannot create service');
+  r=await req(`/api/salons/${metSalon}/appointments`,{method:'POST',headers:HMet,body:JSON.stringify({service_id:metSvc,date,time:'12:00',client_name:'Manual',client_phone:'41999990000'})});
+  ok(r.status===403&&r.body.blocked===true,'blocked owner cannot book manually');
+  r=await req('/api/salons/mine',{headers:HMet});
+  const mineBloqueado=r.body.find(s=>s.id===metSalon),mineLivre=r.body.find(s=>s.id===livreSalon);
+  ok(!!mineBloqueado&&mineBloqueado.blocked===1&&mineBloqueado.name==='Salão Métricas'
+   &&mineBloqueado.services.length===0&&mineBloqueado.professionals.length===0
+   &&mineBloqueado.packages.length===0&&mineBloqueado.hero_videos.length===0,
+   'blocked owner mine is only the notice stub, no panel data');
+  r=await req(`/api/salons/${livreSalon}/panel?today=${date}`,{headers:HMet});
+  ok(r.status===200&&!!mineLivre&&!mineLivre.blocked,'other salon of same owner stays open');
+  r=await req('/api/public/s/salao-metricas');
+  ok(r.status===403&&r.body.blocked===true&&/temporariamente indisponível/.test(r.body.error)&&!r.body.services,
+   'blocked public salon page data refused with clear message');
+  r=await req(`/api/public/s/salao-metricas/availability?service_id=${metSvc}&date=${date}`);
+  ok(r.status===403&&r.body.blocked===true,'blocked availability refused');
+  r=await req('/api/public/s/salao-metricas/validate-discount',{method:'POST',body:JSON.stringify({service_id:metSvc,date,coupon_code:'QUALQUER1'})});
+  ok(r.status===403&&r.body.blocked===true,'blocked discount validation refused');
+  r=await req('/api/public/s/salao-metricas/waitlist',{method:'POST',body:JSON.stringify({service_id:metSvc,desired_date:date,client_name:'Fila Bloqueio',client_phone:'41988883333'})});
+  ok(r.status===403&&r.body.blocked===true,'blocked waitlist refused');
+  r=await req('/api/public/s/salao-metricas/book',{method:'POST',body:JSON.stringify({service_id:metSvc,date,time:'15:00',client_name:'Nova Cliente',client_phone:'41999992222'})});
+  ok(r.status===403&&r.body.blocked===true,'blocked new booking refused');
+  r=await req(`/api/public/appointment/${bloqueioAppt.id}?t=${bloqueioAppt.token}`);
+  ok(r.status===200,'existing client still sees her appointment while blocked');
+  r=await req(`/api/public/appointment/${bloqueioAppt.id}/reschedule`,{method:'POST',body:JSON.stringify({token:bloqueioAppt.token,date,time:'14:00'})});
+  ok(r.status===403&&r.body.blocked===true,'existing client cannot reschedule into blocked salon');
+  r=await req(`/api/public/appointment/${bloqueioAppt.id}/cancel`,{method:'POST',body:JSON.stringify({token:bloqueioAppt.token})});
+  ok(r.status===200,'existing client can still cancel while blocked');
+  r=await req('/api/admin/salons',{headers:H});
+  ok(r.body.find(s=>s.id===metSalon).blocked===1,'admin list shows salon blocked');
+  r=await req(`/api/salons/${metSalon}/panel?today=${date}`,{headers:H});
+  ok(r.status===200&&r.body.appointments.length>=7&&r.body.waitlist.length===2,
+   'admin still opens blocked salon panel, nothing deleted');
+  r=await req('/api/admin/metrics?today=2026-12-14',{headers:H});
+  ok(r.status===200&&!!r.body.salons.find(x=>x.slug==='salao-metricas'),'admin metrics still include blocked salon');
+  const dashBloq=await (await fetch(base+'/dashboard.html')).text();
+  ok(dashBloq.includes('bloqueadoHtml')&&dashBloq.includes('está bloqueado')
+   &&dashBloq.includes('Fale com o administrador')&&dashBloq.includes('nada foi apagado')
+   &&dashBloq.includes('🔒 bloqueado')&&dashBloq.includes('Desbloquear'),
+   'dashboard blocked owner screen + admin blocked badge/unblock');
+  const salaoBloq=await (await fetch(base+'/salao.html?r=salao-metricas')).text();
+  ok(salaoBloq.includes('Salão temporariamente indisponível')&&salaoBloq.includes('d.blocked')
+   &&salaoBloq.includes("$('bottomNav').hidden=true"),
+   'client page blocked screen without nav/welcome');
+  r=await req(`/api/admin/salons/${metSalon}/block`,{method:'POST',headers:H,body:JSON.stringify({blocked:0})});
+  ok(r.status===200&&r.body.blocked===0,'admin unblocks salon');
+  r=await req(`/api/salons/${metSalon}/panel?today=${date}`,{headers:HMet});
+  ok(r.status===200&&r.body.appointments.length>=7&&r.body.waitlist.length===2,
+   'unblocked owner panel back, data intact');
+  r=await req('/api/public/s/salao-metricas');
+  ok(r.status===200&&r.body.services.length===1,'unblocked public page back, service intact');
+  // salão do próprio administrador bloqueado: admin continua vendo tudo
+  r=await req('/api/salons',{method:'POST',headers:H,body:JSON.stringify({name:'Salão do Admin',slug:'salao-do-admin'})});
+  const adminSalon=r.body.id;ok(r.status===200,'admin own salon created');
+  r=await req(`/api/admin/salons/${adminSalon}/block`,{method:'POST',headers:H,body:JSON.stringify({blocked:1})});
+  ok(r.status===200&&r.body.blocked===1,'admin blocks own salon');
+  r=await req(`/api/salons/${adminSalon}/panel?today=${date}`,{headers:H});
+  ok(r.status===200,'admin still opens own blocked salon panel');
+  r=await req('/api/salons/mine',{headers:H});
+  ok(!!r.body.find(s=>s.id===adminSalon&&s.blocked===1),'admin mine keeps blocked salon');
+  r=await req('/api/public/s/salao-do-admin');
+  ok(r.status===403&&r.body.blocked===true,'admin salon public page still closed while blocked');
+  r=await req(`/api/admin/salons/${adminSalon}/block`,{method:'POST',headers:H,body:JSON.stringify({blocked:0})});
+  ok(r.status===200&&r.body.blocked===0,'admin unblocks own salon');
+
   // pacotes de exemplo + whatsapp flutuante + pacotes na página da cliente
   r=await req('/api/public/s/sa-natural-beauty');
   ok((r.body.packages||[]).length===1&&/Pacote Noiva/.test(r.body.packages[0].name)&&/exemplo/i.test(r.body.packages[0].description),'sara example package seeded once');
@@ -860,8 +947,12 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
    &&termos.includes('proibido spam')&&termos.includes('não é aceite de propaganda')
    &&termos.includes('sem o aceite necessário da cliente')
    &&termos.includes('só fornece o sistema')&&termos.includes('WhatsApp que aparece na página dele')
+   &&termos.includes('Mensalidade do salão e bloqueio por falta de pagamento')
+   &&termos.includes('bloquear o acesso da dona ao painel e a página do salão')
+   &&termos.includes('até o pagamento ser regularizado')
+   &&termos.includes('não fixam valor nem prazo')
    &&!termos.includes('CNPJ')&&!/[\w.]+@[\w.]+\.[a-z]{2,}/i.test(termos),
-   'terms complete simple portuguese: booking/cancel/late/no-show/owner password/no online charging/no spam/no marketing without acceptance');
+   'terms complete simple portuguese: booking/cancel/late/no-show/owner password/monthly fee block until paid/no online charging/no spam/no marketing without acceptance');
   // aceite visível: caixa desmarcada e obrigatória criando conta
   // (dona, cliente e Google) e agendando/fila, com links dos textos
   ok(authCli.includes('id="aceiteGoogle" type="checkbox"')
@@ -890,7 +981,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   // mas não vaza no link público da cliente
   r=await req(`/api/salons/${sid}/appointments`,{headers:H});
   const comAceiteReg=r.body.find(a=>a.client_name==='Maria');
-  ok(comAceiteReg&&comAceiteReg.terms_version==='2026-12-12'&&!!comAceiteReg.terms_accepted_at,
+  ok(comAceiteReg&&comAceiteReg.terms_version==='2026-12-13'&&!!comAceiteReg.terms_accepted_at,
    'booking acceptance recorded with version and date');
   const headRes=await fetch(base+'/api/health');
   ok(headRes.headers.get('x-content-type-options')==='nosniff'&&/default-src 'self'/.test(headRes.headers.get('content-security-policy')||'')&&headRes.headers.get('cache-control')==='no-store'&&!headRes.headers.get('x-powered-by'),'security headers + api no-store');

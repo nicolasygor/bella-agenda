@@ -96,7 +96,21 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const money=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const icons={Facial:'✿',Cabelo:'✂',Unhas:'♡',Massagem:'❀',Maquiagem:'✦',Sobrancelhas:'⌒',Outros:'✦'};
 const isDemo=()=>/demonstra/i.test(salon.name+' '+salon.description);
-async function load(){const r=await fetch('/api/public/s/'+slug);if(!r.ok){$('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();
+async function load(){const r=await fetch('/api/public/s/'+slug);
+ if(!r.ok){const d=await r.json().catch(()=>({}));
+  /* salão bloqueado pelo administrador: página não abre, aviso claro,
+     sem boas-vindas, sem ícones laterais e sem barra de navegação */
+  if(d.blocked){document.title='Bella Agenda';
+   $('bottomNav').hidden=true;$('sideActions').innerHTML='';
+   document.body.classList.remove('has-side-actions');
+   $('app').removeAttribute('aria-busy');
+   $('app').innerHTML=`<div class="screen"><div class="logo"><img class="logo-calendario" src="calendario-bella.svg" alt=""> BELLA AGENDA</div>
+   <div class="panel" role="alert"><h1 style="font-size:26px">Salão temporariamente indisponível</h1>
+   <p class="muted">${esc(d.error||'Este salão está temporariamente indisponível e não está aceitando agendamentos no momento.')}</p>
+   <p class="muted">Tente de novo mais tarde. Se você já tem um horário marcado, o link do seu agendamento continua valendo para ver ou cancelar.</p></div></div>`;
+   return;}
+  $('app').innerHTML='<div class="screen"><h1>Salão não encontrado</h1></div>';return;}
+ salon=await r.json();document.title=salon.name;showSideActions();showHome();maybeWelcome();
  if(googleErro)setTimeout(()=>toastAviso(googleErro==='cancelado'
   ?'Entrada com Google cancelada.'
   :googleErro==='aceite'

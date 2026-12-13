@@ -138,7 +138,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS cash_closings(id INTEGER PRIMARY KEY,salon_i
 // aceite visível de Termos/Privacidade: caixa marcada na criação de
 // conta, no Google, no agendamento e na fila; guarda versão e data.
 // Conta/agendamento antigo fica sem registro (não inventa aceite).
-const TERMOS_VERSAO='2026-12-12';
+const TERMOS_VERSAO='2026-12-13';
 for(const tbl of ['users','customers','appointments','waitlist']){
  for(const col of ["terms_accepted_at TEXT DEFAULT ''","terms_version TEXT DEFAULT ''"]){
   try{db.exec(`ALTER TABLE ${tbl} ADD COLUMN ${col}`)}catch(e){}}}
@@ -291,7 +291,13 @@ function normalizeInstagram(v){
  return x;}
 const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+b;};
 const toTime=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-function ownSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE id=?').get(req.params.id);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;if(s.owner_id!==req.user.id&&!isAdminUser(req.user))return res.status(403).json({error:'Esse salão não é seu.'}),null;return s;}
+// bloqueio do administrador (ex.: mensalidade não paga, como dizem os
+// Termos): vale de verdade — a dona não usa o painel daquele salão e a
+// página pública não abre para a cliente, até desbloquear. Nada é
+// apagado e o administrador continua vendo e mexendo em tudo.
+const ERRO_BLOQUEIO_DONA='Seu salão está bloqueado no momento. Fale com o administrador do Bella Agenda para regularizar e voltar a usar o painel. Seus dados estão guardados.';
+const ERRO_BLOQUEIO_CLIENTE='Este salão está temporariamente indisponível e não está aceitando agendamentos no momento.';
+function ownSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE id=?').get(req.params.id);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;if(s.owner_id!==req.user.id&&!isAdminUser(req.user))return res.status(403).json({error:'Esse salão não é seu.'}),null;if(s.blocked&&!isAdminUser(req.user))return res.status(403).json({error:ERRO_BLOQUEIO_DONA,blocked:true}),null;return s;}
 const validBirthday=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return false;
  const d=new Date(v+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v&&+v.slice(0,4)>=1900&&v<=new Date().toISOString().slice(0,10);};
 function saveBirthday(salonId,name,phone,birthday){
@@ -720,7 +726,12 @@ app.delete('/api/cliente/eu',customerAuth,(req,res)=>{
  }catch(e){db.exec('ROLLBACK');throw e;}
  res.json({ok:true});});
 app.get('/api/salons/mine',auth,(req,res)=>{const salons=db.prepare('SELECT * FROM salons WHERE owner_id=?').all(req.user.id);
- res.json(salons.map(s=>({...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)})));});
+ // salão bloqueado: a dona só recebe o aviso (nome/endereço), sem
+ // serviços, profissionais, pacotes nem vídeos — painel não abre.
+ // O administrador recebe tudo, bloqueado ou não.
+ res.json(salons.map(s=>s.blocked&&!isAdminUser(req.user)
+  ?{id:s.id,name:s.name,slug:s.slug,blocked:1,services:[],professionals:[],packages:[],hero_videos:[]}
+  :{...s,services:db.prepare('SELECT * FROM services WHERE salon_id=? ORDER BY id').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? ORDER BY id').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? ORDER BY id').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)}));});
 app.post('/api/salons',auth,(req,res)=>{const name=clean(req.body.name,100),slug=slugify(req.body.slug||name);
  if(!name||!slug)return res.status(400).json({error:'Informe o nome do salão.'});
  if(db.prepare('SELECT id FROM salons WHERE slug=?').get(slug))return res.status(400).json({error:'Esse endereço já está em uso, escolha outro.'});
@@ -1175,9 +1186,12 @@ app.get('/api/admin/metrics',admin,(req,res)=>{
   fila:soma('fila'),fila_aguardando:soma('fila_aguardando'),fila_chamada:soma('fila_chamada'),
   salons});});
 app.post('/api/admin/salons/:id/block',admin,(req,res)=>{
- db.prepare('UPDATE salons SET blocked=? WHERE id=?').run(req.body.blocked?1:0,req.params.id);
- logEvento('admin_bloqueio',{ip:req.ip,user_id:req.user.id,salon_id:+req.params.id||req.params.id,blocked:!!req.body.blocked});
- res.json({ok:true});});
+ const s=db.prepare('SELECT id,name,slug FROM salons WHERE id=?').get(req.params.id);
+ if(!s)return res.status(404).json({error:'Salão não encontrado.'});
+ const blocked=req.body.blocked?1:0;
+ db.prepare('UPDATE salons SET blocked=? WHERE id=?').run(blocked,s.id);
+ logEvento('admin_bloqueio',{ip:req.ip,user_id:req.user.id,salon_id:s.id,blocked:!!blocked});
+ res.json({ok:true,id:s.id,name:s.name,slug:s.slug,blocked});});
 // transferência de salão para outra conta (igual ao MenuFlixx): só o
 // administrador transfere, a conta de destino precisa já existir e só o
 // dono muda — serviços, profissionais, agendamentos, clientes, relatórios
@@ -1198,7 +1212,11 @@ app.post('/api/admin/salons/:id/transfer',admin,(req,res)=>{
  res.json({ok:true,salon:s.name,slug:s.slug,from_email:s.owner_email,to_email:dest.email});});
 // public
 function pubSalon(req,res){const s=db.prepare('SELECT * FROM salons WHERE slug=?').get(req.params.slug);if(!s)return res.status(404).json({error:'Salão não encontrado.'}),null;return s;}
-app.get('/api/public/s/:slug',(req,res)=>{const s=pubSalon(req,res);if(!s)return;
+// página pública de salão bloqueado não abre: nem dados, nem horários,
+// nem cupom/vale, nem fila, nem agendamento novo.
+function pubSalonAberto(req,res){const s=pubSalon(req,res);if(!s)return null;
+ if(s.blocked)return res.status(403).json({error:ERRO_BLOQUEIO_CLIENTE,blocked:true}),null;return s;}
+app.get('/api/public/s/:slug',(req,res)=>{const s=pubSalonAberto(req,res);if(!s)return;
  const{owner_id,...pub}=s;res.json({...pub,reviews:reviewsSummary(s.id),services:db.prepare('SELECT * FROM services WHERE salon_id=? AND active=1 ORDER BY category,name').all(s.id),professionals:db.prepare('SELECT * FROM professionals WHERE salon_id=? AND active=1').all(s.id),packages:db.prepare('SELECT * FROM packages WHERE salon_id=? AND active=1 ORDER BY price_cents').all(s.id).map(pk=>packageOut(pk,s.id)),hero_videos:heroVideos(s.id)});});
 function busy(salonId,date,profId){let q=`SELECT * FROM appointments WHERE salon_id=? AND date=? AND status!='cancelado'`;const args=[salonId,date];
  if(profId){q+=' AND professional_id=?';args.push(profId);}return db.prepare(q).all(...args);}
@@ -1222,13 +1240,13 @@ function freeSlots(s,svc,date,profId){
   else free=!overlaps(busy(s.id,date,null),m,svc.duration);
   if(free)slots.push(toTime(m));}
  return slots;}
-app.get('/api/public/s/:slug/availability',(req,res)=>{const s=pubSalon(req,res);if(!s)return;
+app.get('/api/public/s/:slug/availability',(req,res)=>{const s=pubSalonAberto(req,res);if(!s)return;
  const svc=bookableItem(s.id,{service_id:req.query.service_id,package_id:req.query.package_id},false);
  if(!svc||!/^\d{4}-\d{2}-\d{2}$/.test(req.query.date||''))return res.status(400).json({error:'Escolha serviço e data.'});
  res.json({slots:freeSlots(s,svc,req.query.date,req.query.professional_id?+req.query.professional_id:null)});});
 // conferir cupom/vale antes de confirmar (não grava uso nenhum)
 app.post('/api/public/s/:slug/validate-discount',(req,res)=>{
- const s=pubSalon(req,res);if(!s)return;
+ const s=pubSalonAberto(req,res);if(!s)return;
  if(!rate('discount:'+req.ip+':'+s.id,15,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
  const svc=bookableItem(s.id,req.body,true);
  if(!svc)return res.status(400).json({error:'Escolha um serviço.'});
@@ -1243,7 +1261,7 @@ app.post('/api/public/s/:slug/validate-discount',(req,res)=>{
 app.post('/api/public/s/:slug/waitlist',(req,res)=>{
  if(!rate('waitlist:'+req.ip,20,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde um pouco.'});
  if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
- const s=pubSalon(req,res);if(!s)return;if(s.blocked)return res.status(403).json({error:'Este salão está fechado no momento.'});
+ const s=pubSalonAberto(req,res);if(!s)return;
  const svc=bookableItem(s.id,req.body,true);
  const date=clean(req.body.desired_date||req.body.date,10),name=clean(req.body.client_name,100),phone=clean(req.body.client_phone,30);
  const pref=/^\d{2}:\d{2}$/.test(req.body.preferred_time||'')?req.body.preferred_time:'';
@@ -1260,7 +1278,7 @@ app.post('/api/public/s/:slug/waitlist',(req,res)=>{
  res.json({ok:true,id:Number(r.lastInsertRowid),position,service:svc.name,date});});
 app.post('/api/public/s/:slug/book' ,(req,res)=>{if(!rate('book:'+req.ip,20,10*60e3))return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
  if(!aceiteOk(req.body))return res.status(400).json({error:ERRO_ACEITE});
- const s=pubSalon(req,res);if(!s)return;if(s.blocked)return res.status(403).json({error:'Este salão está fechado no momento.'});
+ const s=pubSalonAberto(req,res);if(!s)return;
  const svc=bookableItem(s.id,req.body,true);
  const date=clean(req.body.date,10),time=clean(req.body.time,5),name=clean(req.body.client_name,100),phone=clean(req.body.client_phone,30);
  if(!svc||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)||!name||phone.replace(/\D/g,'').length<8)return res.status(400).json({error:'Preencha nome, WhatsApp, data e horário.'});
@@ -1289,7 +1307,7 @@ app.post('/api/public/s/:slug/book' ,(req,res)=>{if(!rate('book:'+req.ip,20,10*6
    .run(name||cliente.name,phone||cliente.phone,birthday||cliente.birthday,cliente.id);
  const prof=profId?db.prepare('SELECT name FROM professionals WHERE id=?').get(profId):null;
  res.json({ok:true,token,linked:!!cliente,id:Number(r.lastInsertRowid),service:svc.name,is_package:svc.kind==='package',price_cents:q.final_cents,original_price_cents:svc.price_cents,discount_cents:q.discount_cents,coupon_code:q.coupon?q.coupon.code:'',voucher_code:q.voucher?q.voucher.code:'',voucher_cents:q.voucher_cents,voucher_balance_after:q.voucher_balance_after,date,time,professional:prof?prof.name:'',salon:s.name,address:s.address,salon_phone:s.phone});});
-function clientAppt(req,res){const a=db.prepare(`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
+function clientAppt(req,res){const a=db.prepare(`SELECT a.*,COALESCE(NULLIF(a.item_name,''),sv.name,'(serviço excluído)') service_name,COALESCE(a.price_cents,sv.price_cents,0) price_cents,p.name professional_name,s.name salon_name,s.slug,s.address,s.blocked salon_blocked,s.open_time,s.close_time,s.slot_minutes,s.work_days FROM appointments a LEFT JOIN services sv ON sv.id=a.service_id LEFT JOIN professionals p ON p.id=a.professional_id JOIN salons s ON s.id=a.salon_id WHERE a.id=?`).get(req.params.id);
  // comparação em tempo constante (hash dos dois lados, mesmo tamanho)
  const enviado=String((req.query&&req.query.t)||(req.body&&req.body.token)||'');
  const okToken=!!(a&&a.cancel_token&&crypto.timingSafeEqual(
@@ -1332,6 +1350,7 @@ app.post('/api/public/appointment/:id/notice' ,(req,res)=>{const a=clientAppt(re
  res.json({ok:true,kind:req.body.kind});});
 app.post('/api/public/appointment/:id/reschedule',(req,res)=>{const a=clientAppt(req,res);if(!a)return;
  if(a.status==='cancelado')return res.status(400).json({error:'Este agendamento foi cancelado.'});
+ if(a.salon_blocked)return res.status(403).json({error:ERRO_BLOQUEIO_CLIENTE,blocked:true});
  const s=db.prepare('SELECT * FROM salons WHERE id=?').get(a.salon_id);
  const svc={duration:a.duration};
  const date=clean(req.body.date,10),time=clean(req.body.time,5);
