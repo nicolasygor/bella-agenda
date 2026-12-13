@@ -578,7 +578,7 @@ async function saveProfileUI(){
 
 /* Vídeos de fundo tipo story: vários, mudando em sequência atrás do
    degradê. Mudo, sem controles, foto de capa de reserva embaixo.
-   Quem prefere menos movimento ou está economizando dados fica na foto. */
+   Quem prefere menos movimento fica na foto. */
 let heroIdx=0,heroTimer=null,heroObserver=null;
 /* vídeo só depois que a abertura sai: decodificar atrás dela travava
    o desenho da logo no celular. Sem abertura, roda já. */
@@ -588,21 +588,31 @@ function depoisDaAbertura(fn){
  let feito=false;const vai=()=>{if(feito)return;feito=true;fn();};
  const obs=new MutationObserver(()=>{if(!document.getElementById('abertura')){obs.disconnect();vai();}});
  obs.observe(document.body,{childList:true});
- setTimeout(()=>{obs.disconnect();vai();},2400);}
+ setTimeout(()=>{obs.disconnect();vai();},3600);}
 function heroVideosAllowed(){
+ /* Vídeo de fundo é a cara da página: economia de dados / rede lenta
+    NÃO pode sumir com ele (foi o que aconteceu no celular do Nicolas:
+    fundo parado, sem barrinhas e pacote sem foto). Leveza vem de
+    preload="none", tocar só depois da abertura, só visível e um por
+    vez no topo. Só menos movimento do aparelho segura o vídeo. */
  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
- const c=navigator.connection;
- if(c&&(c.saveData||/^(slow-)?2g$/.test(c.effectiveType||'')))return false;
  return true;}
 /* Vídeo do produto (serviço/pacote): toca mudo em loop no cartão, com a
    foto embaixo de reserva — se o vídeo falhar, ele some e fica a foto.
-   Quem prefere menos movimento ou economiza dados fica só na foto.
+   Quem prefere menos movimento fica só na foto.
    Tocar no cartão continua abrindo o agendamento. */
 function itemMedia(x,cls){
- const photo=x.photo_url?`<img src="${esc(x.photo_url)}" alt="" loading="lazy" decoding="async">`:'';
+ /* pacote sem foto própria usa a foto do primeiro serviço incluído,
+    pra nunca ficar o quadrado bege vazio enquanto o vídeo carrega */
+ let fotoUrl=x.photo_url||'';
+ if(!fotoUrl&&x.service_ids&&salon){
+  const svc=(salon.services||[]).find(sv=>x.service_ids.includes(sv.id)&&sv.photo_url);
+  if(svc)fotoUrl=svc.photo_url;}
+ const eager=cls==='pack-media'||cls==='card-media';
+ const photo=fotoUrl?`<img src="${esc(fotoUrl)}" alt="" loading="${eager?'eager':'lazy'}" decoding="async" onerror="this.remove()">`:'';
  if(!x.video_url||!heroVideosAllowed())
   return `<span class="item-media ${cls}">${photo}</span>`;
- return `<span class="item-media ${cls}">${photo}<video class="item-video" src="${esc(x.video_url)}"${x.photo_url?` poster="${esc(x.photo_url)}"`:''} muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;}
+ return `<span class="item-media ${cls}">${photo}<video class="item-video" src="${esc(x.video_url)}"${fotoUrl?` poster="${esc(fotoUrl)}"`:''} muted playsinline loop preload="metadata" aria-hidden="true" tabindex="-1" onerror="this.remove()"></video><span class="video-badge" aria-hidden="true">🎬</span></span>`;}
 let itemVideoObserver=null;
 function observeItemVideos(){
  const vids=[...document.querySelectorAll('.item-video')];
@@ -639,7 +649,7 @@ function startHeroVideos(){
   const p=vid.play();if(p&&p.catch)p.catch(()=>{});
   // story: mesmo vídeo longo troca em até 12s, pra sequência andar
   heroTimer=setTimeout(advance,12000);};
- vid.addEventListener('canplay',()=>{errors=0;vid.classList.add('on');});
+ vid.addEventListener('canplay',()=>{errors=0;vid.classList.add('on');if(!document.hidden&&vid.paused)vid.play().catch(()=>{});});
  vid.addEventListener('ended',advance);
  vid.addEventListener('error',()=>{errors++;
   if(errors>=vids.length){vid.classList.remove('on');vid.remove();return;} // fica a foto

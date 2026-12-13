@@ -435,9 +435,8 @@ body.has-side-actions .wrap{padding-bottom:calc(196px + env(safe-area-inset-bott
 .side-action.local{background:linear-gradient(160deg,#fdf0e9,var(--rosa))}
 .side-action.local svg{fill:none;stroke:var(--vinho);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .side-action.local svg circle{fill:var(--vinho);stroke:none}
-.side-action.whats{background:#25d366;border-color:rgba(18,140,126,.35);
- box-shadow:0 8px 22px rgba(37,211,102,.35),0 2px 6px rgba(18,140,126,.22)}
-.side-action.whats svg{fill:#fff}
+.side-action.whats{background:linear-gradient(160deg,#fdf0e9,var(--rosa))}
+.side-action.whats svg{fill:var(--vinho)}
 .side-action.insta{background:linear-gradient(160deg,#fdf3ec,#f7d9dc)}
 .side-action.insta svg{fill:none;stroke:url(#instaGrad);stroke-width:1.9;stroke-linecap:round}
 .side-action.insta svg .dot{fill:#c75b7a;stroke:none}

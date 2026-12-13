@@ -238,7 +238,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   ok(salao.includes('Pacotes em destaque')&&salao.includes('bookPackage')&&salao.includes('package_id'),'packages highlighted + bookable on client page');
   ok(salao.includes('cbirth')&&salao.includes('client_birthday'),'birthday optional in booking');
   ok(css.includes('.side-actions')&&css.includes('flex-direction:column')&&css.includes('bottom:calc(96px')&&css.includes('.side-action{width:42px;height:42px')&&!css.includes('padding-right:82px')&&!css.includes('.wa-float'),'side icons small, floating over content, no side padding shrinking page, above bottom nav');
-  ok(css.includes('.side-action.whats{background:#25d366')&&css.includes('.side-action.whats svg{fill:#fff}')&&!css.includes('#2e8b57'),'whatsapp side icon in true whatsapp colors: vivid green, white glyph');
+  ok(css.includes('.side-action.whats{background:linear-gradient(160deg,#fdf0e9,var(--rosa))}')&&css.includes('.side-action.whats svg{fill:var(--vinho)}'),'whatsapp side icon in page colors, not whatsapp green');
   ok(css.includes('.pack{')&&css.includes('.comanda-row'),'package card + comanda css');
   ok(['Comanda do dia','Fechar o caixa do dia','Aniversariantes do mês','Clientes sumidas','Chamar de volta','Pacotes','Serviços inclusos'].every(t=>dash.includes(t)),'panel comanda/birthdays/missing/packages ui');
   // ícones laterais: endereço/whatsapp/instagram cadastrados pela dona
@@ -368,7 +368,7 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   // vídeos de fundo tipo story: vários, sequência, reordenar, excluir
   const salaoHtml=await (await fetch(base+'/salao.html?r=studio-teste')).text();
   ok(salaoHtml.includes('heroVideo')&&salaoHtml.includes('startHeroVideos')&&salaoHtml.includes('story-bars'),'salon header story video sequence');
-  ok(salaoHtml.includes('prefers-reduced-motion')&&salaoHtml.includes('saveData'),'hero video respects reduced motion + data saver');
+  ok(salaoHtml.includes('prefers-reduced-motion')&&!salaoHtml.includes('c.saveData')&&!salaoHtml.includes('effectiveType'),'hero video respects reduced motion, data saver does not kill it');
   const dashHtml=await (await fetch(base+'/dashboard.html')).text();
   ok(dashHtml.includes('Vídeos de fundo (tipo story)')&&dashHtml.includes('multiple')&&dashHtml.includes('addHeroVideos')&&dashHtml.includes('moveHeroVideo'),'panel adds several hero videos at once, reorder');
   const css2=await (await fetch(base+'/style.css')).text();
@@ -632,7 +632,9 @@ async function req(p,opt={}){opt=comAceite(p,opt);const r=await fetch(base+p,{..
   ok(salaoCli.includes('depoisDaAbertura(startHeroVideos)')
    &&salaoCli.includes('depoisDaAbertura(observeItemVideos)')
    &&salaoCli.includes('preload="none"')&&!salaoCli.includes('autoplay preload')
-   &&salaoCli.includes('tocando<3')&&salaoCli.includes('loading="lazy"')
+   &&salaoCli.includes('tocando<3')&&salaoCli.includes("'lazy'")&&salaoCli.includes("'eager'")
+   &&salaoCli.includes('service_ids.includes')&&salaoCli.includes('preload="metadata"')
+   &&salaoCli.includes('},3600);')
    &&salaoCli.includes('buscaTimer')&&salaoCli.includes('<noscript>')
    &&authCli.includes('<noscript>')
    &&!cssCli.includes('transition:transform .35s var(--ease),box-shadow')
